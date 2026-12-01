@@ -270,12 +270,15 @@ def cmd_build(a):
         for i, c in enumerate(cols):
             if c == 't': continue
             sel.append(f"x->>'$[{i}]' AS \"{c}\"")
-        rows.append(f"""SELECT r->>'spot_id' AS spot_id, (r->>'issued_at')::TIMESTAMPTZ AS issued_at,
-                (x->>'$[0]')::TIMESTAMPTZ AS t, r->'versions' AS versions, r->>'$.versions.waves' AS v_waves,
-                r->>'$.versions.skim' AS v_skim, r->>'$.versions.sports' AS v_sports, r->>'$.versions.config' AS v_config,
+        # project the few per-forecast fields BEFORE unnesting: carrying the whole forecast JSON into every
+        # one of its ~160 rows used ~2 GB for 5 archived hours (2026-12-01); now memory scales with the rows
+        rows.append(f"""SELECT spot_id, issued_at, (x->>'$[0]')::TIMESTAMPTZ AS t, versions, v_waves, v_skim, v_sports, v_config,
                 {', '.join(sel)}
             , (i = 0) AS is_now
-            FROM (SELECT r, unnest(range(len(L))) AS i, unnest(L) AS x FROM (SELECT r, json_extract(json(r->>'hours'), '$.rows[*]') AS L FROM t_forecasts
+            FROM (SELECT spot_id, issued_at, versions, v_waves, v_skim, v_sports, v_config, unnest(range(len(L))) AS i, unnest(L) AS x FROM (
+                  SELECT r->>'spot_id' AS spot_id, (r->>'issued_at')::TIMESTAMPTZ AS issued_at, r->'versions' AS versions, r->>'$.versions.waves' AS v_waves,
+                         r->>'$.versions.skim' AS v_skim, r->>'$.versions.sports' AS v_sports, r->>'$.versions.config' AS v_config,
+                         json_extract(json(r->>'hours'), '$.rows[*]') AS L FROM t_forecasts
                   WHERE json_extract(json(r->>'hours'), '$.columns')::VARCHAR = '{cols_json.replace("'", "''")}'))""")
     if rows:
         con.execute('CREATE TABLE fh AS ' + ' UNION ALL BY NAME '.join(rows))

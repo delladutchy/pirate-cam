@@ -2,6 +2,7 @@
 // failing source never blocks the others.
 import { getJSON } from './http.js';
 import { wxCode } from '../engine/weather.js';
+import { stationNow } from '../engine/waterlevel.js';
 
 const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?application=pirate_view&format=json&units=english&time_zone=gmt';
 const KN_TO_MPH = 1.15078, KMH_TO_MPH = 0.621371;
@@ -87,22 +88,39 @@ export async function buoySpectra(station, hours = 12) {
 /** Regional water-level anomaly at an observing station: latest observed − predicted (ft, MLLW).
  *  Both are NOAA CO-OPS 6-minute values for the same time; null when either is missing or stale. */
 export async function waterAnomaly(station) {
+  // 7 h: a gauge that stops reporting is still usable for a few hours (engine/waterlevel.js, maxAgeMin)
   const [obs, pred] = await Promise.all([
-    getJSON(`${COOPS}&product=water_level&datum=MLLW&range=2&station=${station}`, { ttlMs: 6 * MIN }),
-    getJSON(`${COOPS}&product=predictions&datum=MLLW&range=2&station=${station}`, { ttlMs: 60 * MIN }),
+    getJSON(`${COOPS}&product=water_level&datum=MLLW&range=7&station=${station}`, { ttlMs: 6 * MIN }),
+    getJSON(`${COOPS}&product=predictions&datum=MLLW&range=7&station=${station}`, { ttlMs: 60 * MIN }),
   ]);
-  return anomalyFrom(obs && obs.data, pred && pred.predictions);
+  return anomalyFrom(obs && obs.data, pred && pred.predictions, Date.now(), 7 * 60 * MIN);
 }
-export function anomalyFrom(obsRows, predRows, now = Date.now()) {
+/** maxAgeMs: newest matched pair older than this → null (90 min: the original rule). */
+export function anomalyFrom(obsRows, predRows, now = Date.now(), maxAgeMs = 90 * MIN) {
   if (!Array.isArray(obsRows) || !Array.isArray(predRows)) return null;
   const P = new Map(predRows.map(p => [p.t, parseFloat(p.v)]));
-  for (let i = obsRows.length - 1; i >= 0; i--) {
-    const o = obsRows[i], v = parseFloat(o.v), p = P.get(o.t);
-    if (!Number.isFinite(v) || !Number.isFinite(p)) continue;
-    const t = coopsTime(o.t);
-    return now - t.getTime() < 90 * MIN ? { t, residualFt: +(v - p).toFixed(2), observedFt: v, predictedFt: p } : null;
+  const pairs = [];
+  for (const o of obsRows) {
+    const v = parseFloat(o.v), p = P.get(o.t);
+    if (Number.isFinite(v) && Number.isFinite(p)) pairs.push({ t: coopsTime(o.t).getTime(), r: v - p, v, p });
   }
-  return null;
+  if (!pairs.length) return null;
+  pairs.sort((a, b) => a.t - b.t);
+  const last = pairs.at(-1), t = new Date(last.t);
+  if (!(now - last.t < maxAgeMs)) return null;
+  // residualFt: the newest matched value (the original rule); medianFt / n: the median of the newest
+  // 30 min (engine/waterlevel.js), robust to a single noisy 6-min reading
+  const m = stationNow(pairs);
+  return { t, residualFt: +(last.v - last.p).toFixed(2), observedFt: last.v, predictedFt: last.p, medianFt: m.residualFt, n: m.n };
+}
+
+/** NOAA CO-OPS station air pressure (hPa), 6-min, the last 7 hours, oldest first: [[ms, hPa], …] or null.
+ *  Supporting evidence for the window-stability layer only (engine/pressure.js); never scored. */
+export async function airPressure(station) {
+  return getJSON(`${COOPS}&product=air_pressure&range=7&station=${station}`, { ttlMs: 6 * MIN, transform: j => {
+    const rows = (j.data || []).map(d => [coopsTime(d.t).getTime(), parseFloat(d.v)]).filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v) && v > 900 && v < 1100);
+    return rows.length ? rows : null;
+  } });
 }
 
 // ---- NWS gridpoint forecast ----

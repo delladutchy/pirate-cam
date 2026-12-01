@@ -1,4 +1,5 @@
 // Score card (follows the selected PirateCast time), tide summary, details.
+import { outlookRow } from './stability.js';
 import { time, hour, compass, ft, esc, SOURCE_TAG, MOON } from './format.js';
 import { sizeWords } from '../engine/surf.js';
 import { setNumbers, cancelNumberTween, rotateTo } from './motion.js';
@@ -124,6 +125,7 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
     ['Model', s.waves ? (s.waves.source === 'model' ? `${modelLabel(s.waves)} · ~1 km offshore` : WAVE_SRC[s.waves.source] || '') : ''],
     ['Tide', s.tide ? `${s.tide.height.toFixed(1)} ft ${s.tide.rising ? '↑' : '↓'}` : 'Not available'],
     ['Weather', [Number.isFinite(s.airF) ? `${Math.round(s.airF)}°F air` : '', water, Number.isFinite(s.pop) ? `rain ${Math.round(s.pop)}%` : ''].filter(Boolean).join(' · ') || 'Not available'],
+    ['Outlook', s.night ? '' : outlookRow(cond, s)],   // next few hours, every sport (engine/stability.js; experimental)
   ].filter(([, v]) => v);
   el.querySelector('.more').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   const fx = el.querySelector('.factors');
@@ -190,6 +192,16 @@ export function renderDetails(el, cond) {
   const ct = c.tide && cond.tideCurve?.at(cond.now), tt = ct ? { ...c.tide, ...ct } : c.tide; // same curve as the chart
   if (tt) h += row('Tide', `${tt.height.toFixed(2)} ft, ${tt.rising ? 'rising' : 'falling'} ${Math.abs(tt.rateFtHr).toFixed(1)} ft/hr`, `NOAA ${src.tideName}`, 'fcst');
   else h += row('Tide', 'Not available');
+  // observed water level vs the tide tables (engine/waterlevel.js) and station pressure (supporting evidence)
+  const wl = cond.waterLevel;
+  if (wl) {
+    const used = wl.stations.filter(x => x.used), ftv = m => `${Math.abs(m * 3.28084).toFixed(1)} ft ${m >= 0 ? 'above' : 'below'}`;
+    h += wl.status === 'live'
+      ? row('Water level', `${ftv(wl.nowM)} tide tables`, `${used.map(x => x.name).join(' & ')} gauge${used.length > 1 ? 's' : ''}, ${time(wl.t)}${wl.inScore ? ` · eases toward ${ftv(wl.offsetM)} over ~${Math.round(wl.halfLifeH / 24 * 10) / 10} days` : ''}`, 'obs')
+      : row('Water level', 'No recent gauge reading', wl.inScore ? `typical ${ftv(wl.offsetM)} tide tables assumed` : 'tide tables only', 'est');
+  }
+  const pr = cond.pressure, pn = cond.stability?.pressure?.note;
+  if (pr && pr.status === 'ok' && Number.isFinite(pr.hPa)) h += row('Pressure', `${pr.hPa.toFixed(1)} hPa${Number.isFinite(pr.d3) ? `, ${pr.d3 > 0 ? '+' : pr.d3 < 0 ? '−' : '±'}${Math.abs(pr.d3).toFixed(1)} in 3 h` : ''}`, pn || `${pr.station || 'NOAA'} station, ${time(pr.t)} · supporting evidence only`, 'obs');
   if (c.water) h += row('Water', `${Math.round(c.water.f)}°F`, c.water.where, c.water.source);
   if (c.air) h += row('Air', `${Math.round(c.air.f)}°F`, c.air.where, c.air.source);
   if (c.pop != null) h += row('Rain chance', `${Math.round(c.pop)}%`, 'NWS', 'fcst');

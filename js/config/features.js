@@ -25,6 +25,13 @@ export const FEATURE_DEFAULTS = {
   surfPresetsV2: { value: true, status: 'provisional', note: 'climatology-based defaults; preferences, not measurements' },
   // surf / bodyboard: an observed closeout caps the rating (scaled by observation weight)
   observedCloseoutCap: { value: true, status: 'observation-based', note: 'acts only on a recorded observation' },
+  // water level IN THE SCORE: today's observed residual relaxes toward the typical offset (36 h) instead of
+  // decaying to zero (12 h), two gauges. OFF by default (2026-12-01, Jeff: new environmental indicators stay
+  // out of the core score until their predictive value is shown). Always computed in SHADOW: shown,
+  // archived per hour (anomalyV2Ft) and used for confidence notes, so its effect on skim can be validated.
+  waterLevelV2: { value: false, status: 'shadow', note: 'better water-level forecast (chronological holdout: 55 % less error at leads 1–72 h); effect on skim accuracy not yet shown' },
+  // session-window stability classes and explanations (never change a score)
+  windowStability: { value: true, status: 'experimental', note: 'thresholds are judgement; archived for validation' },
 };
 
 let overrides = {};

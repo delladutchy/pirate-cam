@@ -17,10 +17,10 @@ export const config = { maxDuration: 120 };     // the collector stops starting 
 const LEVELS = new Set(['ok', 'warn70', 'warn75', 'stop80']);
 
 export async function versionsNow() {
-  const [{ SKIM_ENGINE_VERSION }, { SPORTS_ENGINE_VERSION }, { WAVE_PIPELINE_VERSION }, { CALIBRATION_CONFIG_VERSION, CALIBRATION_CONFIG_HASH }, { activeFeatures }] = await Promise.all([
-    import('../js/engine/skim/engine.js'), import('../js/engine/sports.js'), import('../js/engine/surf.js'), import('../js/config/calibration.js'), import('../js/config/features.js')]);
-  return { archive: ARCHIVE_VERSION, skim: SKIM_ENGINE_VERSION, sports: SPORTS_ENGINE_VERSION, waves: WAVE_PIPELINE_VERSION, config: CALIBRATION_CONFIG_VERSION, configHash: CALIBRATION_CONFIG_HASH ?? null, features: activeFeatures(),
-    deployment: process.env.VERCEL_GIT_COMMIT_SHA || null, units: { coopsWind: 'knots', coopsWater: 'ft MLLW', coopsTemp: 'deg F' } };
+  const [{ SKIM_ENGINE_VERSION }, { SPORTS_ENGINE_VERSION }, { WAVE_PIPELINE_VERSION }, { CALIBRATION_CONFIG_VERSION, CALIBRATION_CONFIG_HASH }, { activeFeatures }, { WATER_LEVEL_VERSION }, { STABILITY_VERSION }] = await Promise.all([
+    import('../js/engine/skim/engine.js'), import('../js/engine/sports.js'), import('../js/engine/surf.js'), import('../js/config/calibration.js'), import('../js/config/features.js'), import('../js/engine/waterlevel.js'), import('../js/engine/stability.js')]);
+  return { archive: ARCHIVE_VERSION, skim: SKIM_ENGINE_VERSION, sports: SPORTS_ENGINE_VERSION, waves: WAVE_PIPELINE_VERSION, waterLevel: WATER_LEVEL_VERSION, stability: STABILITY_VERSION, config: CALIBRATION_CONFIG_VERSION, configHash: CALIBRATION_CONFIG_HASH ?? null, features: activeFeatures(),
+    deployment: process.env.VERCEL_GIT_COMMIT_SHA || null, units: { coopsWind: 'knots', coopsWater: 'ft MLLW', coopsTemp: 'deg F', coopsPressure: 'hPa' } };
 }
 
 async function readBody(req) {

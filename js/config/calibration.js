@@ -15,8 +15,8 @@ export const SHARED_CALIBRATION = {
   surfHeightK: 0.55,
   // Rain: a continuous deduction by chance of rain (%), every sport (replaces 40 % / 70 % steps).
   rain: [[30, 0], [50, 0.6], [80, 1.5], [100, 1.8]],
-  // Regional water-level anomaly (observed − predicted at the reference station) applied to now and
-  // decaying into the forecast with this half-life. Hypothesis.
+  // Superseded by WATER_LEVEL_CALIBRATION when the `waterLevelV2` feature is on (default); kept for
+  // ?ff=-waterLevelV2 comparisons and replay of older hours: the residual decayed to ZERO with a 12 h half-life.
   anomalyHalfLifeH: 12,
   anomalyMaxAgeH: 3,          // ignore observations older than this
   // Wave-height uncertainty used to show how sensitive a skim rating is (not to change it): the
@@ -211,6 +211,63 @@ export const OBS_CALIBRATION = {
   minWeight: 0.25,                 // below this weight an observation is ignored
 };
 
+/** Observed water level − tide prediction ("residual": surge, setdown, sea level above the 1983–2001
+ *  tidal epoch). engine/waterlevel.js. SHADOW by default (features.js waterLevelV2): shown, archived and
+ *  used for confidence notes, never in a score.
+ *  Evidence (NOAA CO-OPS hourly verified data, Lewes 8557380 + Ocean City Inlet 8570283, Dec 2025 – Oct 2026),
+ *  strictly chronological: offset and half-life chosen by grid search (offset 0–0.30 m, half-life 12–240 h)
+ *  on Dec 2025 – May 2026 ONLY (issue and verifying times inside that window); tested once on Jun – Oct 2026.
+ *  Train-selected: offset 0.17 m, half-life 30 h. Test mean |error| over leads 1–72 h, both gauges:
+ *  0.077 m vs 0.173 m for the production rule (decay to zero, 12 h) = 55 % less; persistence 0.089,
+ *  offset only 0.099, no correction 0.222. With a 1-h-old reading: 0.078 vs 0.175 (55 %). Every test
+ *  month improved (49–64 %). Leads ≤ 3 h are about equal; the gain is at 6–72 h.
+ *  Limits: the test period is Jun–Oct (no winter nor'easters); verified data, not the real-time feed;
+ *  the offset is climatological (monthly means 0.10–0.35 m) — re-fit yearly. */
+export const WATER_LEVEL_CALIBRATION = {
+  offsetM: 0.17,             // typical residual the forecast relaxes toward (m) — train-selected
+  halfLifeH: 30,             // how fast today's departure from the offset fades (h) — train-selected
+  currentWindowMin: 30,      // "now" = median of the matched 6-min residuals in the newest 30 min
+  // a reading up to 6 h old still beats the offset alone (holdout: ~0.082 / 0.085 m with a 3 / 6 h old
+  // reading vs ~0.10 m offset-only); its age counts in the decay, and confidence notes it past 90 min
+  maxAgeMin: 360,            // older than this → no live residual: the offset alone, with lower confidence
+  freshMin: 90,              // older than this → "reading is N h old" confidence note
+  disagreeM: 0.15,           // two stations further apart than this → lower confidence (2.6 % of hours)
+  largeDepartureM: 0.2,      // |now − offset| above this: how long it lasts is uncertain (confidence, not score)
+  // stations blended by inverse distance for each spot (no gauge on the ocean beaches themselves)
+  stations: { '8557380': { name: 'Lewes', lat: 38.7828, lon: -75.1193 }, '8570283': { name: 'Ocean City Inlet', lat: 38.3283, lon: -75.0917 } },
+};
+
+/** Session-window stability (engine/stability.js): how each sport's rating is expected to move over the
+ *  next hours. EXPERIMENTAL: thresholds are judgement, not fitted — the archive records every class with
+ *  its inputs so they can be checked against what happened. Score points on the 0–10 scale. */
+export const STABILITY_CALIBRATION = {
+  horizonH: 6,               // look-ahead
+  fastH: 2,                  // a change this soon counts as "fast"
+  changePts: 1.0,            // rise / fall that counts as improving / closing
+  fastPts: 1.5,              // fall within fastH that counts as closing fast
+  goodNow: 6.5,              // "good now, but the window may be short" from this score
+  minRelevant: 3,            // below this now AND later, closing/improving is not worth saying
+  shiftDeg: 70,              // wind direction change (≥ minShiftMph both ends) that counts as a shift
+  minShiftMph: 6,
+  rampMphPerH: 4,            // forecast speed change per hour reported as a ramp
+  gustRiseMph: 8,            // gust increase over the horizon reported
+  // observed wind far from the forecast now → the forecast's timing is in doubt
+  obsMismatchMph: 8, obsMismatchDeg: 60,
+  lowConfidenceUncertain: true,   // environment confidence 'low' for the next hours → Uncertain
+  driverShare: 0.4,          // a driver explaining ≥ 40 % of the change is named
+};
+
+/** Station pressure as SUPPORTING evidence only (engine/pressure.js). Evidence (hourly, Dec 2025 – Nov
+ *  2026): a 3-h fall ≥ 3 hPa (3 % of hours) was followed by a defined wind change within 6 h in 24–26 %
+ *  of cases vs 8–13 % on average — but 3 in 4 rapid falls were followed by none. It never changes a
+ *  score; by default it never changes a stability class either. */
+export const PRESSURE_CALIBRATION = {
+  rapidHpa3h: 3,             // |Δp over 3 h| at or beyond this is "rapid"
+  maxAgeMin: 45,             // newest reading older than this → stale, not used
+  canFlagUncertain: false,   // experimental: a rapid fall with no forecast change → Uncertain
+  stations: { dewey: '8557380', bethany: '8570283', southside: '8557380', northside: '8557380', conquest: '8557380', 'oc-downtown': '8570283', 'oc-midtown': '8570283' },
+};
+
 /** Per-spot overrides. Only what is verified or locally stated; everything else stays neutral. */
 const SKIM_SPOTS = {
   dewey: {},
@@ -233,6 +290,6 @@ export function getSkimConfig(spotId, overrides = null) {
 export const SKIM_CALIBRATION_CONFIG = { global: SKIM_GLOBAL, spots: SKIM_SPOTS };
 
 /** Bump on any deliberate calibration change; the hash below also catches an unversioned edit. */
-export const CALIBRATION_CONFIG_VERSION = '2026-11-30.5'; // .5: feature flags, reach tiers, size preference, local-sea rule, wind blend, energy-period regime
+export const CALIBRATION_CONFIG_VERSION = '2026-12-01.1'; // .1: water-level residual relaxes to a typical offset; stability + pressure (experimental). 2026-11-30.5: .5: feature flags, reach tiers, size preference, local-sea rule, wind blend, energy-period regime
 function fnv1a(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
-export const CALIBRATION_CONFIG_HASH = fnv1a(JSON.stringify({ SHARED_CALIBRATION, SKIM_GLOBAL, SKIM_SPOTS, STORM_CALIBRATION, OBS_CALIBRATION }));
+export const CALIBRATION_CONFIG_HASH = fnv1a(JSON.stringify({ SHARED_CALIBRATION, SKIM_GLOBAL, SKIM_SPOTS, STORM_CALIBRATION, OBS_CALIBRATION, WATER_LEVEL_CALIBRATION, STABILITY_CALIBRATION, PRESSURE_CALIBRATION }));

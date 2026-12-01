@@ -931,3 +931,10 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 .calib-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;font-size:12px;color:var(--muted)}
 .calib-f label{display:flex;flex-direction:column;gap:2px}
 .calib-f input,.calib-f select,.calib-f button{font:inherit;color:var(--text);background:#18212b;border:1px solid #2a3440;border-radius:6px;padding:4px 6px}
+
+/* session-window line under the sport ratings (engine/stability.js): quiet, one or two lines, no card */
+.pc-stab{margin:0 0 4px;font-size:12px;line-height:1.3;color:var(--muted)}
+.pc-stab[hidden]{display:none}
+.pc-stab::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 6px 1px 1px;background:var(--faint);vertical-align:middle}
+.pc-stab.st-closing-fast::before,.pc-stab.st-closing::before{background:var(--maybe)}
+.pc-stab.st-improving::before{background:var(--good)}

@@ -32,9 +32,14 @@ export function confidenceFor(sport, s, ctx) {
   if (s.waves?.approachKind === 'total') hit('environment', 0.7, 'Swell/wind-sea split unavailable — size may be overstated');
   else if (s.waves?.approachKind === 'estimated') hit('environment', 0.82, 'Swell height estimated (model split missing)');
   if (Number.isFinite(ctx.buoyGap) && ahead < 6 && ctx.buoyGap > 0.4) hit('environment', 0.85, 'Model and buoy disagree right now');
+  // missing checks must never read as MORE certain than a check that disagrees (2026-12-01 audit)
+  if (ctx.buoyCheck === false && ahead < 24) hit('environment', 0.9, 'No recent buoy check of the wave model');
+  if (ctx.liveWind === false && ahead < 3) hit('environment', 0.95, 'No live wind observation — forecast wind only');
   if (sport === 'skim' && Array.isArray(s.range) && s.range[1] - s.range[0] > SHARED.sensitiveRangePts) hit('environment', 0.9, `Rating sensitive to wave-height error (${s.range[0].toFixed(1)}–${s.range[1].toFixed(1)} for ±${Math.round(SHARED.heightUncertainty * 100)} %)`);
   if (sport === 'skim' && !s.waves?.split) hit('environment', 0.92, 'Swell directions unavailable');
-  if (sport === 'skim' && ctx.mhhwEstimated) hit('environment', 0.96, null); // Rehoboth: no published datums (estimate) — small, not worth a line
+  if (sport === 'skim' && ctx.mhhwEstimated) hit('environment', 0.96, null);
+  // water level (engine/waterlevel.js): only the skim rating uses water depth / tide height
+  if (sport === 'skim' && ctx.waterLevel?.factors) for (const f of ctx.waterLevel.factors) if (f.when === 'all' || ahead > 3) hit('environment', f.x, f.why); // Rehoboth: no published datums (estimate) — small, not worth a line
   // storm memory is measured up to NOW; for later hours it is carried forward unchanged (the profile
   // does not recover without waves), and forecast storm waves at THAT hour are flagged separately
   const w = s.waves, sc = STORM_CALIBRATION;

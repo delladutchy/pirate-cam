@@ -20,7 +20,7 @@ import { windRelation } from './engine/score.js';
 import { skimRangeFor, snapToSkim } from './engine/skim.js';
 import { weekOutlook, spotOutlook, spotDayBest } from './engine/week.js';
 import { createWeek } from './ui/week.js';
-import { renderSel, renderDir, renderSports } from './ui/forecastbar.js';
+import { renderSel, renderDir, renderSports, renderStability } from './ui/forecastbar.js';
 import { resolveSelection } from './engine/timeline.js';
 import { recommendFor } from './engine/recommend.js';
 import { compass } from './ui/format.js';
@@ -288,6 +288,7 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   renderTideSummary($('#tideNow'), $('#tideSummary'), r, { t: t || r.now, tide: tideNow }, label);
   renderSel($('#pcSel'), r, shown, { label, mode: state.graph.mode, open: state.wxOpen });
   renderSports($('#pcSports'), r, shown);
+  renderStability($('#pcStab'), r, shown);
   renderDir($('#pcDir'), r, shown, relation);
   // the tide chart is one continuous multi-day curve under a fixed centre marker: drags follow
   // instantly, other time changes glide there (no rebuilds, also across midnight)
@@ -402,7 +403,7 @@ function renderConditions(spotSwitch = false) {
   if (r === undefined || r === 'error') {
     $('#score').className = 'score';
     $('#score').innerHTML = r === 'error' ? '<p class="na">Conditions temporarily unavailable</p>' : '<p class="na loading">Loading conditions…</p>';
-    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcSports', '#pcDir', '#tideNow']) $(id).innerHTML = '';
+    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcSports', '#pcDir', '#tideNow']) $(id).innerHTML = ''; $('#pcStab').hidden = true;
     tideGraph.reset();
     timeDock.refresh();
     return;

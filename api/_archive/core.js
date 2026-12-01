@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { fetchHead, SPEC_FILES, spectraFromFiles, partitionSpectrum } from '../buoy.js';
 import { findRuns, buildRun as buildRunDefault } from '../nwps.js';
+import { stabilitySummary } from '../../js/engine/stability.js';
 
 export const ARCHIVE_VERSION = 'archive-3';
 export const BACKFILL_H = 12;              // first run (no cursor): this much history
@@ -25,8 +26,8 @@ export const COOPS_MAX_H = 31 * 24;
 const HOUR = 3600e3;
 export const BUOYS = ['44084'];                                    // directional buoy used by the rated spots
 export const COOPS_SERIES = [                                     // the app's observation stations, full 6-min series
-  ['8557380', 'wind'], ['8557380', 'water_level'], ['8557380', 'air_temperature'], ['8557380', 'water_temperature'],
-  ['8570283', 'wind'], ['8570283', 'water_level'], ['8570283', 'air_temperature'], ['8570283', 'water_temperature'],
+  ['8557380', 'wind'], ['8557380', 'water_level'], ['8557380', 'air_temperature'], ['8557380', 'water_temperature'], ['8557380', 'air_pressure'],
+  ['8570283', 'wind'], ['8570283', 'water_level'], ['8570283', 'air_temperature'], ['8570283', 'water_temperature'], ['8570283', 'air_pressure'],
 ];
 export const NWS_POINTS = { dewey: [38.6915, -75.0745], bethany: [38.5395, -75.0545], southside: [38.605, -75.0605], northside: [38.6125, -75.065], conquest: [38.65, -75.07] };
 export const NWS_FIELDS = ['windSpeed', 'windGust', 'windDirection', 'probabilityOfPrecipitation', 'probabilityOfThunder', 'temperature', 'skyCover', 'waveHeight', 'wavePeriod', 'waveDirection', 'primarySwellHeight', 'primarySwellDirection', 'windWaveHeight'];
@@ -108,7 +109,8 @@ export const FORECAST_COLUMNS = ['t', 'skim', 'skimLabel', 'body', 'surf', 'best
   'tp', 'te', 'teSource', 'teRatio', 'teMeasuredWeight', 'powerKW', 'dirFrom', 'waveMode', 'waveSource', 'nwpsRun', 'waveStale',
   'tideFt', 'tideRateFtHr', 'tideRising', 'tideNorm', 'anomalyFt', 'windMph', 'windFrom', 'gustMph', 'windSource', 'windObsWeight',
   'pop', 'thunder', 'sky', 'airF', 'daylight', 'skimmable', 'wEnergy', 'wTide', 'wWind',
-  'reachTier', 'energyModel', 'outerBarIndex', 'closeoutRisk', 'surfCloseoutIdx', 'bodyCloseoutIdx', 'surfCloseoutObserved', 'bodyCloseoutObserved'];
+  'reachTier', 'energyModel', 'outerBarIndex', 'closeoutRisk', 'surfCloseoutIdx', 'bodyCloseoutIdx', 'surfCloseoutObserved', 'bodyCloseoutObserved',
+  'stabSkim', 'stabBody', 'stabSurf', 'anomalyV2Ft'];   // anomalyV2Ft: two-gauge water-level residual (shadow unless waterLevelV2 is on)   // session-window stability class at that hour (null where not computed: night, quarter hours)
 /** What the app showed for one spot: the "now" entry plus every on-the-hour entry of the timeline (≈ 6 days). */
 export function forecastHours(cond, now) {
   const r = (x, d = 3) => (Number.isFinite(x) ? Math.round(x * 10 ** d) / 10 ** d : null);
@@ -121,7 +123,8 @@ export function forecastHours(cond, now) {
       r(w.periodS, 2), r(w.te, 2), w.teApprox ?? null, r(w.teRatio), r(w.teMeasured?.weight), r(w.powerKW, 4), r(w.fromDeg, 1), c.mode ?? null, w.source ?? null, w.run ?? null, w.stale ?? null,
       r(x.tide?.height), r(x.tide?.rateFtHr), x.tide?.rising ?? null, r(x.tideNorm), r(x.anomalyFt), r(x.wind?.mph, 2), r(x.wind?.fromDeg, 1), r(x.wind?.gustMph, 2), x.wind?.source ?? null, r(x.wind?.obsWeight),
       r(x.pop, 1), r(x.thunder, 1), r(x.sky, 1), r(x.airF, 1), x.daylight ?? null, x.skimmable ?? null, r(W.energy), r(W.tide), r(W.wind),
-      d.reachTier ?? null, d.energyModel ?? null, r(d.outerBarRisk), r(d.closeoutRisk), r(sp.surf?.closeout?.predictedRisk), r(sp.body?.closeout?.predictedRisk), sp.surf?.closeout?.observed ?? null, sp.body?.closeout?.observed ?? null];
+      d.reachTier ?? null, d.energyModel ?? null, r(d.outerBarRisk), r(d.closeoutRisk), r(sp.surf?.closeout?.predictedRisk), r(sp.body?.closeout?.predictedRisk), sp.surf?.closeout?.observed ?? null, sp.body?.closeout?.observed ?? null,
+      x.stability?.sports?.skim?.class ?? null, x.stability?.sports?.body?.class ?? null, x.stability?.sports?.surf?.class ?? null, r(x.anomalyV2Ft)];
   });
   return { columns: FORECAST_COLUMNS, rows };
 }
@@ -134,7 +137,12 @@ export function forecastInputs(cond) {
     seaState: s ? { t: s.t, totalHm0: s.totalHm0, windSeaHm0: s.windSeaHm0, onshoreSwellHm0: s.onshoreSwellHm0, onshoreLongHm0: s.onshoreLongHm0 ?? null, onshoreShortHm0: s.onshoreShortHm0 ?? null } : null,
     nwpsRun: cond.waveModelInfo?.run ?? cond.timeline?.[0]?.waves?.run ?? null, nwpsFallback: cond.waveModelInfo?.fallback ?? null, newestSpectrum: s?.t ?? null,
     correction: cond.correction ? { status: cond.correction.status, mode: cond.correction.mode, lastObsT: cond.correction.lastObsT, anchor: cond.correction.anchor } : null,
-    status: cond.status ?? null, storm: cond.storm ? { status: cond.storm.status, index: cond.storm.index } : null, tideRange: cond.tideRange ?? null };
+    status: cond.status ?? null, storm: cond.storm ? { status: cond.storm.status, index: cond.storm.index } : null, tideRange: cond.tideRange ?? null,
+    // water level actually used: per-gauge residuals, weights, ages, the blended "now", offset and half-life
+    waterLevel: cond.waterLevel ? { inScore: !!cond.waterLevel.inScore, status: cond.waterLevel.status, t: cond.waterLevel.t, nowM: cond.waterLevel.nowM, offsetM: cond.waterLevel.offsetM, halfLifeH: cond.waterLevel.halfLifeH, disagreeM: cond.waterLevel.disagreeM, stations: cond.waterLevel.stations, factors: cond.waterLevel.factors.map(f => f.why) } : null,
+    pressure: cond.pressure ?? null,
+    // stability now: classes, drivers, wind ramps / transitions, pressure cross-check (hourly classes are in the rows)
+    stabilityNow: cond.stability ? stabilitySummary(cond.stability) : null };
 }
 
 // ── the app, server-side, with its inputs recorded ────────────────────────────────────────────────

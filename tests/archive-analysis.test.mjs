@@ -2,6 +2,7 @@
 // with known answers planted: a missing hour, a partial run, duplicated measurements, a correction, a 10 %
 // forecast bias, a twin hour for similarity, journal sessions. Skipped when Python + duckdb are absent.
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { encodeBundle, FORECAST_COLUMNS } from '../api/_archive/core.js';
 
-const PY = join(new URL('../archive/analysis/pv_archive.py', import.meta.url).pathname);
+// fileURLToPath, not .pathname: a URL path is percent-encoded ("Pirate%20View"), which breaks in folders with spaces
+const PY = fileURLToPath(new URL('../archive/analysis/pv_archive.py', import.meta.url));
 const hasDuck = spawnSync('python3', ['-c', 'import duckdb'], { stdio: 'ignore' }).status === 0;
 const H = 3600e3, iso = t => new Date(t).toISOString();
 const run = (...args) => JSON.parse(execFileSync('python3', [PY, '--json', ...args], { encoding: 'utf8', maxBuffer: 64e6 }));
@@ -103,7 +105,7 @@ test('DuckDB analysis: build de-duplicates and applies corrections; health finds
 
 const hasMoto = spawnSync('python3', ['-c', 'import duckdb, boto3, moto'], { stdio: 'ignore' }).status === 0;
 test('backups: incremental checksum-verified sync, damage detection and repair, second copy, restore and compare (mock S3)', { skip: !hasMoto && 'python3 + duckdb + boto3 + moto not installed' }, () => {
-  const r = spawnSync('python3', [new URL('./archive_backup_test.py', import.meta.url).pathname], { encoding: 'utf8' });
+  const r = spawnSync('python3', [fileURLToPath(new URL('./archive_backup_test.py', import.meta.url))], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
   assert.match(r.stdout, /backup tests: ok/);
 });

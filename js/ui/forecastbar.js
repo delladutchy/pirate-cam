@@ -11,6 +11,7 @@ import { surfaceQuality, SURFACE } from '../engine/surface.js';
 import { wxIcon } from './wxicons.js';
 import { SPORTS } from '../engine/sports.js';
 import { sizeWords } from '../engine/surf.js';
+import { stabilityLine } from './stability.js';
 
 const title = w => (w || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 const CHEV = '<svg class="ps-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -69,4 +70,13 @@ export function renderSports(el, cond, s) {
   el.className = `pc-sports${s.night ? ' night' : ''}`;
   el.innerHTML = `<span class="psp-lead">${lead}</span><span class="psp-list">${SPORTS.map(pill).join('')}</span>`;
   el.setAttribute('aria-label', `${size ? size + '. ' : ''}${r.best ? 'Best for ' + r.best.name : 'No standout conditions'}. ` + SPORTS.filter(x => r[x.key]).map(x => `${x.long} ${r[x.key].score.toFixed(1)}`).join(', '));
+}
+
+/** The session-window line under the sport ratings (engine/stability.js): only when the window is
+ *  closing, opening or uncertain — steady hours say nothing. */
+export function renderStability(el, cond, s) {
+  const line = s.night ? null : stabilityLine(cond, s);
+  el.hidden = !line;
+  el.className = `pc-stab${line ? ' st-' + line.cls : ''}`;
+  el.textContent = line ? line.text : '';
 }

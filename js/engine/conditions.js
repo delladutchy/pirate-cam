@@ -23,7 +23,10 @@ import { buildCorrection, applyCorrection } from './correction.js';
 import { seaState } from './spectrum.js';
 import { shorebreakEstimate } from './shorebreak.js';
 import { spots as ALL_SPOTS } from '../config/spots.js';
-import { SPECTRUM_CALIBRATION } from '../config/calibration.js';
+import { SPECTRUM_CALIBRATION, PRESSURE_CALIBRATION } from '../config/calibration.js';
+import { combineResidual, residualAt } from './waterlevel.js';
+import { pressureTendency } from './pressure.js';
+import { stabilityAt } from './stability.js';
 
 /** MHHW above MLLW for the spot's tide station: NOAA's published datums, or (stations without
  *  published datums, e.g. Rehoboth Beach) the mean of each day's higher high in the prediction
@@ -66,12 +69,19 @@ export function buildConditions(spot, data, now = new Date()) {
   const skimCfg = getSkimConfig(spot.id);
   const range = stationRange(spot.sources?.tide, tide);
   // regional water-level anomaly (observed − predicted at the reference station): now, decaying ahead
-  const an = data.waterAnomaly && Number.isFinite(data.waterAnomaly.residualFt) && now - data.waterAnomaly.t < SHARED_CALIBRATION.anomalyMaxAgeH * HOUR ? data.waterAnomaly : null;
-  const anomalyAt = t => (an && t >= now - 15 * MIN ? an.residualFt * Math.pow(0.5, Math.max(0, (t - now) / HOUR) / SHARED_CALIBRATION.anomalyHalfLifeH) : 0);
+  const an = data.waterAnomaly && Number.isFinite(data.waterAnomaly.residualFt) && now - data.waterAnomaly.t < Math.min(90 * MIN, SHARED_CALIBRATION.anomalyMaxAgeH * HOUR) ? data.waterAnomaly : null; // original rule: < 90 min
+  // waterLevelV2 (engine/waterlevel.js): every gauge blended by distance, today's departure relaxing to
+  // the typical offset; off → the original rule (one gauge, decaying to zero with a 12 h half-life)
+  // the two-gauge estimate is always computed (display, archive, confidence notes); it drives the score only
+  // with the waterLevelV2 flag — otherwise it runs in shadow beside the original rule
+  const wl = data.waterLevel ? { ...combineResidual(spot, data.waterLevel, now), inScore: feature('waterLevelV2') } : null;
+  const anomalyAt = wl?.inScore ? t => residualAt(wl, t, now)
+    : t => (an && t >= now - 15 * MIN ? an.residualFt * Math.pow(0.5, Math.max(0, (t - now) / HOUR) / SHARED_CALIBRATION.anomalyHalfLifeH) : 0);
   const storm = stormMemory(data.stormSeries, now.getTime());
   const observations = data.observations || [];
   const envOf = s => {
     s.anomalyFt = anomalyAt(s.t);
+    if (wl) s.anomalyV2Ft = residualAt(wl, s.t, now);   // shadow (= anomalyFt when waterLevelV2 is on)
     s.tideNorm = s.tide ? normalizedTide(s.tide.height + s.anomalyFt, range.mhhw) : null;
     return s;
   };
@@ -186,12 +196,27 @@ export function buildConditions(spot, data, now = new Date()) {
   // independent confidence per sport (never changes a score)
   const buoyGap = buoyWaves && waveModelNow && buoyWaves.ft > 0 ? Math.abs(waveModelNow.hsFt - buoyWaves.ft) / buoyWaves.ft : null;
   for (const x of timeline) {
-    const ctx = { now, storm, obs: x.observation, mhhwEstimated: range.estimated, buoyGap };
+    const ctx = { now, storm, obs: x.observation, mhhwEstimated: range.estimated, buoyGap, waterLevel: wl, buoyCheck: nw && node ? correction?.status === 'ok' : null, liveWind: data.obsWind ? true : spot.sources?.obs ? false : null };
     const c = confidenceFor('skim', x, ctx);
     x.confidence = c.level; x.confidenceInfo = c;
     if (x.sports) for (const [k, sp] of [['body', 'bodyboard'], ['surf', 'surf']]) if (x.sports[k]) { const cc = confidenceFor(sp, { ...x, score: x.sports[k].score, closeout: x.sports[k].closeout }, ctx); x.sports[k].confidence = cc.level; x.sports[k].confidenceInfo = cc; }
     if (x.sports?.skim) { x.sports.skim.confidence = c.level; x.sports.skim.confidenceInfo = c; }
     if (x.sports) for (const k of ['skim', 'body', 'surf']) { const sp = x.sports[k]; if (sp?.forecast) { sp.forecast.confidence = sp.confidence ?? null; sp.forecast.environmentConfidence = sp.confidenceInfo?.environment?.level ?? null; sp.forecast.ridingConfidence = sp.confidenceInfo?.riding?.level ?? null; if (sp.confidenceInfo?.access) sp.forecast.shorebreakAccess = sp.confidenceInfo.access; sp.forecast.inputs = { estBreakingFaceFt: Number.isFinite(x.waves?.ft) ? Math.round(x.waves.ft * 10) / 10 : null, heightIsEstimate: true, approachKind: x.waves?.approachKind ?? null, waveMode: x.waves?.correction?.mode ?? null, ...(k === 'skim' ? { reachTier: x.detail?.reachTier ?? null, outerBarIndex: x.detail?.outerBarRisk ?? null, energyModel: x.detail?.energyModel ?? null } : { closeout: sp.closeout ?? null }) }; sp.forecast.uncertaintyFactors = sp.confidenceInfo?.factors || []; sp.forecast.reasonTags = [...sp.forecast.reasonTags.filter(t => !t.startsWith('? ')), ...sp.forecast.uncertaintyFactors.map(u => '? ' + u)]; } }
+  }
+
+  // Session-window stability (engine/stability.js): never changes a score. Computed for now and for
+  // every on-the-hour step inside PirateCast hours (the scrubber can land on any of them).
+  const pStation = PRESSURE_CALIBRATION.stations[spot.id];
+  const pressure = data.pressure ? { ...pressureTendency(data.pressure, now), station: { '8557380': 'Lewes', '8570283': 'Ocean City Inlet' }[pStation] || null } : null;
+  if (feature('windowStability')) {
+    const rescore = s => {
+      const sk = rated ? skimScore(s, { spot, cfg: skimCfg, obs: s.observation }) : { score: null };
+      const sp = rateSports(spot, s, sk);
+      return { skim: sp.skim?.score ?? null, body: sp.body?.score ?? null, surf: sp.surf?.score ?? null };
+    };
+    const fw0 = g0.windMph != null ? { mph: g0.windMph, fromDeg: num(g0.windFromDeg) } : null;
+    const sctx = { facing, now, obsWind: wind?.source === 'obs' && now - wind.t <= 1.5 * HOUR ? wind : null, forecastWindNow: fw0, pressure, pressureCanFlag: PRESSURE_CALIBRATION.canFlagUncertain };
+    timeline.forEach((x, i) => { if (i === 0 || (x.t.getUTCMinutes() === 0 && x.skimmable !== false)) x.stability = stabilityAt(timeline, i, rescore, sctx); });
   }
 
   // The main Best Window / Go-Wait call keeps its 3-day horizon; the extra days feed the
@@ -202,7 +227,7 @@ export function buildConditions(spot, data, now = new Date()) {
     spot, now, current, score: { ...nowScore, confidence: timeline[0].confidence }, sports: timeline[0].sports, timeline,
     // experimental, outside every score (engine/access.js)
     accessExperimental: timeline[0]?.waves ? accessExperimental({ approachHsM: timeline[0].waves.approachHsM, etaM: ((timeline[0].tide?.height ?? NaN) + (timeline[0].anomalyFt || 0)) / 3.28084, storm, obs: timeline[0].observation }) : null,
-    storm, tideRange: range, waterAnomaly: an, window, daylight, skim, hours: skim, tide,
+    storm, tideRange: range, waterAnomaly: an, waterLevel: wl, pressure, stability: timeline[0].stability ?? null, window, daylight, skim, hours: skim, tide,
     correction: correction ? { status: correction.status, reason: correction.reason || null, total: correction.total || null, swell: correction.swell || null, pairs: correction.pairs || [], lastObsT: correction.lastObsT || null, node: correction.node?.id || null } : null,
     shorebreak: timeline[0] ? shorebreakEstimate(spot.id, timeline[0].waves, (timeline[0].tide?.height ?? NaN) + (timeline[0].anomalyFt || 0), null, timeline[0].observation) : null,
     seaState: (() => { const r = data.spectra?.[0]; return r && now - Date.parse(r.t) <= 3 * HOUR ? seaState(r, windAt(new Date(Date.parse(r.t))), facing) : null; })(),

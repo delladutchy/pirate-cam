@@ -2,7 +2,7 @@
 // Worker logic (archive/cloudflare/src/lib.js), exact replay, journal, PostgreSQL backend (optional).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -58,7 +58,8 @@ test('one hour → one gzip bundle: raw measurements, model inputs, the issued f
   assert.equal(header.hour, '2026-11-29T01'); assert.equal(header.versions.skim, 't'); assert.equal(header.steps.nwps.ok, false);
   assert.ok(t.buoy_spectra.length >= 1 && t.buoy_raw.length === 5 * t.buoy_spectra.length, 'every spectral record with its five raw NDBC lines');
   assert.ok(t.buoy_bulk.every(x => x.line && x.row.WVHT !== undefined));
-  assert.equal(t.coops_obs.length, 16, 'all eight station series (two values each)');
+  assert.equal(t.coops_obs.length, 20, 'all ten station series (two values each), station pressure included');
+  assert.equal(t.coops_obs.filter(x => x.product === 'air_pressure').length, 4, 'raw air pressure archived for both stations');
   assert.equal(t.nws_grid.length, 2, 'distinct gridpoints'); assert.equal(t.tide_predictions.length, 3);
   const f = t.forecasts[0], h = JSON.parse(f.hours);
   assert.equal(f.issued_at, '2026-11-29T01:00:00.000Z'); assert.equal(h.rows.length, 3, '"now" + on-the-hour entries');
@@ -259,14 +260,69 @@ test('exact historical replay: an archived hour re-runs through the engines to t
   const dir = mkdtempSync(join(tmpdir(), 'pv-replay-')), d = join(dir, 'v1', 'hourly', '2026', '11', '30'); mkdirSync(d, { recursive: true });
   for (const h of ['22', '23']) copyFileSync(new URL(`./fixtures/archive/2026-11-30T${h}.ndjson.gz`, import.meta.url), join(d, `2026-11-30T${h}.ndjson.gz`));
   const out = await replayHour(dir, '2026-11-30T23');
-  assert.deepEqual(out.missingBodies, []); assert.deepEqual(out.notRecorded, [], 'every input the app asked for was archived');
+  assert.deepEqual(out.missingBodies, []);
   assert.equal(out.spots.length, 5);
   const archived = decode(readFileSync(join(d, '2026-11-30T23.ndjson.gz'))).header.versions, current = await versionsNow();
-  const sameEngines = ['skim', 'sports', 'waves', 'config'].every(k => archived[k] === current[k]) && canonical(archived.features) === canonical(current.features);
+  const sameEngines = ['skim', 'sports', 'waves', 'config', 'waterLevel', 'stability'].every(k => archived[k] === current[k]) && canonical(archived.features) === canonical(current.features);
+  // every input the app asked for was archived — except inputs that only a NEWER engine asks for
+  // (2026-12-01: the second water-level gauge and station pressure); those answer "not recorded"
+  if (sameEngines) assert.deepEqual(out.notRecorded, [], 'every input the app asked for was archived');
+  else assert.deepEqual(out.notRecorded.filter(u => !NEWER_INPUTS.some(n => u.includes(n))), [], 'only inputs added by newer engines may be missing');
   if (sameEngines) for (const s of out.spots) assert.ok(s.identical, `${s.spotId}: replay must reproduce the issued forecast exactly`);
   else for (const s of out.spots) assert.ok(s.replayed.rows.length > 100, 'newer engines still replay the archived inputs');
   const single = await replayHour(dir, '2026-11-30T22', { features: { skimSingleEnergy: true }, spotIds: ['bethany'] });
   assert.equal(single.spots[0].meanAbsChange.surf, 0, 'an experimental skim curve leaves Surf untouched');
+});
+
+// inputs first requested by engines newer than the 2026-11-30 fixtures
+const NEWER_INPUTS = ['product=water_level&datum=MLLW&range=7&station=', 'product=predictions&datum=MLLW&range=7&station=', 'product=air_pressure&range=7&station='];
+/** Synthetic answers for those inputs at `now` (6-min series ending 12 min before now). */
+function newerInputBody(url, now) {
+  const ts = k => new Date(now - 12 * 60e3 - k * 6 * 60e3).toISOString().slice(0, 16).replace('T', ' ');
+  if (url.includes('air_pressure')) return JSON.stringify({ data: Array.from({ length: 70 }, (_, k) => ({ t: ts(69 - k), v: (1016 - 0.05 * (69 - k) * -1).toFixed(1), f: '0,0,0' })) });
+  if (url.includes('water_level')) return JSON.stringify({ data: Array.from({ length: 20 }, (_, k) => ({ t: ts(19 - k), v: (2.4 + 0.01 * k).toFixed(3), s: '0.01', f: '0,0,0,0', q: 'p' })) });
+  return JSON.stringify({ predictions: Array.from({ length: 20 }, (_, k) => ({ t: ts(19 - k), v: (1.9 + 0.01 * k).toFixed(3) })) });
+}
+
+test('exact historical replay with the CURRENT engines: an hour collected now (water level, pressure, stability included) replays to the identical forecast', async () => {
+  const { replayHour } = await import('../archive/tools/replay-inputs.mjs');
+  const { inputsFor } = await import('../archive/tools/bundles.mjs');
+  const { versionsNow } = await import('../api/archive.js');
+  const { appForecasts, encodeBundle } = await import('../api/_archive/core.js');
+  // the fixture hour's recorded responses, plus the inputs newer engines ask for
+  const src = mkdtempSync(join(tmpdir(), 'pv-src-')), sd = join(src, 'v1', 'hourly', '2026', '11', '30'); mkdirSync(sd, { recursive: true });
+  for (const h of ['22', '23']) copyFileSync(new URL(`./fixtures/archive/2026-11-30T${h}.ndjson.gz`, import.meta.url), join(sd, `2026-11-30T${h}.ndjson.gz`));
+  const { header: fh, inputs } = inputsFor(src, '2026-11-30T23');
+  const now = Date.parse(fh.collectedAt), site = 'https://site.invalid';
+  const real = globalThis.fetch;
+  globalThis.fetch = async u => {
+    const url = String(u).startsWith(site) ? String(u).slice(site.length) : String(u);
+    const r = inputs.get(url);
+    if (r) return new Response([204, 304].includes(r.status) ? null : r.body, { status: r.status, headers: { 'content-type': r.type || 'application/json' } });
+    if (NEWER_INPUTS.some(n => url.includes(n))) return new Response(newerInputBody(url, now), { status: 200, headers: { 'content-type': 'application/json' } });
+    return new Response('{"error":"unknown"}', { status: 404 });
+  };
+  const sink = bundleSink(), versions = await versionsNow();
+  globalThis.localStorage ??= undefined;
+  try { await collect({ sink, fetchImpl: fakeFetch, now, versions, buildForecasts: (t, record) => appForecasts(site, t, { record }) }); }
+  finally { globalThis.fetch = real; }
+  const fc = sink.tables.forecasts;
+  assert.equal(fc.length, 5);
+  const one = JSON.parse(fc.find(f => f.spot_id === 'bethany').hours);
+  for (const c of ['stabSkim', 'stabBody', 'stabSurf', 'anomalyFt']) assert.ok(one.columns.includes(c), `forecast rows carry ${c}`);
+  const inp = fc.find(f => f.spot_id === 'bethany').inputs;
+  assert.equal(inp.waterLevel.status, 'live'); assert.equal(inp.waterLevel.stations.length, 2);
+  assert.ok(inp.pressure && inp.pressure.status === 'ok' && Number.isFinite(inp.pressure.d3));
+  assert.ok(inp.stabilityNow === null || typeof inp.stabilityNow === 'object');
+  assert.ok(sink.tables.inputs.some(r => r.url.includes('air_pressure')), 'pressure input recorded for replay');
+  // store as the R2 path does, then replay from the bundle alone
+  const dir = mkdtempSync(join(tmpdir(), 'pv-replay2-')), hour = new Date(now).toISOString().slice(0, 13);
+  const p = join(dir, 'v1', 'hourly', hour.slice(0, 4), hour.slice(5, 7), hour.slice(8, 10)); mkdirSync(p, { recursive: true });
+  const b = encodeBundle({ hour, collectedAt: new Date(now).toISOString(), status: 'ok', steps: {}, versions }, sink.tables);
+  writeFileSync(join(p, `${hour}.ndjson.gz`), b.body);
+  const out = await replayHour(dir, hour);
+  assert.deepEqual(out.notRecorded, []); assert.deepEqual(out.missingBodies, []);
+  for (const s of out.spots) assert.ok(s.identical, `${s.spotId}: replay must reproduce the issued forecast exactly`);
 });
 
 test('journal: sessions and calibration observations are validated, content-addressed and correctable only by a new entry', async () => {
