@@ -13,9 +13,12 @@ import { conditionText } from '../engine/weather.js';
 import { windowQuality } from '../engine/recommend.js';
 import { surfaceQuality, SURFACE } from '../engine/surface.js';
 import { wxIcon } from './wxicons.js';
+import { RATING_SCALE } from '../engine/contract.js';
+const MIN_GOOD = RATING_SCALE.find(r => r.rating === 'good').min, MIN_FAIR = RATING_SCALE.find(r => r.rating === 'fair').min;
 
 const HOUR = 3600e3;
-export const band = s => (s >= 7 ? 'g' : s >= 5 ? 'a' : 'r');
+// green = GOOD or better, amber = FAIR, red = POOR — the one rating scale (engine/contract.js)
+export const band = s => (s >= MIN_GOOD ? 'g' : s >= MIN_FAIR ? 'a' : 'r');
 
 /** Whole hours inside [a, b] for the weather row, spaced so cells never crowd: every hour when
  *  there is room, else every 2, 3, 4 or 6 h on matching clock hours (8, 10, 12… / 9, 12, 15…).
@@ -92,8 +95,8 @@ export function createDayGraph(el, { onPick }) {
       svg += `<line x1="${x}" x2="${x}" y1="${top}" y2="${base}" class="dg-sun"/>` + (multi ? '' : `<text x="${x + (k === 'sunrise' ? 3 : -3)}" y="${base - 4}" class="dg-suntxt" text-anchor="${k === 'sunrise' ? 'start' : 'end'}" aria-label="${k} ${time(t)}">${k === 'sunrise' ? '↑' : '↓'}${short(t)}</text>`);
     }
     // quiet guides: score 5 and 7, or a few wave heights
-    const guides = mode === 'waves' ? [1, 2, 3, 4, 6, 8, 10, 12, 15, 20].filter(v => v < wMax).filter((v, i, a) => a.length <= 4 || v % 2 === 0).slice(-4) : [5, 7];
-    for (const v of guides) svg += `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" class="dg-guide major"/><text x="${padL - 4}" y="${Y(v) + 3.5}" class="dg-axis" text-anchor="end">${v}${mode === 'waves' ? '′' : ''}</text>`;
+    const guides = mode === 'waves' ? [1, 2, 3, 4, 6, 8, 10, 12, 15, 20].filter(v => v < wMax).filter((v, i, a) => a.length <= 4 || v % 2 === 0).slice(-4) : [MIN_FAIR, MIN_GOOD];
+    for (const v of guides) svg += `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" class="dg-guide major"/><text x="${padL - (Number.isInteger(v) ? 4 : 2)}" y="${Y(v) + 3.5}" class="dg-axis" text-anchor="end">${v}${mode === 'waves' ? '′' : ''}</text>`;
     // past (today)
     if (nowMs > t0) { const a = X(Math.min(nowMs, t1)); svg += `<rect x="${padL}" y="${top}" width="${a - padL}" height="${base - top}" class="dg-past"/>`; }
     // genuinely missing forecast data (not night): shaded and labelled, never filled in

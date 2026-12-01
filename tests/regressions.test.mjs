@@ -141,10 +141,10 @@ test('3: "Prime skim window" only for windows that reach GOOD; POOR/MAYBE/DECENT
   }
   assert.equal(recommendFor(cond, s(5.4), inWin, mk(5.4)).head, 'Best available window');   // MAYBE
   assert.match(recommendFor(cond, s(5.4), inWin, mk(5.4)).sub, /Marginal/);
-  assert.equal(recommendFor(cond, s(6.8), inWin, mk(6.8)).head, 'Best available window');   // DECENT
-  assert.equal(recommendFor(cond, s(7.0), inWin, mk(7.0)).head, 'Prime skim window');       // GOOD threshold
+  assert.equal(recommendFor(cond, s(6.0), inWin, mk(6.0)).head, 'Best available window');   // upper FAIR (decent)
+  assert.equal(recommendFor(cond, s(6.5), inWin, mk(6.5)).head, 'Prime skim window');       // GOOD threshold (new scale)
   assert.equal(recommendFor(cond, s(8.3), inWin, mk(8.3)).head, 'Prime skim window');
-  assert.deepEqual([4.9, 5, 6, 7].map(x => windowQuality({ bestScore: x })), ['poor', 'maybe', 'decent', 'good']);
+  assert.deepEqual([3.9, 4, 5.5, 6.5].map(x => windowQuality({ bestScore: x })), ['poor', 'maybe', 'decent', 'good']);
 });
 
 test('3: NOW wording — no "Go now"/"Prime" for a poor or marginal best window', () => {
@@ -152,7 +152,7 @@ test('3: NOW wording — no "Go now"/"Prime" for a poor or marginal best window'
   const w = (best, state) => ({ start: now, end: new Date(now.getTime() + 3600e3), bestT: now, state, bestScore: best });
   const s = { score: 3, label: 'POOR', daylight: true };
   assert.equal(recommendFor({ now, window: w(3, 'now'), score: {} }, s, null, null).head, 'Poor conditions');
-  assert.equal(recommendFor({ now, window: w(5.5, 'now'), score: {} }, s, null, null).head, 'Best available window');
+  assert.equal(recommendFor({ now, window: w(4.8, 'now'), score: {} }, s, null, null).head, 'Best available window');   // lower FAIR (4.0–5.4) = marginal
   assert.equal(recommendFor({ now, window: w(3, 'next'), score: {} }, s, null, null).head, 'Poor conditions');
   assert.equal(recommendFor({ now, window: w(8, 'now'), score: {} }, s, null, null).head, 'Go now');
   assert.match(recommendFor({ now, window: w(8, 'now'), score: {} }, s, null, null).sub, /Prime skim window/);

@@ -174,7 +174,7 @@ test('wrapper: real hourly values, linear between hours, shortest-arc direction,
 
 test('fallback policy: latest run → previous run (labelled) → nothing; no other source', async () => {
   const calls = [];
-  const get = (runs, failing = []) => async url => { calls.push(url); if (url === '/api/nwps') return runs; const r = url.split('=')[1]; if (failing.includes(r)) throw new Error('502'); return RUN_JSON({ run: r }); };
+  const get = (runs, failing = []) => async url => { calls.push(url); if (url === '/api/nwps') return runs; const r = /run=(\d+)/.exec(url)?.[1]; assert.match(url, /&v=2$/, 'versioned URL (no pre-SWELL cached copies)'); if (failing.includes(r)) throw new Error('502'); return RUN_JSON({ run: r }); };
   const a = await nwpsForecast({ get: get({ latest: '2026112406', previous: '2026112400' }) });
   assert.equal(a.run, '2026112406'); assert.equal(a.fallback, null);
   const b = await nwpsForecast({ get: get({ latest: '2026112406', previous: '2026112400' }, ['2026112406']) });
@@ -205,13 +205,24 @@ test('missing waves cannot inflate a score: no score at all, instead of tide & w
 });
 
 test('explanations: a "+" detail of a weak factor is not shown (e.g. "Incoming tide" with the tide far too high)', () => {
-  const high = scoreSample(dewey.profile, { ...ideal, tide: { phase: 1, rising: true, rateFtHr: 0.1 } });
+  // the rule itself, on a profile with an ideal tide window (bodyboard / surf style)
+  const windowed = { ...dewey.profile, tide: { idealPhase: [0.3, 0.7], preferRising: true }, weights: { tide: 0.6, wind: 0.2, waves: 0.2 } }; // tide-led, so its reasons rank in the top three
+  const high = scoreSample(windowed, { ...ideal, tide: { phase: 1, rising: true, rateFtHr: 0.1 } });
   const tide = high.factors.find(f => f.key === 'tide');
   assert.equal(tide.q, 0);
   assert.ok(!high.reasons.some(r => r.sign === '+' && /tide/i.test(r.text)), JSON.stringify(high.reasons));
   assert.ok(high.reasons.some(r => r.sign === '-' && /Tide too high/.test(r.text)));
-  const good = scoreSample(dewey.profile, ideal);
+  const good = scoreSample(windowed, ideal);
   assert.ok(good.reasons.some(r => r.text === 'Incoming tide'), 'a strong tide still lists its plus');
+});
+
+test('skim tide rule (local): low incoming / high outgoing good; outgoing toward low and slack high are not', () => {
+  const q = (phase, rising) => scoreSample(dewey.profile, { ...ideal, tide: { phase, rising, rateFtHr: 0.5 } }).factors.find(f => f.key === 'tide');
+  assert.equal(q(0.3, true).q, 1); assert.deepEqual(q(0.3, true).why[0], ['+', 'Low incoming tide']);
+  assert.ok(q(0.7, false).q >= 0.85); assert.deepEqual(q(0.7, false).why[0], ['+', 'High outgoing tide']);
+  assert.ok(q(0.25, false).q <= 0.4); assert.match(q(0.25, false).why[0][1], /Outgoing toward low/);
+  assert.ok(q(0.97, true).q <= 0.5); assert.ok(q(0.03, false).q <= 0.5);
+  assert.ok(q(0.85, true).q < 0.6, 'incoming toward high: a lot of water');
 });
 
 // ---------- conditions: the same model now and later; buoy stays an observation ----------
@@ -264,15 +275,21 @@ test('spot-specific nearshore differences reach the score (Southside sheltered v
   const s = cond('southside', { nwps }), n = cond('northside', { nwps });
   const at = (c, iso) => c.timeline.find(x => x.t.toISOString() === iso);
   const ss = at(s, '2026-11-25T16:00:00.000Z'), ns = at(n, '2026-11-25T16:00:00.000Z');
-  assert.ok(Math.abs(ss.waves.ft - 0.9 * M_TO_FT) < 0.01 && Math.abs(ns.waves.ft - 2.4 * M_TO_FT) < 0.01);
-  assert.notEqual(ss.factors.find(f => f.key === 'waves').q, ns.factors.find(f => f.key === 'waves').q);
+  // the model's nearshore height reaches each spot (waves.hsFt); waves.ft is the breaking height from it
+  assert.ok(Math.abs(ss.waves.hsFt - 0.9 * M_TO_FT) < 0.01 && Math.abs(ns.waves.hsFt - 2.4 * M_TO_FT) < 0.01);
+  assert.ok(ss.waves.ft < ns.waves.ft && ss.waves.kind === 'breaking');
+  // Both spots have enough wave power for skimming (energy saturates — no upper size ceiling);
+  // the larger Northside approach height shows up where the physics puts it: outer-bar reach.
+  const f = (x, k) => x.factors.find(y => y.key === k);
+  assert.ok(f(ss, 'energy').q <= f(ns, 'energy').q && f(ns, 'reach').risk > f(ss, 'reach').risk, 'nearshore height reaches the skim physics');
+  assert.notEqual(ss.score, ns.score, 'and the score');
 });
 
 test('validation foundation: each scored sample carries its inputs, factors and model run', () => {
   const nwps = wrapRun(runJSON({ bethany: hourly(() => [0.8, 9, 100]) }), { now: Date.parse('2026-11-24T15:07Z') });
   const c = cond('bethany', { nwps });
   const s = c.timeline.find(x => x.score != null);
-  assert.ok(s.tide && s.wind && s.waves.run === '2026112406' && s.factors.length === 3 && s.factors.every(f => Number.isFinite(f.q)));
+  assert.ok(s.tide && s.wind && s.waves.run === '2026112406' && ['energy', 'tide', 'wind', 'reach'].every(k => s.factors.some(f => f.key === k)) && s.factors.every(f => Number.isFinite(f.q)));
 });
 
 test('runTime helper', () => { assert.equal(runTime('2026112418'), Date.UTC(2026, 10, 24, 18)); });
@@ -284,9 +301,9 @@ test('validation record: spot, time, model run, waves, tide, wind, score, factor
   const s = c.timeline.find(x => x.score != null);
   const rec = validationRecord(c, s, 'GOOD');
   assert.equal(rec.spot, 'bethany'); assert.equal(rec.waves.run, '2026112406'); assert.equal(rec.waves.source, 'model');
-  assert.ok(Number.isFinite(rec.factors.tide) && Number.isFinite(rec.factors.wind) && Number.isFinite(rec.factors.waves));
+  assert.ok(Number.isFinite(rec.factors.tide) && Number.isFinite(rec.factors.wind) && Number.isFinite(rec.factors.energy) && Number.isFinite(rec.factors.reach));
   assert.equal(rec.score, s.score); assert.equal(rec.rating, 'GOOD');
-  assert.deepEqual(RATINGS, ['FIRING', 'GOOD', 'MEH', 'BAD']);
+  assert.deepEqual(RATINGS, ['EPIC', 'GOOD', 'FAIR', 'POOR']);
   assert.throws(() => validationRecord(c, s, 'AMAZING'));
 });
 

@@ -8,12 +8,16 @@ import { withWaves } from '../js/data/load.js';
 
 const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 const DELAWARE = ['dewey', 'bethany', 'southside', 'northside', 'conquest'];
+const PROFILES_HASH = '91eb40cf45330bb4'; // skim profiles, 2026-11-28 (local skim rules)
 
 test('the five Delaware spots and six Delaware cameras are byte-for-byte what 16e4fe3 shipped', () => {
   assert.deepEqual(spots.slice(0, 5).map(s => s.id), DELAWARE);
-  // the only Delaware change since then is the added NWPS sampling point (sources.nwps)
-  const without = spots.slice(0, 5).map(s => { const { nwps, ...src } = s.sources; return { ...s, sources: src }; });
-  assert.equal(hash(without), 'e76a27c85b9c0c32');
+  // Delaware changes since then: the added NWPS sampling point (sources.nwps) and, on 2026-11-28,
+  // the skim profiles (local skim rules). Everything else — names, places, sources, cameras — is
+  // pinned without the profiles; the profiles are pinned on their own.
+  const without = spots.slice(0, 5).map(s => { const { nwps, ...src } = s.sources; const { profile, ...rest } = s; return { ...rest, sources: src }; });
+  assert.equal(hash(without), '0fcc921cfc780dc6');
+  assert.equal(hash(spots.slice(0, 5).map(s => s.profile)), PROFILES_HASH);
   for (const s of spots.slice(0, 5)) assert.ok(s.sources.nwps && s.sources.nwps.lon > s.lon, `${s.id}: NWPS point lies offshore (east)`);
   for (const s of spots.slice(5)) assert.equal(s.sources.nwps, undefined, `${s.id}: outside the PHI NWPS grid`);
   assert.equal(hash(cams.slice(0, 6)), '69a3150b9e7afffb');

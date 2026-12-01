@@ -3,6 +3,10 @@
 // floating time controller, the tide graph and the wind map all share.
 import { cams, camSlug } from './config/cameras.js';
 import { spots, spotById, resolveHash } from './config/spots.js';
+import { setFeatureOverrides, parseFeatureParam } from './config/features.js';
+// Feature flags (js/config/features.js) can be switched for a preview: ?ff=skimSingleEnergy,-windBlend
+// (?exp=skim-single is kept as an alias). Nothing is stored; a plain URL always uses the defaults.
+try { const q = new URLSearchParams(location.search); setFeatureOverrides({ ...parseFeatureParam(q.get('ff')), ...(q.get('exp') === 'skim-single' ? { skimSingleEnergy: true } : {}) }); } catch { /* no location */ }
 import { loadSpotData } from './data/load.js';
 import { buildConditions } from './engine/conditions.js';
 import { renderMedia, createFullscreen } from './ui/camera.js';
@@ -16,7 +20,7 @@ import { windRelation } from './engine/score.js';
 import { skimRangeFor, snapToSkim } from './engine/skim.js';
 import { weekOutlook, spotOutlook, spotDayBest } from './engine/week.js';
 import { createWeek } from './ui/week.js';
-import { renderSel, renderDir } from './ui/forecastbar.js';
+import { renderSel, renderDir, renderSports } from './ui/forecastbar.js';
 import { resolveSelection } from './engine/timeline.js';
 import { recommendFor } from './engine/recommend.js';
 import { compass } from './ui/format.js';
@@ -38,8 +42,10 @@ const REFRESH_MS = 10 * 60e3;
 // selT: the selected forecast time (Date), or null for "now". explicitNow: the user asked for
 // "Now" (the Now buttons) — otherwise, once today's forecast hours are over, the page opens on
 // the next day's best time so PirateCast, the dock and the score card all show the same day.
+// hidden calibration panel (?calibrate) — loaded only on request, never for normal visitors
+const calib = new URLSearchParams(location.search).has('calibrate') ? import('./ui/calibrate.js').then(m => m.mountCalibrate(document.querySelector('#score'))) : null;
 const state = { wxOpen: false, spotId: null, cam: null, results: {}, selT: null, explicitNow: false, view: 'forecast', weekMode: 'spot',
-  graph: { mode: prefs.pirateCast.mode === 'waves' ? 'waves' : 'score', range: prefs.pirateCast.range === '5d' ? '5d' : 'day' }, r5: 0 }; // results[spotId] = conditions | 'error'
+  graph: { mode: prefs.pirateCast.mode === 'score' ? 'score' : 'waves', range: prefs.pirateCast.range === 'day' ? 'day' : '5d' }, r5: 0 }; // results[spotId] = conditions | 'error'
 
 // ---------- routing ----------
 const VIEWS = { '#favorites': 'favorites', '#shop': 'shop' };
@@ -277,9 +283,11 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   const relation = windRelation(r.spot.profile.shoreFacingDeg, s.wind);
   const rec = recommendFor(r, raw, t, r.dayWindows[dayNow.index]);
   updateScore($('#score'), r, shown, { label, isNow: !t, relation, rec, onBackToNow: () => setTime(null, { from: 'back' }) });
+  if (calib) calib.then(c => c.update(r, r.timeline[0])); // an observation is of NOW: it stores the forecast for now
   timeDock.show(dockView(r, shown, t, relation));
   renderTideSummary($('#tideNow'), $('#tideSummary'), r, { t: t || r.now, tide: tideNow }, label);
   renderSel($('#pcSel'), r, shown, { label, mode: state.graph.mode, open: state.wxOpen });
+  renderSports($('#pcSports'), r, shown);
   renderDir($('#pcDir'), r, shown, relation);
   // the tide chart is one continuous multi-day curve under a fixed centre marker: drags follow
   // instantly, other time changes glide there (no rebuilds, also across midnight)
@@ -394,7 +402,7 @@ function renderConditions(spotSwitch = false) {
   if (r === undefined || r === 'error') {
     $('#score').className = 'score';
     $('#score').innerHTML = r === 'error' ? '<p class="na">Conditions temporarily unavailable</p>' : '<p class="na loading">Loading conditions…</p>';
-    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcDir', '#tideNow']) $(id).innerHTML = '';
+    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcSports', '#pcDir', '#tideNow']) $(id).innerHTML = '';
     tideGraph.reset();
     timeDock.refresh();
     return;
@@ -411,7 +419,7 @@ function renderConditions(spotSwitch = false) {
     countUp([{ el: card, format: v => v.toFixed(1) }, { el: dockNum, format: v => pre + v.toFixed(1) }], prevScore, to);
   }
   renderDetails($('#score .obs'), r);
-  const missing = Object.entries(r.status).filter(([, ok]) => ok === false).map(([k]) => ({ tide: 'tides', wind: 'observed wind', buoy: 'wave buoy', forecast: 'forecast', nwps: 'nearshore wave forecast (no Pirate Score without it)' }[k]));
+  const missing = Object.entries(r.status).filter(([, ok]) => ok === false).map(([k]) => ({ tide: 'tides', wind: 'observed wind', buoy: 'wave buoy', forecast: 'forecast', nwps: 'nearshore wave forecast (no Pirate Score without it)', swell: 'swell directions (wave size less certain)' }[k]));
   const wm = r.current.waveModelInfo;
   const late = wm && (wm.fallback || wm.stale) ? ` Nearshore waves: ${wm.fallback ? 'previous NWPS run' : 'NWPS run is late'}.` : '';
   $('#score .src').textContent = (missing.length ? `Temporarily unavailable: ${missing.join(', ')}.` : '') + late;

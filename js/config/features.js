@@ -1,0 +1,46 @@
+// Feature flags: every change that is not yet validated well enough to be simply "the engine" sits
+// behind one. Defaults below are the PROPOSED production configuration (see the project doc
+// "pirate-view-production-readiness-2026-11-30"); `status` says how much evidence stands behind each.
+// Engines read flags at call time, so a preview can switch them with ?ff=name,-name,name=value
+// (js/app.js) and the forecast archive records the active set with every issued forecast.
+export const FEATURE_DEFAULTS = {
+  // near-term wave forecast: hybrid (buoy tendency persistence + correction) vs correction only
+  hybridForecast: { value: true, status: 'validated-limited', note: '4-day leakage-free hindcast, 16 runs; better than raw and corrected at every lead; not seasonal' },
+  // energy period from a fresh buoy spectrum (a measurement), fading into the approximation
+  measuredEnergyPeriod: { value: true, status: 'validated-limited', note: 'measured quantity; carry-forward weight shared with the hybrid' },
+  // approximation without a spectrum: 0.8–0.9·Tp by the model's swell share (else fixed 0.9·Tp)
+  energyPeriodRegime: { value: true, status: 'provisional', note: 'Te/Tp from 94 h of one buoy (0.76–0.90 by regime); 0.8 beat 0.9 on the later days' },
+  // systems below minSwellPeriodS are local sea whatever the wind (wave age alone otherwise)
+  localSeaPeriodRule: { value: true, status: 'provisional', note: 'physically one-sided (short waves cannot be distant swell); the 5 s boundary is a judgement, see limitations' },
+  // observed wind fades into the forecast over ~1 h instead of a jump at the first forecast step
+  windBlend: { value: true, status: 'continuity-only', note: 'removes a discontinuity; accuracy unvalidated (no archived NWS forecasts yet)' },
+  // skim: reach penalty from inferred outer-bar breaking — 'robust' (only when breaking is implied
+  // across the whole plausible bar-depth range), 'index' (earlier smooth sensitivity penalty), 'off'
+  // 'index' (default): expected penalty over the plausible bar-depth range (unchanged behaviour);
+  // 'robust' raised 10.6 % of the sensitivity grid by > 1.5 pts (328 Fair→Epic) — not adopted unvalidated
+  skimReachMode: { value: 'index', status: 'index: current behaviour; robust: experimental', note: 'robust = penalty only where bathymetry uncertainty cannot change the conclusion' },
+  // skim: experimental single energy curve (energy counted once) instead of core + small-wave cap
+  skimSingleEnergy: { value: false, status: 'experimental', note: 'needs labelled observations across sizes before replacing the current curve' },
+  // surf / bodyboard: re-based rider presets (recreational surf peaking at 4–6 ft est. face)
+  surfPresetsV2: { value: true, status: 'provisional', note: 'climatology-based defaults; preferences, not measurements' },
+  // surf / bodyboard: an observed closeout caps the rating (scaled by observation weight)
+  observedCloseoutCap: { value: true, status: 'observation-based', note: 'acts only on a recorded observation' },
+};
+
+let overrides = {};
+/** The active value of a flag (override, else default). Unknown names throw (typos must not pass). */
+export function feature(name) {
+  if (!(name in FEATURE_DEFAULTS)) throw new Error('unknown feature ' + name);
+  return name in overrides ? overrides[name] : FEATURE_DEFAULTS[name].value;
+}
+export function setFeatureOverrides(o = {}) { overrides = {}; for (const [k, v] of Object.entries(o)) if (k in FEATURE_DEFAULTS) overrides[k] = v; return activeFeatures(); }
+export function activeFeatures() { return Object.fromEntries(Object.keys(FEATURE_DEFAULTS).map(k => [k, feature(k)])); }
+/** Parse "?ff=skimSingleEnergy,-windBlend,skimReachMode=index". */
+export function parseFeatureParam(s) {
+  const o = {};
+  for (const part of String(s || '').split(',').map(x => x.trim()).filter(Boolean)) {
+    const m = /^(-)?([A-Za-z0-9]+)(?:=(.+))?$/.exec(part); if (!m || !(m[2] in FEATURE_DEFAULTS)) continue;
+    o[m[2]] = m[1] ? false : m[3] == null ? true : m[3] === 'true' ? true : m[3] === 'false' ? false : m[3];
+  }
+  return o;
+}

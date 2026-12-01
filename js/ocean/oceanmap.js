@@ -92,7 +92,7 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   const creditsEl = section.querySelector('.om-credits');
   const saved = prefs.ocean;
   const ui = {
-    layer: LAYERS[saved.layer] ? saved.layer : 'wind', // Wind first; a layer the user picked is kept
+    layer: LAYERS[saved.layer] ? saved.layer : 'waves', // Waves first; a layer the user picked is kept
     theme: saved.theme === 'light' ? 'light' : 'dark',
     base: saved.baseSet && saved.base === 'map' ? 'map' : 'sat', // satellite unless the user chose Map
     baseSet: !!saved.baseSet,

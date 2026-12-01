@@ -28,13 +28,16 @@ test('sunrise/sunset Dewey 2026-11-21 ≈ 6:51 / 16:43 EST', () => {
 const dewey = spotById('dewey').profile;
 const ideal = { tide: { phase: 0.5, rising: true, rateFtHr: 0.6 }, wind: { mph: 4, fromDeg: 280, gustMph: 6 }, waves: { ft: 2.5, periodS: 8, fromDeg: 110 }, pop: 0, daylight: true };
 
-test('ideal conditions score FIRING with positive reasons', () => {
-  const r = scoreSample(dewey, ideal); assert.ok(r.score >= 9, r.score); assert.equal(r.label, 'FIRING');
-  assert.ok(r.reasons.some(x => x.text === 'Light offshore wind'));
+test('ideal conditions score EPIC with positive reasons (generic scorer used by bodyboard / surf)', () => {
+  const r = scoreSample(dewey, ideal); assert.ok(r.score >= 9, r.score); assert.equal(r.label, 'EPIC');
+  // wave size now weighs most for skim (0.4), so the top three reasons can be the waves + tide;
+  // the light offshore wind is still credited in its factor
+  assert.ok(r.reasons.some(x => x.text === 'Good shorebreak size'));
+  assert.ok(r.factors.find(f => f.key === 'wind').why.some(([sg, t]) => sg === '+' && t === 'Light offshore wind'));
 });
 test('strong onshore wind and tiny surf score POOR', () => {
   const r = scoreSample(dewey, { ...ideal, wind: { mph: 22, fromDeg: 100, gustMph: 34 }, waves: { ft: 0.3, periodS: 4 } });
-  assert.ok(r.score < 5, r.score); assert.ok(r.reasons.some(x => x.text === 'Onshore wind'));
+  assert.ok(r.score < 5, r.score); assert.ok(r.reasons.some(x => x.text === 'Onshore wind' || x.text === 'Too windy'), 'the wind is named (top-3 reasons now also carry the continuous period penalty)');
 });
 test('night is scored like day (no darkness penalty); thunder caps score', () => {
   assert.equal(scoreSample(dewey, { ...ideal, daylight: false, skimmable: false }).score, scoreSample(dewey, { ...ideal, daylight: true }).score);
@@ -56,17 +59,19 @@ test('jetty shelter neutralises southerly onshore at Northside', () => {
   const w = { ...ideal, wind: { mph: 11, fromDeg: 180, gustMph: 13 } };
   assert.ok(scoreSample(n, w).score > scoreSample(s, w).score);
 });
-test('labels', () => { assert.equal(labelFor(8.6).label, 'VERY GOOD'); assert.equal(labelFor(4.9).label, 'POOR'); assert.equal(labelFor(9).label, 'FIRING'); });
+test('labels: one scale for every sport — Poor 0–3.9, Fair 4.0–6.4, Good 6.5–8.4, Epic 8.5–10', () => {
+  assert.deepEqual([0, 3.9, 4.0, 6.4, 6.5, 8.4, 8.5, 10].map(x => labelFor(x).label), ['POOR', 'POOR', 'FAIR', 'FAIR', 'GOOD', 'GOOD', 'EPIC', 'EPIC']);
+});
 
 test('best window: next, then now; poor periods still return the best stretch', () => {
   const t0 = new Date('2026-11-21T17:00Z').getTime(), q = 15 * 60e3;
   const scores = [5.5, 5.6, 6, 7, 8.4, 8.6, 8.2, 7.4, 6];
   const S = scores.map((score, i) => ({ t: new Date(t0 + i * q), score, daylight: true }));
-  const w = bestWindow(S); assert.equal(w.state, 'next'); assert.equal(w.bestScore, 8.6); assert.equal(w.label, 'VERY GOOD'); assert.equal(w.trend, 'up');
+  const w = bestWindow(S); assert.equal(w.state, 'next'); assert.equal(w.bestScore, 8.6); assert.equal(w.label, 'EPIC'); assert.equal(w.trend, 'up');
   assert.equal(w.start.getTime(), t0 + 4 * q); assert.equal(w.end.getTime(), t0 + 7 * q);
   assert.equal(bestWindow(S.slice(4)).state, 'now');
-  const poor = bestWindow(S.map((x, i) => ({ ...x, score: [2, 2.5, 3.1, 4.8, 4.5, 3, 2, 2, 2][i] })));
-  assert.equal(poor.state, 'next'); assert.equal(poor.bestScore, 4.8); assert.equal(poor.label, 'POOR'); assert.equal(poor.start.getTime(), t0 + 3 * q);
+  const poor = bestWindow(S.map((x, i) => ({ ...x, score: [2, 2.5, 3.0, 3.8, 3.5, 3, 2, 2, 2][i] })));
+  assert.equal(poor.state, 'next'); assert.equal(poor.bestScore, 3.8); assert.equal(poor.label, 'POOR'); assert.equal(poor.start.getTime(), t0 + 3 * q);
   assert.equal(bestWindow(S.map(x => ({ ...x, daylight: false }))).state, 'unknown');
 });
 

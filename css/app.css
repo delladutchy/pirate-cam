@@ -772,6 +772,7 @@ header.top{margin-bottom:8px}
 .spot .sv{font-size:11.5px;min-height:14px}
 .spots-when{appearance:none;flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:650;letter-spacing:.5px;text-transform:uppercase;padding:0 2px;min-height:42px;max-width:64px;line-height:1.15;text-align:left;cursor:default;font-variant-numeric:tabular-nums}
 .spots-when.future{color:var(--accent);cursor:pointer;text-transform:none;font-size:11.5px;letter-spacing:0}
+.spots-when:not(.future){display:none} /* no "Now" label beside the beaches; a picked future time still shows (tap → now) */
 .spots-when.future::after{content:" ↺";color:var(--muted)}
 /* camera right under the beaches */
 .layout{margin-top:8px}
@@ -868,3 +869,65 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 .tg-open .tg-hl,.tg-drag .tg-hl{opacity:1}
 .tg-open .tg-card,.tg-drag .tg-card{opacity:1}
 @media (prefers-reduced-motion:reduce){.tg-hl,.tg-card{transition:none}}
+
+/* On the camera: favourite + full screen (bottom-right) and camera angles (bottom-left) as subtle
+   overlays — no control row under the picture. The stream's own watermark / our badge is top-left.
+   Players with a control strip along the bottom (DelDOT video, YouTube) keep it: the overlays sit
+   just above it there. Hidden in full screen (its own bar has ✕, ‹ › and swipe). */
+.cam-actions{position:absolute;right:8px;bottom:8px;z-index:32;display:flex;gap:6px}
+.cam-actions .fav,.cam-actions .fs-btn{position:static;display:grid;place-items:center;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:rgba(255,255,255,.92);cursor:pointer;opacity:1;-webkit-tap-highlight-color:transparent}
+.cam-actions .fav svg{width:17px;height:17px}
+.cam-actions .fs-btn svg{width:15px;height:15px}
+.cam-actions .fav[aria-pressed=true]{color:#fff}
+.cam-actions .fav[aria-pressed=true] svg{fill:#fff}
+@media (hover:hover){.cam-actions .fav:hover,.cam-actions .fs-btn:hover{background:rgba(0,0,0,.6)}}
+.cam-angles{position:absolute;left:8px;bottom:8px;z-index:32;max-width:calc(100% - 96px);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.cam-angles:empty{display:none}
+.cam-angles .angle,.cam-angles .angles-k{flex:0 0 auto;margin:0;padding:6px 10px;border:0;border-radius:999px;background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:rgba(255,255,255,.8);font-size:12px;line-height:1.1;align-self:auto}
+.cam-angles .angle.active{background:rgba(255,255,255,.9);color:#0a0d10;border:0}
+.cam-angles .angles-k{color:rgba(255,255,255,.7);padding-left:8px;padding-right:8px}
+#media[data-kind=hls]~.cam-actions,#media[data-kind=hls]~.cam-angles,#media[data-kind=youtube]~.cam-actions,#media[data-kind=youtube]~.cam-angles{bottom:48px}
+.viewer.is-fs .cam-actions,.viewer.pseudo-fs .cam-actions,.viewer:fullscreen .cam-actions,.viewer.is-fs .cam-angles,.viewer.pseudo-fs .cam-angles,.viewer:fullscreen .cam-angles{display:none}
+
+/* phones: a bigger camera — full screen width, and a little taller (3:2) by trimming the sides of
+   the 16:9 picture equally (~8% each side); the horizon, ocean and shorebreak stay in view. Never
+   stretched: video uses object-fit, iframes keep 16:9 and are centred. Full screen shows the whole
+   uncropped 16:9 picture. */
+@media (max-width:650px){
+  .camcol .viewer:not(.is-fs):not(.pseudo-fs){margin-left:-14px;margin-right:-14px;border-radius:0;border-left:0;border-right:0}
+  .viewer:not(.is-fs):not(.pseudo-fs) #media{aspect-ratio:3/2;overflow:hidden}
+  .viewer:not(.is-fs):not(.pseudo-fs) #media iframe{position:absolute;top:0;left:-9.259%;width:118.519%;height:100%}
+  .viewer:not(.is-fs):not(.pseudo-fs) #media video{object-fit:cover}
+  /* our badge sits flush left so it still covers the provider's logo, which moves left with the crop */
+  .viewer:not(.is-fs):not(.pseudo-fs) .pv-bug{left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+}
+
+/* the three ratings for the selected time: Skim (Pirate Score) · Body · Surf, best one outlined */
+.pc-sports{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 4px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pc-sports:empty{display:none}
+.psp-lead{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psp-lead i{font-style:normal;color:var(--faint)}
+.psp-lead b{color:var(--text);font-weight:600}
+.psp-size{color:var(--text)}
+.psp-list{display:flex;gap:4px;flex:0 0 auto}
+.psp{display:inline-flex;align-items:baseline;gap:3px;padding:3px 7px;border:1px solid transparent;border-radius:999px;color:var(--muted);font-size:12px;white-space:nowrap}
+.psp b{font-weight:650}
+.psp.best{border-color:currentColor}
+.psp.tone-firing b,.psp.tone-firing.best{color:var(--firing)}.psp.tone-great b,.psp.tone-great.best{color:var(--great)}.psp.tone-good b,.psp.tone-good.best{color:var(--good)}
+.psp.tone-ok b,.psp.tone-ok.best{color:var(--ok)}.psp.tone-maybe b,.psp.tone-maybe.best{color:var(--maybe)}.psp.tone-poor b{color:var(--poor)}
+.pc-sports.night .psp b{opacity:.72}
+.pd-size{margin-left:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+@media (max-width:380px){.pd-size{display:none}}
+.psp{padding:3px 6px}
+/* keep the ratings row slim: PirateCast stays within its compact height */
+.pc-sports{margin:0 0 2px;line-height:1.2}
+.psp{padding:1px 6px}
+.psp{padding:0 6px}
+.pc-sel:has(+ .pc-sports:not(:empty)){min-height:26px}
+.pc-sports{margin:0}
+.pc-sel:has(+ .pc-sports:not(:empty)) .ps-wx{height:28px}
+/* hidden calibration panel (?calibrate) */
+.calib{margin:10px 0;padding:10px 12px;border:1px dashed var(--line,#2a3440);border-radius:10px}
+.calib-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;font-size:12px;color:var(--muted)}
+.calib-f label{display:flex;flex-direction:column;gap:2px}
+.calib-f input,.calib-f select,.calib-f button{font:inherit;color:var(--text);background:#18212b;border:1px solid #2a3440;border-radius:6px;padding:4px 6px}

@@ -9,6 +9,8 @@ import { compass, esc, MOON } from './format.js';
 import { conditionText } from '../engine/weather.js';
 import { surfaceQuality, SURFACE } from '../engine/surface.js';
 import { wxIcon } from './wxicons.js';
+import { SPORTS } from '../engine/sports.js';
+import { sizeWords } from '../engine/surf.js';
 
 const title = w => (w || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 const CHEV = '<svg class="ps-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -48,7 +50,23 @@ export function renderDir(el, cond, s, relation) {
     ${hasV ? arrow(v.fromDeg, 'cp-wave', 2 * R - 8) : ''}${hasW ? arrow(w.fromDeg, `cp-wind rel-${relation || 'none'}`, 2 * R - 4) : ''}</svg>`;
   const windTxt = w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${compass(w.fromDeg)} ${Math.round(w.mph)} mph`) : '–';
   const waveTxt = v && Number.isFinite(v.ft) ? `${Number.isFinite(v.fromDeg) ? compass(v.fromDeg) + ' ' : ''}${v.ft.toFixed(1)} ft${v.periodS ? ` @ ${Math.round(v.periodS)}s` : ''}` : '–';
+  const words = v && v.kind === 'breaking' && Number.isFinite(v.ft) ? sizeWords(v.ft) : '';
   el.innerHTML = `${svg}<div class="pc-dirtx">
     <div class="pd-w"><i class="pd-sw wind rel-${relation || 'none'}"></i><b>${windTxt}</b>${relation && relation !== 'calm' && hasW ? `<span class="pd-rel rel-${relation}">${REL[relation]}</span>` : ''}</div>
-    <div class="pd-v"><i class="pd-sw wave"></i><b>${waveTxt}</b></div></div>`;
+    <div class="pd-v"><i class="pd-sw wave"></i><b>${waveTxt}</b>${words ? `<span class="pd-size">${esc(words)}</span>` : ''}</div></div>`;
+}
+
+/** The three ratings for the selected time — Skim (the Pirate Score) · Body · Surf — with the best
+ *  one marked (the breaking size in words is on the waves reading, renderDir). Empty for beaches
+ *  that aren't rated. */
+export function renderSports(el, cond, s) {
+  const r = s.sports;
+  if (!r || !SPORTS.some(x => r[x.key])) { el.innerHTML = ''; return; }
+  const v = s.waves, size = v && Number.isFinite(v.ft) && v.kind === 'breaking' ? sizeWords(v.ft) : '';
+  const pill = x => { const q = r[x.key]; if (!q) return ''; const best = r.best && r.best.sport === x.key;
+    return `<span class="psp tone-${q.tone}${best ? ' best' : ''}"${best ? ' title="Best right now"' : ''}>${x.name} <b>${q.score.toFixed(1)}</b></span>`; };
+  const lead = r.best ? `Best for <b>${esc(r.best.name)}</b>` : 'No standout conditions';
+  el.className = `pc-sports${s.night ? ' night' : ''}`;
+  el.innerHTML = `<span class="psp-lead">${lead}</span><span class="psp-list">${SPORTS.map(pill).join('')}</span>`;
+  el.setAttribute('aria-label', `${size ? size + '. ' : ''}${r.best ? 'Best for ' + r.best.name : 'No standout conditions'}. ` + SPORTS.filter(x => r[x.key]).map(x => `${x.long} ${r[x.key].score.toFixed(1)}`).join(', '));
 }

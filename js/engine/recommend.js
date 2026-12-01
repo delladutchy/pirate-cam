@@ -13,7 +13,7 @@ const MIN = Object.fromEntries(LABELS.map(l => [l.label, l.min]));
 export function windowQuality(w) {
   if (!w || !Number.isFinite(w.bestScore)) return null;
   const s = w.bestScore;
-  return s >= MIN.GOOD ? 'good' : s >= MIN.DECENT ? 'decent' : s >= MIN.MAYBE ? 'maybe' : 'poor';
+  return s >= MIN.GOOD ? 'good' : s >= 5.5 ? 'decent' : s >= MIN.FAIR ? 'maybe' : 'poor'; // upper half of FAIR = decent
 }
 
 const tag = w => `${w.bestScore.toFixed(1)} ${labelFor(w.bestScore).label}`;

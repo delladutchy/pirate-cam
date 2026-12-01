@@ -1,0 +1,121 @@
+{
+ "_about": "Bethany Beach, 2026-11-28 3 PM ET (20:00Z): the inputs Pirate View had when production showed ~7.0 for skimming, recorded from their sources. Used to compare the a7ece3e engine with the Skim Engine on identical inputs. Not a target: the new result is recorded, not forced.",
+ "t": "2026-11-28T20:00:00.000Z",
+ "spot": "bethany",
+ "nwps": {
+  "ft": 2.32,
+  "periodS": 9.9,
+  "fromDeg": 151,
+  "source": "model",
+  "_note": "production /api/nwps total Hs at the Bethany node (SWELL height was not served yet, so the new engine uses the total \u2014 approachKind 'total')"
+ },
+ "buoy44084": {
+  "t": "2026-11-28T19:56:00Z",
+  "hsM": 0.6,
+  "dpdS": 10,
+  "apdS": 6.1,
+  "mwdDeg": 122,
+  "_note": "NDBC 44084 realtime record (tests/fixtures/ndbc/44084.2026-11-28T2126Z.txt)"
+ },
+ "wind": {
+  "mph": 11.9,
+  "fromDeg": 287,
+  "gustMph": 14.5,
+  "source": "production NWS hourly at 3 PM"
+ },
+ "tideStation": "8557863",
+ "tideEvents": [
+  {
+   "t": "2026-11-26T13:36:00Z",
+   "v": 5.577,
+   "type": "H"
+  },
+  {
+   "t": "2026-11-26T20:00:00Z",
+   "v": -0.351,
+   "type": "L"
+  },
+  {
+   "t": "2026-11-27T01:55:00Z",
+   "v": 3.718,
+   "type": "H"
+  },
+  {
+   "t": "2026-11-27T07:51:00Z",
+   "v": -0.69,
+   "type": "L"
+  },
+  {
+   "t": "2026-11-27T14:30:00Z",
+   "v": 5.419,
+   "type": "H"
+  },
+  {
+   "t": "2026-11-27T20:55:00Z",
+   "v": -0.22,
+   "type": "L"
+  },
+  {
+   "t": "2026-11-28T02:50:00Z",
+   "v": 3.612,
+   "type": "H"
+  },
+  {
+   "t": "2026-11-28T08:47:00Z",
+   "v": -0.509,
+   "type": "L"
+  },
+  {
+   "t": "2026-11-28T15:25:00Z",
+   "v": 5.143,
+   "type": "H"
+  },
+  {
+   "t": "2026-11-28T21:52:00Z",
+   "v": -0.07,
+   "type": "L"
+  },
+  {
+   "t": "2026-11-29T03:47:00Z",
+   "v": 3.509,
+   "type": "H"
+  },
+  {
+   "t": "2026-11-29T09:47:00Z",
+   "v": -0.252,
+   "type": "L"
+  },
+  {
+   "t": "2026-11-29T16:21:00Z",
+   "v": 4.782,
+   "type": "H"
+  },
+  {
+   "t": "2026-11-29T22:51:00Z",
+   "v": 0.054,
+   "type": "L"
+  },
+  {
+   "t": "2026-11-30T04:47:00Z",
+   "v": 3.441,
+   "type": "H"
+  }
+ ],
+ "_tideNote": "NOAA CO-OPS hilo predictions, Rehoboth Beach 8557863, MLLW, fetched 2026-11-28",
+ "old": {
+  "engine": "a7ece3e scoreSample + bethany profile",
+  "score": 7.0,
+  "label": "GOOD",
+  "reasons": [
+   "+Good shorebreak size",
+   "+Clean wave period",
+   "+Tide in the sweet spot",
+   "-Outgoing tide"
+  ]
+ },
+ "observed": {
+  "source": "live camera + user, 2026-11-28 ~3 PM",
+  "breaking": "shin to knee",
+  "note": "small inside shorebreak; Surfline showed 0\u20131 ft"
+ }
+}

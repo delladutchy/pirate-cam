@@ -42,6 +42,8 @@ export function wrapRun(json, { fallback = null, now = Date.now() } = {}) {
         ft: hsM * 3.28084,
         periodS: f > 0 ? m(p.tp[h0], p.tp[h1]) : p.tp[h0],
         fromDeg: f > 0 ? lerpDeg(p.dp[h0], p.dp[h1], f) : p.dp[h0],
+        // total swell height at the node (NWPS SWELL; newer runs only) — the local wind sea excluded
+        swellFt: p.hsw && p.hsw[h0] != null && (!(f > 0) || p.hsw[h1] != null) ? (f > 0 ? m(p.hsw[h0], p.hsw[h1]) : p.hsw[h0]) * 3.28084 : null,
         source: 'model', ...meta,
       };
     },
@@ -51,7 +53,9 @@ export function wrapRun(json, { fallback = null, now = Date.now() } = {}) {
 /** Newest run, or the previous one as an explicit fallback. Rejects when neither loads. */
 export async function nwpsForecast({ get = getJSON, now = Date.now() } = {}) {
   const list = await get('/api/nwps', { ttlMs: 10 * MIN });
-  const load = run => get(`/api/nwps?run=${run}`, { ttlMs: 2 * 24 * HOUR });
+  // `v=2`: responses cached before the SWELL field was added (immutable for a week at the CDN, two
+  // days in this browser) are not reused — a new URL, so the fallback is never needed for them
+  const load = run => get(`/api/nwps?run=${run}&v=2`, { ttlMs: 2 * 24 * HOUR });
   try {
     if (!list?.latest) throw new Error('no run');
     return wrapRun(await load(list.latest), { now });

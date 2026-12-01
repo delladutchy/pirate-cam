@@ -71,6 +71,40 @@ export async function buoy(station) {
   return { ...d, observedAt: d.observedAt ? new Date(d.observedAt) : null, waterObservedAt: d.waterObservedAt ? new Date(d.waterObservedAt) : null };
 }
 
+/** The buoy's last `days` days of wave records (storm memory): [[t ms, Hs m, DPD, APD, MWD]]. */
+export async function buoyHistory(station, days = 14) {
+  const d = await getJSON(`/api/buoy?station=${station}&history=${days}`, { ttlMs: 30 * MIN });
+  if (!d || !Number.isFinite(d.t0) || !Array.isArray(d.rows)) return null;
+  return d.rows.map(([m, ...r]) => [d.t0 + m * MIN, ...r]);
+}
+
+/** The buoy's partitioned directional spectra, newest first (api/buoy.js spectra mode). */
+export async function buoySpectra(station, hours = 12) {
+  const d = await getJSON(`/api/buoy?station=${station}&spectra=${hours}`, { ttlMs: 30 * MIN });
+  return d && Array.isArray(d.records) && d.records.length ? d.records : null;
+}
+
+/** Regional water-level anomaly at an observing station: latest observed − predicted (ft, MLLW).
+ *  Both are NOAA CO-OPS 6-minute values for the same time; null when either is missing or stale. */
+export async function waterAnomaly(station) {
+  const [obs, pred] = await Promise.all([
+    getJSON(`${COOPS}&product=water_level&datum=MLLW&range=2&station=${station}`, { ttlMs: 6 * MIN }),
+    getJSON(`${COOPS}&product=predictions&datum=MLLW&range=2&station=${station}`, { ttlMs: 60 * MIN }),
+  ]);
+  return anomalyFrom(obs && obs.data, pred && pred.predictions);
+}
+export function anomalyFrom(obsRows, predRows, now = Date.now()) {
+  if (!Array.isArray(obsRows) || !Array.isArray(predRows)) return null;
+  const P = new Map(predRows.map(p => [p.t, parseFloat(p.v)]));
+  for (let i = obsRows.length - 1; i >= 0; i--) {
+    const o = obsRows[i], v = parseFloat(o.v), p = P.get(o.t);
+    if (!Number.isFinite(v) || !Number.isFinite(p)) continue;
+    const t = coopsTime(o.t);
+    return now - t.getTime() < 90 * MIN ? { t, residualFt: +(v - p).toFixed(2), observedFt: v, predictedFt: p } : null;
+  }
+  return null;
+}
+
 // ---- NWS gridpoint forecast ----
 
 function parseDuration(iso) { // PT1H, P1DT6H

@@ -1,5 +1,6 @@
 // Score card (follows the selected PirateCast time), tide summary, details.
 import { time, hour, compass, ft, esc, SOURCE_TAG, MOON } from './format.js';
+import { sizeWords } from '../engine/surf.js';
 import { setNumbers, cancelNumberTween, rotateTo } from './motion.js';
 import { surfaceQuality, SURFACE } from '../engine/surface.js';
 
@@ -63,10 +64,18 @@ export function mountScore(el, cond) {
 
 const CONF = { high: 'High confidence', medium: 'Medium confidence', low: 'Lower confidence' };
 const LONG_REL = { offshore: 'offshore', 'cross-shore': 'cross-shore', onshore: 'onshore', calm: 'calm' };
-const FK = { tide: 'Tide', wind: 'Wind', waves: 'Waves' };
-/** Why a score has the confidence it has — the same rules as engine/timeline.js confidenceOf. */
+const FK = { energy: 'Wave energy', tide: 'Tide', wind: 'Wind', reach: 'Reachable shorebreak', peel: 'Peel / closeout', waves: 'Waves' };
+/** Why a score has the confidence it has. The Skim Engine's own confidence (engine/confidence.js)
+ *  lists its reasons; samples without it keep the timeline rules (engine/timeline.js). */
 function confWhy(s, cond) {
   if (!s.confidence) return '';
+  const ci = s.confidenceInfo;
+  // measurements/forecast vs what the shorebreak is doing: an accurate buoy does not show the sandbar
+  if (ci && ci.level && ci.environment && ci.riding) {
+    const part = (name, d) => `${name}: ${d.level}${d.factors.length ? ` (${d.factors.join('; ')})` : ''}`;
+    return `${CONF[ci.level]} overall, combining ${part('wave & weather data', ci.environment)} and ${part('riding conditions at the shore', ci.riding)}.`;
+  }
+  if (ci && ci.level) return `${CONF[ci.level]}${ci.factors?.length ? ': ' + ci.factors.join('; ') : ''}.`;
   const ahead = (s.t - cond.now) / 3600e3, why = [];
   if ((s.coverage ?? 1) < 0.999) why.push('some inputs are missing');
   if (ahead > 48) why.push('it is more than 2 days ahead');
@@ -119,9 +128,11 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
   el.querySelector('.more').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   const fx = el.querySelector('.factors');
   if (fx) {
-    const w = cond.spot.profile.weights || {};
+    // weighted core factors show their weight; multipliers (reach, peel) show "×"
+    const w = s.weights || cond.spot.profile.weights || {};
+    const wt = x => (Number.isFinite(x.w) ? x.w : w[x.key]);
     fx.innerHTML = s.score != null && s.factors?.length
-      ? `<p class="why-h">Score factors</p>${s.factors.map(x => `<div class="fx"><span>${FK[x.key] || x.key}<i>${Math.round((w[x.key] ?? 0) * 100)}%</i></span><span class="fx-bar"><b style="width:${Math.round(x.q * 100)}%"></b></span><span class="fx-v">${x.q.toFixed(2)}</span></div>`).join('')}`
+      ? `<p class="why-h">Score factors</p>${s.factors.map(x => `<div class="fx"><span>${FK[x.key] || x.key}<i>${Number.isFinite(wt(x)) ? Math.round(wt(x) * 100) + '%' : '×'}</i></span><span class="fx-bar"><b style="width:${Math.round(x.q * 100)}%"></b></span><span class="fx-v">${x.q.toFixed(2)}</span></div>`).join('')}`
       : '';
   }
   el.querySelector('.conf-x').textContent = s.score != null ? confWhy(s, cond) + (s.night ? ' Night: best times keep to daylight.' : '') : '';
@@ -152,6 +163,8 @@ export function renderTideSummary(head, details, cond, s, label) {
 }
 
 // ---------- details (current observations; secondary) ----------
+const APPROACH = { swell: 'swell (NOAA NWPS)', estimated: 'swell estimated (NWPS split missing)', total: 'no swell split — total height' };
+const BUOY_NAME = '44084';
 export function renderDetails(el, cond) {
   const c = cond.current, src = cond.spot.sources;
   const row = (k, v, s, source) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s || ''}${source ? ' · ' + SOURCE_TAG[source] : ''}</span></div>`;
@@ -162,8 +175,16 @@ export function renderDetails(el, cond) {
   if (c.waves) h += row(wk, `${c.waves.ft.toFixed(1)} ft${c.waves.periodS ? ` @ ${Math.round(c.waves.periodS)} s` : ''}${Number.isFinite(c.waves.fromDeg) ? ` from ${compass(c.waves.fromDeg)} (${Math.round(c.waves.fromDeg)}°)` : ''}`, c.waves.source === 'obs' ? `${src.buoyName}, ${time(c.waves.t)}` : 'NWS', c.waves.source);
   else h += row(wk, 'Not available', c.usesNwps ? `${src.buoyName}: no recent report` : '');
   if (c.energy) h += row('Shorebreak energy', c.energy.label, 'From wave height & period', 'est');
+  // measured wave systems (buoy directional spectrum): each with its own height, period, direction
+  const ss = cond.seaState;
+  if (ss && ss.partitions?.length) h += row('Wave systems · buoy', ss.partitions.slice(0, 3).map(p => `${(p.hm0 * 3.28084).toFixed(1)} ft ${Math.round(p.tp)} s ${compass(p.dir)}${p.kind === 'wind-sea' ? ' (local wind sea)' : p.kind === 'unknown' ? '' : ''}`).join(' · '),
+    `${src.buoyName} spectrum, ${time(ss.t)}${Number.isFinite(ss.onshoreLongHm0) ? ` · toward beach: ${(ss.onshoreLongHm0 * 3.28084).toFixed(1)} ft at ≥ 8 s, ${(ss.onshoreShortHm0 * 3.28084).toFixed(1)} ft shorter-period` : ''}${ss.classified ? '' : ' · wind unknown: not classified'}`, 'obs');
   if (c.usesNwps) {
-    if (c.waveModel) h += row('Waves · nearshore model', `${c.waveModel.ft.toFixed(1)} ft @ ${Math.round(c.waveModel.periodS)} s from ${compass(c.waveModel.fromDeg)} (${Math.round(c.waveModel.fromDeg)}°)`, `${modelLabel(c.waveModel)}, ~1 km offshore · used by Pirate Score`, 'model');
+    if (c.waveModel && c.waveModel.kind === 'breaking') {
+      const m = c.waveModel;
+      h += row('Waves · breaking (est.)', `${m.ft.toFixed(1)} ft · ${sizeWords(m.ft)}${Number.isFinite(m.periodS) ? ` @ ${Math.round(m.periodS)} s` : ''}${Number.isFinite(m.fromDeg) ? ` from ${compass(m.fromDeg)}` : ''}`,
+        `From ${modelLabel(m)} ${m.hsFt.toFixed(1)} ft ~1 km offshore · ${APPROACH[m.approachKind] || ''} ${(m.approachHsM * 3.28084).toFixed(1)} ft${m.correction ? ` · adjusted toward buoy ${BUOY_NAME} ×${m.correction.swell.toFixed(2)} (fading over hours)` : ''}${Number.isFinite(m.te) ? ` · energy period ${m.te.toFixed(1)} s (${m.teApprox})` : ''} · used by the ratings`, 'model');
+    } else if (c.waveModel) h += row('Waves · nearshore model', `${c.waveModel.ft.toFixed(1)} ft @ ${Math.round(c.waveModel.periodS)} s from ${compass(c.waveModel.fromDeg)} (${Math.round(c.waveModel.fromDeg)}°)`, `${modelLabel(c.waveModel)}, ~1 km offshore · used by Pirate Score`, 'model');
     else h += row('Waves · nearshore model', 'Not available', 'NOAA NWPS · no Pirate Score without it');
   }
   const ct = c.tide && cond.tideCurve?.at(cond.now), tt = ct ? { ...c.tide, ...ct } : c.tide; // same curve as the chart

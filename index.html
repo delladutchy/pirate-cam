@@ -39,13 +39,13 @@
         <div class="cam-frame">
           <div id="media"></div>
           <div class="fs-swipe" aria-hidden="true"></div>
+          <div class="angles cam-angles" id="angles"></div>
+          <div class="cam-actions">
+            <button type="button" id="favBtn" class="fav" aria-pressed="false" aria-label="Add this beach to Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z"/></svg></button>
+            <button type="button" id="fsBtn" class="fs-btn" aria-label="Full screen" title="Full screen"></button>
+          </div>
           <div class="fs-bar"><button type="button" class="fs-prev" aria-label="Previous camera">‹</button><span class="fs-name"></span><button type="button" class="fs-next" aria-label="Next camera">›</button><button type="button" class="fs-exit" aria-label="Exit full screen">✕</button></div>
         </div>
-      </div>
-      <div class="camrow">
-        <div class="angles" id="angles"></div>
-        <button type="button" id="favBtn" class="fav" aria-pressed="false" aria-label="Add this beach to Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z"/></svg></button>
-        <button type="button" id="fsBtn" class="fs-btn" aria-label="Full screen" title="Full screen"></button>
       </div>
     </section>
   </div>
@@ -68,6 +68,7 @@
       <p class="legend dg-legend"><span class="sw g"></span>7+ <span class="sw a"></span>5–6.9 <span class="sw r"></span>&lt;5 <span class="sw best"></span>Best <span class="lg-moon"></span>Night <span class="lg-note"><u class="lg-low">5.0</u> less certain</span></p>
     </div>
     <div class="pc-sel" id="pcSel" aria-live="polite"></div>
+    <div class="pc-sports" id="pcSports"></div>
     <div class="pc-row">
       <div class="pc-dir" id="pcDir"></div>
       <div class="tide-head"><span class="tide-now" id="tideNow"></span><button type="button" class="tide-more" aria-expanded="false" aria-controls="tideSummary">Details</button></div>

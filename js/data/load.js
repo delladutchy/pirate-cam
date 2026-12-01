@@ -1,7 +1,11 @@
 // Gathers every source for one spot in parallel. Each source settles to a value
 // or null; `status` records which ones failed so the UI can say so quietly.
-import { tideEvents, tideSeries, observedWind, observedTemp, buoy, nwsForecast } from './noaa.js';
+import { tideEvents, tideSeries, observedWind, observedTemp, buoy, buoyHistory, buoySpectra, waterAnomaly, nwsForecast } from './noaa.js';
+import { BUOYS } from '../config/buoys.js';
+import { ANOMALY_STATION } from '../config/datums.js';
+import { loadObservations } from '../engine/observations.js';
 import { nwpsForecast } from './nwps.js';
+import { swellForecast } from './swell.js';
 
 const settle = p => p.then(v => v ?? null, () => null);
 
@@ -11,7 +15,8 @@ export async function loadSpotData(spot) {
   // own beach cell has no wave forecast, e.g. Ocean City). Wind/temps stay from the spot's cell.
   // `nwps`: the NOAA NWPS nearshore wave forecast (one shared download for every spot) — the wave
   // input for spots that have an NWPS point. Spots without one (Ocean City) keep the NWS wave grid.
-  const [tide, wind, air, coopsWater, buoyObs, grid, marine, nwps, tide6] = await Promise.all([
+  const anomalyStation = ANOMALY_STATION[spot.id];
+  const [tide, wind, air, coopsWater, buoyObs, grid, marine, nwps, tide6, swell, stormSeries, anomaly, spectra] = await Promise.all([
     settle(tideEvents(s.tide)),
     settle(observedWind(s.obs)),
     settle(observedTemp(s.obs, 'air_temperature')),
@@ -21,16 +26,25 @@ export async function loadSpotData(spot) {
     s.waveForecast ? settle(nwsForecast(s.waveForecast.lat, s.waveForecast.lon)) : null,
     s.nwps ? settle(nwpsForecast()) : null,
     settle(tideSeries(s.tide)), // display curve only; the score keeps using the hi/lo events
+    s.nwps ? settle(swellForecast()) : null, // offshore swell fields: geometry only (directions, periods)
+    s.buoy ? settle(buoyHistory(s.buoy, 14)) : null, // storm memory (engine/storm.js)
+    anomalyStation ? settle(waterAnomaly(anomalyStation)) : null, // observed − predicted water level
+    s.buoy && BUOYS[s.buoy]?.directional && s.nwps ? settle(buoySpectra(s.buoy, 12)) : null, // measured wave systems + correction
   ]);
+  let observations = [];
+  try { observations = loadObservations(); } catch {}
   const forecast = grid && marine ? withWaves(grid, marine) : grid;
   return {
     spotId: spot.id,
     loadedAt: new Date(),
     tideEvents: tide && tide.length ? tide : null,
     tideSeries: tide6,
+    swell,
     obsWind: wind, obsAir: air, coopsWater, buoy: buoyObs, grid: forecast,
     nwps: nwps && nwps.has(spot.id) ? nwps : null,
-    status: { tide: !!(tide && tide.length), wind: !!wind, buoy: !!buoyObs, forecast: !!grid, nwps: s.nwps ? !!(nwps && nwps.has(spot.id)) : null },
+    stormSeries: stormSeries && stormSeries.length ? stormSeries : null,
+    waterAnomaly: anomaly, observations, spectra: spectra || null,
+    status: { tide: !!(tide && tide.length), wind: !!wind, buoy: !!buoyObs, forecast: !!grid, nwps: s.nwps ? !!(nwps && nwps.has(spot.id)) : null, swell: s.nwps ? !!swell : null, storm: s.buoy ? !!(stormSeries && stormSeries.length) : null, spectra: s.buoy && BUOYS[s.buoy]?.directional && s.nwps ? !!spectra : null, anomaly: anomalyStation ? !!anomaly : null },
   };
 }
 

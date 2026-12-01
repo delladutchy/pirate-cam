@@ -7,19 +7,23 @@
 //  - profile:     what this spot likes for skimboarding. Any section left `null`
 //                 is treated as "not configured": that factor is skipped, never guessed.
 //
-// PROFILE VALUES ARE STARTING ESTIMATES based on general skimboarding principles
-// (mid tide + light offshore wind + 1–4 ft shorebreak), not verified local knowledge.
-// Tune them here as local experience comes in.
+// SKIM RULES (local knowledge, 2026-11-28): waves breaking close to the beach on the slope,
+// knee to waist (~1.5–3 ft BREAKING height — engine/surf.js; shin-high is small), usually between tides — low incoming or
+// high outgoing — without a lot of water (a trough/runnel in front isn't ideal); light or
+// offshore wind. "It really depends" by beach: tune a beach here when it behaves differently.
+// Bodyboard and surf ratings are built from these profiles in engine/sports.js.
 //
 // Profile fields:
 //  shoreFacingDeg   compass direction the beach faces (toward the water). Offshore wind
 //                   blows FROM shoreFacingDeg + 180.
+//  tide.mode        'between' = the skim rule above (engine/score.js); otherwise:
 //  tide.idealPhase  [lo, hi] as a fraction of the current tide cycle: 0 = low, 1 = high.
 //                   Fractions (not feet) so stations with different ranges compare fairly.
 //  tide.preferRising  true = incoming tide preferred, false = outgoing, null = no preference
 //  tide.maxRateFtHr   above this rate of change the tidal flow is penalised (inlet currents); null = ignore
 //  wind.maxGoodMph    wind speed where conditions start to fall apart
 //  wind.shelteredFrom [fromDeg, toDeg] directions the spot is protected from (e.g. by a jetty); null = none
+//  wind.gustMaxMph    gusts above this hurt (default 20)
 //  waves.ft           { min, idealMin, idealMax, max } breaking wave height preference (ft)
 //  waves.periodS      { idealMin, idealMax } wave period preference (s)
 //  weights            relative importance of each factor (tide, wind, waves). A rated spot is only
@@ -33,6 +37,8 @@
 // model values a short way out, not the breaking shorebreak.
 
 export const DEFAULT_WEIGHTS = { tide: 0.35, wind: 0.35, waves: 0.30 };
+// Skim: wave size matters most (a perfect tide with no shorebreak is still no session)
+export const SKIM_WEIGHTS = { tide: 0.3, wind: 0.3, waves: 0.4 };
 
 export const spots = [
   {
@@ -43,10 +49,10 @@ export const spots = [
       nwps: { lat: 38.6890, lon: -75.0654, offshoreKm: 0.8 } },
     profile: {
       shoreFacingDeg: 100,
-      tide: { idealPhase: [0.3, 0.7], preferRising: true, maxRateFtHr: null },
+      tide: { mode: 'between', maxRateFtHr: null },
       wind: { maxGoodMph: 12, shelteredFrom: null },
-      waves: { ft: { min: 0.8, idealMin: 1.5, idealMax: 3.5, max: 5.5 }, periodS: { idealMin: 6, idealMax: 11 } },
-      weights: DEFAULT_WEIGHTS,
+      waves: { ft: { min: 0.8, idealMin: 1.5, idealMax: 3, max: 4.5 }, periodS: { idealMin: 6, idealMax: 11 } },
+      weights: SKIM_WEIGHTS,
     },
   },
   {
@@ -57,10 +63,10 @@ export const spots = [
       nwps: { lat: 38.5360, lon: -75.0423, offshoreKm: 1.1 } },
     profile: {
       shoreFacingDeg: 100,
-      tide: { idealPhase: [0.2, 0.6], preferRising: true, maxRateFtHr: null },
+      tide: { mode: 'between', maxRateFtHr: null },
       wind: { maxGoodMph: 12, shelteredFrom: null },
-      waves: { ft: { min: 0.8, idealMin: 1.2, idealMax: 3, max: 5 }, periodS: { idealMin: 6, idealMax: 11 } },
-      weights: DEFAULT_WEIGHTS,
+      waves: { ft: { min: 0.8, idealMin: 1.5, idealMax: 3, max: 4.5 }, periodS: { idealMin: 6, idealMax: 11 } },
+      weights: SKIM_WEIGHTS,
     },
   },
   {
@@ -71,10 +77,10 @@ export const spots = [
       nwps: { lat: 38.5990, lon: -75.0538, offshoreKm: 0.9 } },
     profile: {
       shoreFacingDeg: 95,
-      tide: { idealPhase: [0.35, 0.8], preferRising: true, maxRateFtHr: 0.9 },
+      tide: { mode: 'between', maxRateFtHr: 0.9 },
       wind: { maxGoodMph: 13, shelteredFrom: null },
-      waves: { ft: { min: 1, idealMin: 2, idealMax: 4, max: 6 }, periodS: { idealMin: 7, idealMax: 12 } },
-      weights: DEFAULT_WEIGHTS,
+      waves: { ft: { min: 0.8, idealMin: 1.5, idealMax: 3.5, max: 5 }, periodS: { idealMin: 6, idealMax: 12 } },
+      weights: SKIM_WEIGHTS,
     },
   },
   {
@@ -85,10 +91,10 @@ export const spots = [
       nwps: { lat: 38.6170, lon: -75.0538, offshoreKm: 1 } },
     profile: {
       shoreFacingDeg: 85,
-      tide: { idealPhase: [0.35, 0.75], preferRising: true, maxRateFtHr: 0.9 },
+      tide: { mode: 'between', maxRateFtHr: 0.9 },
       wind: { maxGoodMph: 13, shelteredFrom: [150, 210] },
-      waves: { ft: { min: 1, idealMin: 1.5, idealMax: 4, max: 6 }, periodS: { idealMin: 6, idealMax: 12 } },
-      weights: DEFAULT_WEIGHTS,
+      waves: { ft: { min: 0.8, idealMin: 1.5, idealMax: 3.5, max: 5 }, periodS: { idealMin: 6, idealMax: 12 } },
+      weights: SKIM_WEIGHTS,
     },
   },
   {

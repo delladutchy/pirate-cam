@@ -29,7 +29,10 @@ export const POINTS = [
 // NWS WFO Mount Holly (PHI) NWPS, nested grid CG2 (~1 km, 38.5–39.85 N, 75.70–74.65 W), hourly 0–144 h,
 // 4 runs a day (00/06/12/18Z) posted ~4 h after the cycle. One run = one ~19 MB GRIB2 file
 // (9 variables × 145 hours, simple packing + land bitmap). Only discipline 10 / category 0
-// numbers 3 (HTSGW m), 11 (PERPW s) and 10 (DIRPW ° true, FROM) are read, at the fixed points.
+// numbers 3 (HTSGW m), 11 (PERPW s), 10 (DIRPW ° true, FROM) and 8 (SWELL m, total swell height —
+// added 2026-11-28) are read, at the fixed points. The other variables in the file (audited
+// 2026-11-28): wind speed/direction (0/2/1, 0/2/0), sea-level deviation (10/3/1) and ocean
+// current speed/direction (10/1/1, 10/1/0, not inlet-scale). No node depth, no energy period.
 
 export const NOMADS_NWPS = 'https://nomads.ncep.noaa.gov/pub/data/nccf/com/nwps/prod';
 export const OFFICE = 'phi';
@@ -40,7 +43,7 @@ export const STALE_RUN_H = 13;          // PHI runs every 6 h and posts ~4 h lat
 const CYCLES = ['18', '12', '06', '00'];
 const RUN_RE = /^\d{8}(00|06|12|18)$/;
 
-export const VARS = { 3: 'hs', 11: 'tp', 10: 'dp' }; // discipline 10, category 0
+export const VARS = { 3: 'hs', 11: 'tp', 10: 'dp', 8: 'hsw' }; // discipline 10, category 0 (8 = total swell height: Hs minus the local wind sea)
 export const M_TO_FT = 3.28084;
 
 export const runTime = run => Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8), +run.slice(8, 10));
@@ -103,7 +106,7 @@ export function sampleGrib2(buf, points) {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let off = 0, grid = null, refTime = null, maxFh = -1, cells = null;
-  const values = Object.fromEntries(points.map(p => [p.id, { hs: [], tp: [], dp: [] }]));
+  const values = Object.fromEntries(points.map(p => [p.id, { hs: [], tp: [], dp: [], hsw: [] }]));
   while (off + 16 <= b.length) {
     if (b[off] !== 0x47 || b[off + 1] !== 0x52 || b[off + 2] !== 0x49 || b[off + 3] !== 0x42) break; // "GRIB"
     if (b[off + 7] !== 2) throw new Error('not GRIB edition 2');
@@ -192,21 +195,22 @@ export function normalizeRun(run, sampled, points, meta = {}) {
   const out = {};
   for (const pt of points) {
     const v = sampled.values[pt.id], c = sampled.cells[pt.id];
-    const hs = [], tp = [], dp = [];
+    const hs = [], tp = [], dp = [], hsw = [];
     let ok = 0;
     for (let h = 0; h < n; h++) {
       const a = v.hs[h], t = v.tp[h], d = v.dp[h];
       const good = Number.isFinite(a) && Number.isFinite(t) && Number.isFinite(d) && a >= 0 && t > 0;
       hs.push(good ? r2(a) : null); tp.push(good ? r1(t) : null); dp.push(good ? r0(d) : null);
+      const sw = v.hsw ? v.hsw[h] : NaN; hsw.push(good && Number.isFinite(sw) && sw >= 0 ? r2(Math.min(sw, a)) : null);
       if (good) ok++;
     }
-    out[pt.id] = { lat: pt.lat, lon: pt.lon, cell: c, offshoreKm: pt.offshoreKm ?? null, hours: ok, hs, tp, dp };
+    out[pt.id] = { lat: pt.lat, lon: pt.lon, cell: c, offshoreKm: pt.offshoreKm ?? null, hours: ok, hs, tp, dp, ...(hsw.some(x => x != null) ? { hsw } : {}) };
   }
   return {
     model: 'NOAA NWPS (SWAN)', office: 'PHI', grid: GRID, resolution: '~1 km', run,
     runTime: new Date(runTime(run)).toISOString(), file: runUrl(run), ...meta,
     grid_def: sampled.grid, stepH: 1, maxFh: sampled.maxFh,
-    units: { hs: 'm', tp: 's', dp: 'deg true, from' },
+    units: { hs: 'm', tp: 's', dp: 'deg true, from', hsw: 'm (total swell)' },
     points: out,
   };
 }

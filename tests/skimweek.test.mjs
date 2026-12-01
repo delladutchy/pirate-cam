@@ -2,7 +2,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { skimRanges, isSkimmable, skimRangeFor, snapToSkim, nextSkimRange } from '../js/engine/skim.js';
 import { sunTimes, daylightRanges } from '../js/engine/sun.js';
-import { bestWindow, dayBestWindow, scoreSample } from '../js/engine/score.js';
+import { bestWindow, dayBestWindow } from '../js/engine/score.js';
+import { skimScore } from '../js/engine/skim/engine.js';
+import { getSkimConfig } from '../js/config/calibration.js';
+// The skim rating is the Skim Engine's (js/engine/skim/engine.js) — the same call the conditions model makes.
+const skimOf = (id, s) => skimScore(s, { spot: spotById(id), cfg: getSkimConfig(id), obs: null });
 import { forecastDays } from '../js/engine/days.js';
 import { resolveSelection } from '../js/engine/timeline.js';
 import { buildConditions } from '../js/engine/conditions.js';
@@ -104,7 +108,7 @@ test('darkness is not a recommendation — never called POOR; the map shows the 
   assert.match(rec.head, /Next best|Forecast resumes/);
   const m = mapMarkers([spotById('dewey')], { dewey: r }, null)[0];
   assert.equal(m.score, r.timeline[0].score); assert.equal(m.night, true);
-  assert.equal(scoreSample(spotById('dewey').profile, { ...r.timeline[0] }).label, r.timeline[0].label, 'the map shows the engine\'s own score');
+  assert.equal(skimOf('dewey', { ...r.timeline[0] }).label, r.timeline[0].label, 'the map shows the engine\'s own score');
 });
 
 test('every hour is scored without a darkness cap; Best Window keeps to daylight', () => {
@@ -115,7 +119,7 @@ test('every hour is scored without a darkness cap; Best Window keeps to daylight
   assert.ok(pre.length >= 3 && post.length >= 3);
   for (const s of [...pre, ...post]) {
     assert.equal(s.skimmable, true); assert.equal(s.daylight, false);
-    const free = scoreSample(spotById('dewey').profile, { ...s, daylight: true });
+    const free = skimOf('dewey', { ...s, daylight: true });
     assert.equal(s.score, free.score, `${s.t.toISOString()}: same score as in daylight (no cap inside the PirateCast hours)`);
   }
   const w = spotDayBest(r, forecastDays(r.timeline, r.now)[0]);
@@ -125,7 +129,7 @@ test('every hour is scored without a darkness cap; Best Window keeps to daylight
   // and still never picked as a Best Window / Day's Best (checked above)
   const nights = r.timeline.filter(s => s.skimmable === false && s.daylight === false);
   assert.ok(nights.length > 20 && nights.every(s => s.score != null || s.missing), 'every night hour with data has a score');
-  for (const s of nights.filter(x => x.score != null)) assert.equal(s.score, scoreSample(spotById('dewey').profile, { ...s, daylight: true }).score);
+  for (const s of nights.filter(x => x.score != null)) assert.equal(s.score, skimOf('dewey', { ...s, daylight: true }).score);
 });
 
 // ---------- weekly outlook ----------
