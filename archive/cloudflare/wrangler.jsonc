@@ -1,0 +1,24 @@
+{
+  // Pirate View archive Worker — Workers Free plan. Deploy from this folder: npx wrangler deploy
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pirate-view-archive",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  // no public URL: the Worker is only run by its two cron triggers
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["7 * * * *", "37 * * * *"] },
+  "r2_buckets": [{ "binding": "ARCHIVE", "bucket_name": "pirate-view-archive" }],
+  "vars": {
+    "COLLECTOR_URL": "https://pirate-cam-4c4g.vercel.app/api/archive?backend=r2",
+    // Safety limits (lib.js clamps them: hard stop ≤ 8 GB of the 10 GB free tier; ops ≤ half the free tier;
+    // collector CPU ≤ 1 h/month of the Vercel Hobby account's shared 4 h). Lowering them is always allowed.
+    "HARD_STOP_BYTES": "8000000000",
+    "BUDGET_CLASS_A": "100000",
+    "BUDGET_CLASS_B": "1000000",
+    "BUDGET_COLLECTOR_CPU_MS": "1800000"
+  },
+  // ARCHIVE_KEY is a secret: npx wrangler secret put ARCHIVE_KEY  (never in this file)
+  // Emergency stop (no deploy, the public app is untouched): put any object at status/KILL in the bucket.
+  "observability": { "enabled": true }
+}

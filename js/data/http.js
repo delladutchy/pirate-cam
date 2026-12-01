@@ -31,6 +31,9 @@ function writeCache(key, data, persist, version) {
 /** inflight de-duplication so several spots sharing a station fetch it once */
 const inflight = new Map();
 
+/** Forget the in-memory copies (server-side archive runs: every hour must fetch, and record, fresh inputs). */
+export function clearMemoryCache() { mem.clear(); inflight.clear(); }
+
 export async function getJSON(url, { ttlMs = 10 * 60e3, timeoutMs = 9000, persist = true, transform, version = null } = {}) {
   const key = url;
   const cached = readCache(key, ttlMs, version);
