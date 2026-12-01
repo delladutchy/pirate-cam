@@ -29,6 +29,9 @@ export const COOPS_SERIES = [                                     // the app's o
   ['8557380', 'wind'], ['8557380', 'water_level'], ['8557380', 'air_temperature'], ['8557380', 'water_temperature'], ['8557380', 'air_pressure'],
   ['8570283', 'wind'], ['8570283', 'water_level'], ['8570283', 'air_temperature'], ['8570283', 'water_temperature'], ['8570283', 'air_pressure'],
 ];
+/** NWS asks API clients to identify themselves with contact details, e.g. "(myweatherapp.com, contact@myweatherapp.com)"
+ *  (https://www.weather.gov/documentation/services-web-api). Website + repository as contact: no personal email in a public repo. */
+export const NWS_UA = { 'User-Agent': 'PirateView-archive/1.0 (pirate-cam-4c4g.vercel.app, github.com/delladutchy/pirate-cam)' };
 export const NWS_POINTS = { dewey: [38.6915, -75.0745], bethany: [38.5395, -75.0545], southside: [38.605, -75.0605], northside: [38.6125, -75.065], conquest: [38.65, -75.07] };
 export const NWS_FIELDS = ['windSpeed', 'windGust', 'windDirection', 'probabilityOfPrecipitation', 'probabilityOfThunder', 'temperature', 'skyCover', 'waveHeight', 'wavePeriod', 'waveDirection', 'primarySwellHeight', 'primarySwellDirection', 'windWaveHeight'];
 export const TIDE_STATIONS = ['8557863', '8558690', '8570283'];
@@ -163,7 +166,11 @@ export async function appForecasts(site, now, { record = null, fetchOverride = n
   globalThis.fetch = async (u, o) => {
     const asked = String(u);
     if (fetchOverride) return fetchOverride(asked, o);
-    const r = await native(asked.startsWith('/') ? site + asked : asked, o);
+    // server-side only: identify ourselves to api.weather.gov, as its policy asks (a 403 at 2026-12-01T13:07Z
+    // is suspected, not confirmed, to be related). Browsers send their own; the response — including any HTTP
+    // failure — is recorded for replay exactly as received.
+    const opts = /^https:\/\/api\.weather\.gov\//.test(asked) ? { ...(o || {}), headers: { ...(o?.headers || {}), ...NWS_UA } } : o;
+    const r = await native(asked.startsWith('/') ? site + asked : asked, opts);
     if (!record) return r;
     const body = await r.text();
     record({ url: asked, status: r.status, type: r.headers.get('content-type') || null, body });
@@ -285,7 +292,7 @@ export async function collect({ sink, fetchImpl = fetch, now = Date.now(), build
     for (const [name, [lat, lon]] of Object.entries(NWS_POINTS)) {
       let pt = cur.nwsPoint?.[name];
       if (!pt) {
-        const p = await fetchImpl(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, { headers: { Accept: 'application/geo+json' } });
+        const p = await fetchImpl(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, { headers: { Accept: 'application/geo+json', ...NWS_UA } });
         if (!p.ok) throw new Error(`nws points ${p.status}`);
         const pj = (await p.json()).properties || {};
         if (!pj.forecastGridData) continue;
@@ -293,7 +300,7 @@ export async function collect({ sink, fetchImpl = fetch, now = Date.now(), build
         nc.nwsPoint[name] = pt;
       }
       if (seen.has(pt.gid)) continue; seen.add(pt.gid);
-      const g = await fetchImpl(pt.url, { headers: { Accept: 'application/geo+json' } });
+      const g = await fetchImpl(pt.url, { headers: { Accept: 'application/geo+json', ...NWS_UA } });
       if (!g.ok) throw new Error(`nws grid ${g.status}`);
       const P = (await g.json()).properties || {};
       if (P.updateTime && cur.nws?.[pt.gid] === P.updateTime) continue;        // unchanged since the last snapshot

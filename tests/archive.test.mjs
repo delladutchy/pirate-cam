@@ -392,3 +392,23 @@ test('calibration observations replay through any engine flags (archive/tools/re
   assert.equal(single.rows[0].replayed.engine.features.skimSingleEnergy, true);
   assert.equal(feature('skimSingleEnergy'), false);
 });
+
+test('the collector identifies itself to api.weather.gov (User-Agent) for both its own NWS snapshot and the app\'s server-side requests; other hosts are untouched; refusals are recorded as received', async () => {
+  const { appForecasts, NWS_UA } = await import('../api/_archive/core.js');
+  const seen = [];
+  const real = globalThis.fetch;
+  globalThis.localStorage ??= undefined;
+  const recorded = [];
+  globalThis.fetch = async (u, o) => { seen.push({ u: String(u), ua: o?.headers?.['User-Agent'] ?? null }); return new Response(String(u).includes('api.weather.gov') ? '{"title":"Forbidden"}' : '{}', { status: String(u).includes('api.weather.gov') ? 403 : 404 }); };
+  try { await appForecasts('https://site.invalid', NOW, { spotIds: ['bethany'], record: e => recorded.push(e) }); } finally { globalThis.fetch = real; }
+  // a refusal is recorded exactly as received — never retried, replaced or filled in
+  const nwsRec = recorded.filter(e => e.url.startsWith('https://api.weather.gov/'));
+  assert.ok(nwsRec.length > 0 && nwsRec.every(e => e.status === 403 && e.body === '{"title":"Forbidden"}'));
+  const nws = seen.filter(x => x.u.startsWith('https://api.weather.gov/')), other = seen.filter(x => !x.u.startsWith('https://api.weather.gov/'));
+  assert.ok(nws.length > 0 && nws.every(x => x.ua === NWS_UA['User-Agent']), JSON.stringify(nws));
+  assert.match(NWS_UA['User-Agent'], /^PirateView\S* \(pirate-cam-4c4g\.vercel\.app, github\.com\/delladutchy\/pirate-cam\)$/, 'NWS format: (website, contact)');
+  assert.ok(other.length > 0 && other.every(x => x.ua === null), 'NOAA CO-OPS and /api requests unchanged');
+  const sink = bundleSink(), calls = [];
+  await collect({ sink, now: NOW, fetchImpl: async (u, o) => { calls.push({ u: String(u), ua: o?.headers?.['User-Agent'] ?? null }); return fakeFetch(u, o); } });
+  assert.ok(calls.filter(c => c.u.includes('api.weather.gov')).every(c => c.ua === NWS_UA['User-Agent']));
+});
