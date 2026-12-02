@@ -231,6 +231,8 @@ export function buildConditions(spot, data, now = new Date()) {
     correction: correction ? { status: correction.status, reason: correction.reason || null, total: correction.total || null, swell: correction.swell || null, pairs: correction.pairs || [], lastObsT: correction.lastObsT || null, node: correction.node?.id || null } : null,
     shorebreak: timeline[0] ? shorebreakEstimate(spot.id, timeline[0].waves, (timeline[0].tide?.height ?? NaN) + (timeline[0].anomalyFt || 0), null, timeline[0].observation) : null,
     seaState: (() => { const r = data.spectra?.[0]; return r && now - Date.parse(r.t) <= 3 * HOUR ? seaState(r, windAt(new Date(Date.parse(r.t))), facing) : null; })(),
+    // display only (Ocean Metrics): the offshore GFS-Wave fields as loaded — the same object the waves above used
+    swellFields: data.swell ? { station: data.swell.station ?? null, run: data.swell.run ?? null, runTime: data.swell.runTime ?? null, at: t => data.swell.at(t) } : null,
     tideCurve: makeTideCurve(data.tideSeries, tide), // display only (chart + readings); the score uses `tide`
     range: { from, to }, status: data.status,
     summary: buildSummary(spot, nowScore, window),

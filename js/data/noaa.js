@@ -79,6 +79,13 @@ export async function buoyHistory(station, days = 14) {
   return d.rows.map(([m, ...r]) => [d.t0 + m * MIN, ...r]);
 }
 
+/** The newest raw directional spectrum + 72 h of water temperature (api/buoy.js detail mode). Display
+ *  only (the Ocean Metrics panel fetches it on demand); never part of conditions or ratings. */
+export async function buoyDetail(station) {
+  const d = await getJSON(`/api/buoy?station=${station}&detail=1`, { ttlMs: 30 * MIN });
+  return d && Array.isArray(d.bands) && d.bands.length ? d : null;
+}
+
 /** The buoy's partitioned directional spectra, newest first (api/buoy.js spectra mode). */
 export async function buoySpectra(station, hours = 12) {
   const d = await getJSON(`/api/buoy?station=${station}&spectra=${hours}`, { ttlMs: 30 * MIN });

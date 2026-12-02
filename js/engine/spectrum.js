@@ -34,6 +34,7 @@ export function seaState(record, wind, facing) {
   return {
     t: new Date(record.t), source: 'obs',
     totalHm0: record.total?.hm0 ?? sumHs(parts),
+    totalTp: record.total?.tp ?? null, totalTe: record.total?.te ?? null,   // measured (whole spectrum)
     swellHm0: sumHs(swell), windSeaHm0: sumHs(sea), onshoreSwellHm0: sumHs(onshore),
     swellTe: m0(swell) > 0 ? mm1(swell) / m0(swell) : null,
     // Non-locally-forced energy is not all groundswell: split the onshore part at 8 s (null when the

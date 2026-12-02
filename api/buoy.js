@@ -1,6 +1,9 @@
 // GET /api/buoy?station=44084            → the latest usable observation (small JSON)
 // GET /api/buoy?station=44084&spectra=24 → the last N hourly directional spectra, partitioned into
 //                                          wave systems (height, periods, direction, spread, share)
+// GET /api/buoy?station=44084&detail=1   → the newest directional spectrum as raw bands (for the Ocean
+//                                          Metrics spectrum and wave grouping) plus 72 h of water
+//                                          temperature. Display only; fetched on demand by the panel.
 // GET /api/buoy?station=44084&history=14 → the last N days (≤ 14) of wave records, compact, for
 //                                          storm memory (engine/storm.js). NDBC keeps 45 days in
 //                                          this same file, so the history is durable without any
@@ -204,6 +207,25 @@ export async function fetchHead(url, maxBytes, timeoutMs = 7000, fetchImpl = fet
     return r.status === 206 && !text.endsWith('\n') ? text.slice(0, text.lastIndexOf('\n') + 1) : text;
   } finally { clearTimeout(timer); }
 }
+/** Water temperature rows of the last `hours` hours, oldest first: [[tMs, °C]] (missing values left out). */
+export function parseWtmp(text, now = Date.now(), hours = 72) {
+  const out = [];
+  for (const l of String(text).split('\n')) {
+    if (!l || l.startsWith('#')) continue;
+    const f = l.trim().split(/\s+/);
+    const t = Date.UTC(+f[0], +f[1] - 1, +f[2], +f[3], +f[4]), v = f[14];
+    if (!Number.isFinite(t) || t < now - hours * 3600e3 || t > now + 3600e3 || v === 'MM' || !Number.isFinite(parseFloat(v))) continue;
+    out.push([t, parseFloat(v)]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+const r4 = x => (Number.isFinite(x) ? +x.toPrecision(4) : null);
+/** One spectrum record → the compact detail payload (bands rounded to the files' own precision). */
+export function detailRecord(rec) {
+  return { t: new Date(rec.t).toISOString(), sepFreq: rec.sepFreq,
+    bands: rec.bands.map(b => ({ f: +b.f.toFixed(4), df: +b.df.toFixed(4), e: r4(b.e), a1: b.a1, a2: b.a2, r1: b.r1, r2: b.r2 })), ...partitionSpectrum(rec.bands) };
+}
+
 const specBytes = hours => 1200 + (2 * hours + 4) * 1000;     // ≤ 1 kB per record, half-hourly worst case
 const txtBytes = days => (days ? 400 + days * 48 * 100 : 16000);
 
@@ -218,6 +240,16 @@ export default async function handler(req, res) {
       if (!recs.length) throw new Error('no spectra');
       res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
       return res.status(200).json({ station, method: 'watershed + directional split on NDBC directional spectra (api/buoy.js)', units: { hm0: 'm', tp: 's', te: 's (m-1/m0)', dir: 'deg true, from', spread: 'deg', longShare: 'fraction of energy at periods ≥ 8 s' }, records: recs });
+    }
+    if (req.query && req.query.detail) {
+      const [texts, txt] = await Promise.all([
+        Promise.all(SPEC_FILES.map(async ext => [ext, await fetchHead(`https://www.ndbc.noaa.gov/data/realtime2/${station}.${ext}`, specBytes(2))])).then(Object.fromEntries),
+        fetchHead(`https://www.ndbc.noaa.gov/data/realtime2/${station}.txt`, txtBytes(3)).catch(() => ''),
+      ]);
+      const rec = spectraFromFiles(texts, 1)[0];
+      if (!rec) throw new Error('no spectra');
+      res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+      return res.status(200).json({ station, ...detailRecord(rec), wtmp: parseWtmp(txt), units: { f: 'Hz', e: 'm²/Hz', a1: 'deg true, from', r1: 'normalized moment', wtmp: '[ms, °C]' } });
     }
     const days = Math.min(14, Math.max(1, parseInt((req.query && req.query.history) || '0', 10) || 0));
     const text = await fetchHead(`https://www.ndbc.noaa.gov/data/realtime2/${station}.txt`, txtBytes(req.query && req.query.history ? days : 0));

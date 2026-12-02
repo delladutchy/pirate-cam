@@ -21,6 +21,7 @@ import { skimRangeFor, snapToSkim } from './engine/skim.js';
 import { weekOutlook, spotOutlook, spotDayBest } from './engine/week.js';
 import { createWeek } from './ui/week.js';
 import { renderSel, renderDir, renderSports, renderStability } from './ui/forecastbar.js';
+import { createOceanPanel } from './ui/oceanmetrics.js';
 import { resolveSelection } from './engine/timeline.js';
 import { recommendFor } from './engine/recommend.js';
 import { compass } from './ui/format.js';
@@ -296,6 +297,7 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   // PirateCast + dock: rebuilt only when what they span changes (day, 5-day window, mode, data) —
   // never while a 5-day drag crosses midnight; otherwise only the marker moves
   const day = dayNow, range = graphRange(r, day);
+  oceanPanel.render(r, raw, t, { isNow: !t, label, range, dragging });   // Ocean Metrics, under the map: same beach, same time, same span
   const key = [r.spot.id, state.graph.range === '5d' ? '5d' : day.index, +range.start, +range.end, state.graph.mode, +r.now].join('|');
   if (key !== lastDayKey) { lastDayKey = key; dayGraph.render(r, day, t, range, { mode: state.graph.mode, days: dayInfo(r) }); timeDock.render(r, day, t, range); }
   else { dayGraph.place(t, dragging, day); timeDock.place(t, dragging, day); }
@@ -357,6 +359,8 @@ function pickWeekDay(i) {
   select(b.spot.id);
 }
 
+// Ocean Metrics: no time control of its own — chart taps report to the shared time like the other graphs
+const oceanPanel = createOceanPanel($('#oceanMetrics'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }) });
 const tideGraph = createTideGraph($('#tideGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }) });
 const oceanMap = createOceanMap($('#oceanPanel'), { onSelectSpot: id => select(id) });
 const windMap = createWindMap($('#oceanPanel .wm-box'), { onSelectSpot: id => select(id), loadLeaflet });
@@ -403,7 +407,7 @@ function renderConditions(spotSwitch = false) {
   if (r === undefined || r === 'error') {
     $('#score').className = 'score';
     $('#score').innerHTML = r === 'error' ? '<p class="na">Conditions temporarily unavailable</p>' : '<p class="na loading">Loading conditions…</p>';
-    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcSports', '#pcDir', '#tideNow']) $(id).innerHTML = ''; $('#pcStab').hidden = true;
+    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcSports', '#pcDir', '#tideNow']) $(id).innerHTML = ''; $('#pcStab').hidden = true; oceanPanel.reset();
     tideGraph.reset();
     timeDock.refresh();
     return;
