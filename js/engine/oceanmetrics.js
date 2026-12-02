@@ -16,9 +16,10 @@
 // linear theory at that depth. Neither is the energy reaching the sand (needs bathymetry).
 import { energyDensity, wavePowerKW, energyPeriodFromPeak, deepWaterLength, angDiff, FT } from './physics.js';
 import { surfaceQuality, SURFACE } from './surface.js';
-import { aimedShare } from './surf.js';
+import { aimedShare, toBreaking } from './surf.js';
 import { trackSystems, systemsAt, colorMeasured } from './swelltrack.js';
 import { longPeriodShare, spectralPowerKW } from './dirspec.js';
+import { seaState } from './spectrum.js';
 import { OCEAN_METRICS_CONFIG } from '../config/oceanmetrics.js';
 import { BUOYS, distanceKm } from '../config/buoys.js';
 
@@ -81,7 +82,27 @@ export function oceanSeries(cond, cfg = OCEAN_METRICS_CONFIG) {
     points.push({ t: new Date(s.t), hsM: r(hs, 3), tpS: r(w.periodS, 1), teS: r(te, 2), powerKW: te ? r(wavePowerKW(hs, te, null), 3) : null, energyJm2: Math.round(energyDensity(hs)),
       swellHsM: r(sw, 3), windSeaShare: sw != null && hs > 0 ? r(Math.max(0, 1 - (sw / hs) ** 2), 3) : null, longShare: r(longShare, 3), aimed: finite(w.aimed) ? r(w.aimed, 3) : null });
   }
-  const systems = trackSystems(hours, cfg.track);
+  // earlier hours (up to 26 h back, never before the loaded run's first hour): the SAME runs as issued —
+  // the NWPS run and the GFS-Wave fields answer only inside their run, so nothing is extrapolated.
+  // Kept apart from `points` (which start after Now) and flagged as earlier hours of the forecast.
+  const past = { points: [], offshore: [] }, pastHours = [];
+  const t0 = Math.floor(+cond.now / HOUR) * HOUR, first = hourly[0] ? +new Date(hourly[0].t) : t0 + HOUR;
+  if (cond.nwpsRun || cond.swellFields) for (let t = t0 - 26 * HOUR; t < first; t += HOUR) {
+    const at = new Date(t), parts = cond.swellFields?.at(at) || null;
+    const n = cond.nwpsRun?.at(at);
+    if (n && finite(n.ft)) {
+      const b = toBreaking(n, parts, facing), hs = n.ft / FT, sw = finite(n.swellFt) ? n.swellFt / FT : null;
+      past.points.push({ t: at, past: true, hsM: r(hs, 3), tpS: r(n.periodS, 1), teS: r(b?.te, 2), powerKW: finite(b?.te) ? r(wavePowerKW(hs, b.te, null), 3) : null,
+        swellHsM: r(sw, 3), windSeaShare: sw != null && hs > 0 ? r(Math.max(0, 1 - (sw / hs) ** 2), 3) : null });
+    }
+    if (parts && parts.length) {
+      pastHours.push({ t: at, parts });
+      const E = parts.reduce((a, p) => a + p.hsM * p.hsM, 0), Eloc = parts.filter(p => p.local).reduce((a, p) => a + p.hsM * p.hsM, 0);
+      past.offshore.push({ t: at, past: true, powerKW: r(parts.reduce((a, p) => a + (wavePowerKW(p.hsM, energyPeriodFromPeak(p.periodS), null) || 0), 0), 3), windSeaShare: E > 0 ? r(Eloc / E, 3) : null });
+    }
+  }
+  // tracked over the earlier hours too, so a swell keeps one color across the whole day
+  const systems = trackSystems([...pastHours, ...hours], cfg.track);
   // offshore: the separated GFS-Wave fields at station 44009 (~32 km out, deep water). Power summed over
   // the fields, each with Te ≈ 0.9·Tp (the fields carry a peak period only); wind-sea share by energy.
   const offshore = [];
@@ -92,7 +113,18 @@ export function oceanSeries(cond, cfg = OCEAN_METRICS_CONFIG) {
     const P = parts.reduce((a, p) => a + (wavePowerKW(p.hsM, energyPeriodFromPeak(p.periodS), null) || 0), 0);
     offshore.push({ t: new Date(s.t), powerKW: r(P, 3), hsM: r(Math.sqrt(E), 3), windSeaShare: E > 0 ? r(Eloc / E, 3) : null });
   }
-  const v = { points, systems, facing, offshore };
+  // measured at the buoy, hour by hour (NDBC spectra, newest first in the data): power by linear theory at
+  // the buoy's depth over the measured systems, and the systems themselves. Observations, kept apart.
+  const B = BUOYS[cond.spot?.sources?.buoy] || null, measured = [];
+  for (const rec of cond.spectraHistory || []) {
+    const ss = rec && finite(rec.totalHm0) ? rec : seaState(rec, null, facing);   // raw NDBC records → the same summary as Now
+    if (!finite(ss?.totalHm0)) continue;
+    const p = buoyPower(ss, null, B?.depthM ?? null);
+    measured.push({ t: new Date(ss.t), powerKW: p.powerKW, hsM: r(ss.totalHm0, 3), windSeaShare: finite(ss.windSeaHm0) && ss.totalHm0 > 0 ? r((ss.windSeaHm0 / ss.totalHm0) ** 2, 3) : null,
+      parts: measuredList(ss) });
+  }
+  measured.sort((a, b) => +a.t - +b.t);
+  const v = { points, systems, facing, offshore, past, measured };
   seriesCache.set(cond, { cfg, v });
   return v;
 }

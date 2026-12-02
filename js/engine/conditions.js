@@ -233,6 +233,11 @@ export function buildConditions(spot, data, now = new Date()) {
     seaState: (() => { const r = data.spectra?.[0]; return r && now - Date.parse(r.t) <= 3 * HOUR ? seaState(r, windAt(new Date(Date.parse(r.t))), facing) : null; })(),
     // display only (Ocean Metrics): the offshore GFS-Wave fields as loaded — the same object the waves above used
     swellFields: data.swell ? { station: data.swell.station ?? null, run: data.swell.run ?? null, runTime: data.swell.runTime ?? null, at: t => data.swell.at(t) } : null,
+    // display only (Ocean Metrics charts, earlier hours of the day): the loaded NWPS run and NWS grid as
+    // issued (each answers only inside its own run — never extrapolated) and the buoy's hourly spectra
+    nwpsRun: data.nwps ? { runTime: data.nwps.runTime ?? null, at: t => data.nwps.at(spot.id, t) } : null,
+    gridAt: data.grid ? t => data.grid.at(t) : null,
+    spectraHistory: Array.isArray(data.spectra) ? data.spectra : null,
     tideCurve: makeTideCurve(data.tideSeries, tide), // display only (chart + readings); the score uses `tide`
     range: { from, to }, status: data.status,
     summary: buildSummary(spot, nowScore, window),

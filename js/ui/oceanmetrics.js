@@ -10,9 +10,11 @@
 //   Directional spectrum and Advanced metrics: collapsed
 // One color per tracked swell system everywhere; local wind sea is neutral grey. Nothing here enters a rating.
 import { oceanMetrics, oceanSeries } from '../engine/oceanmetrics.js';
-import { systemsAt } from '../engine/swelltrack.js';
+import { systemsAt, colorMeasured } from '../engine/swelltrack.js';
 import { directionalSpectrum, simulateSets } from '../engine/dirspec.js';
 import { buoyDetail } from '../data/noaa.js';
+import { daylightRanges } from '../engine/sun.js';
+import { conditionText } from '../engine/weather.js';
 import { BUOYS } from '../config/buoys.js';
 import { BASE } from '../map/provider.js';
 import { OCEAN_METRICS_CONFIG as CFG } from '../config/oceanmetrics.js';
@@ -52,10 +54,10 @@ export function kindWord(c) {
 }
 
 // ---------------- satellite inset (static tiles from the map's own imagery provider) ----------------
-// Zoom 11 is the wind map's opening zoom, so these tiles are usually already in the browser cache.
-const Z = 11, TILE = 256;
+// Zoom 12 (~10 m imagery, ~4.5 km across the inset) shows the beach and its coastline clearly.
+const Z = 12, TILE = 256;
 const tileXY = (lat, lon) => { const n = 2 ** Z, y = Math.log(Math.tan(Math.PI / 4 + lat * D2R / 2)); return [(lon + 180) / 360 * n, (1 - y / Math.PI) / 2 * n]; };
-const INSET = 148, BX = Math.round(INSET * 0.36), BY = Math.round(INSET * 0.5);
+const INSET = 148, BX = INSET / 2, BY = INSET / 2;   // the beach at the centre of the compass
 /** The satellite tiles behind the swell arrows: built once per beach; images load lazily and never block. */
 export function insetTiles(spot, size = INSET) {
   if (!finite(spot?.lat) || !finite(spot?.lon)) return '';
@@ -64,17 +66,17 @@ export function insetTiles(spot, size = INSET) {
   const tx0 = Math.floor(ox / TILE), ty0 = Math.floor(oy / TILE), tx1 = Math.floor((ox + size) / TILE), ty1 = Math.floor((oy + size) / TILE);
   let h = '';
   for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++)
-    h += `<img src="${BASE.url.replace('{z}', Z).replace('{x}', x).replace('{y}', y)}" alt="" loading="lazy" decoding="async" draggable="false" style="left:${Math.round(x * TILE - ox)}px;top:${Math.round(y * TILE - oy)}px">`;
+    h += `<img src="${BASE.url.replace('{z}', Z).replace('{x}', x).replace('{y}', y)}" alt="" decoding="async" fetchpriority="low" draggable="false" onerror="this.remove()" style="left:${Math.round(x * TILE - ox)}px;top:${Math.round(y * TILE - oy)}px">`;
   return h;
 }
 /** Swell arrows over the inset: from where each swell comes, aimed at the beach; longer = bigger. */
 export function insetArrows(comps, size = INSET) {
-  const hmax = Math.max(...comps.map(k => k.hsM || 0), 0.01), R = Math.min(BX, size - BX, BY) + 30;
-  let svg = `<svg viewBox="0 0 ${size} ${size}" class="omx-satsvg" aria-hidden="true"><circle class="ring" cx="${BX}" cy="${BY}" r="${size * 0.42}"/>`;
-  for (const [d, l] of [[0, 'N'], [90, 'E'], [180, 'S']]) { const [x, y] = pt(BX, BY, size * 0.42 + (d === 90 ? -9 : 0), d); svg += `<text x="${x.toFixed(1)}" y="${(y + (d === 0 ? 10 : d === 180 ? -3 : 4)).toFixed(1)}">${l}</text>`; }
+  const hmax = Math.max(...comps.map(k => k.hsM || 0), 0.01), RING = size * 0.4, R = RING - 2;
+  let svg = `<svg viewBox="0 0 ${size} ${size}" class="omx-satsvg" aria-hidden="true"><circle class="ring" cx="${BX}" cy="${BY}" r="${RING}"/>`;
+  for (const [d, l] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) { const [x, y] = pt(BX, BY, RING + 7, d); svg += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}">${l}</text>`; }
   comps.slice().reverse().forEach(k => {
     if (!finite(k.fromDeg)) return;
-    const q = Math.sqrt((k.hsM || 0) / hmax), len = 24 + 34 * q, w = 3 + 2.5 * q;
+    const q = Math.sqrt((k.hsM || 0) / hmax), len = 18 + (R - 28) * q, w = 3 + 2.5 * q;
     const [sx, sy] = pt(BX, BY, Math.min(R, len + 10), k.fromDeg), [ex, ey] = pt(BX, BY, 10, k.fromDeg);
     const [hx1, hy1] = pt(ex, ey, 9 + w, k.fromDeg - 28), [hx2, hy2] = pt(ex, ey, 9 + w, k.fromDeg + 28);
     svg += `<g style="color:${colorOf(k.color)}"><line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke-width="${w.toFixed(1)}"/><path d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${hx1.toFixed(1)} ${hy1.toFixed(1)}L${hx2.toFixed(1)} ${hy2.toFixed(1)}Z"/></g>`;
@@ -141,14 +143,14 @@ export function createOceanPanel(el, { onPick } = {}) {
   </section>
   <section class="omx-card omx-enc" aria-label="Wave power near the beach and offshore">
     <header class="omx-ch omx-vals" data-k="vals"></header>
-    <div class="omx-chart" data-k="enChart"></div>
+    <div class="omx-chart" data-k="enChart"></div><div class="omx-leg" data-k="enLeg"></div>
     <div class="omx-info" data-k="pwInfo" hidden></div>
     <div class="omx-info omx-warn" data-k="ckInfo" hidden></div>
   </section>
 </div>
 <section class="omx-card omx-stc" aria-label="Swells over time">
   <header class="omx-ch"><h4>Swells</h4><div class="omx-seg" role="group" aria-label="Chart span"><button type="button" data-span="24h">Day</button><button type="button" data-span="multi">5 days</button></div></header>
-  <div class="omx-chart omx-st" data-k="stChart"></div>
+  <div class="omx-chart omx-st" data-k="stChart"></div><div class="omx-leg" data-k="stLeg"></div>
 </section>
 <div class="omx-cond" data-k="cond"></div>
 <section class="omx-card omx-wxc" aria-label="Weather by hour"><header class="omx-ch"><h4>Weather</h4></header><div class="omx-wx" data-k="wx"></div></section>
@@ -215,7 +217,7 @@ export function createOceanPanel(el, { onPick } = {}) {
     if (head) head.innerHTML = isNow ? '<i class="omx-live" aria-hidden="true"></i>Now' : esc(label);
     const det = detail && detailBuoy === r.spot?.sources?.buoy ? detail : null;
     const m = oceanMetrics(r, raw, { isNow, detail: det });
-    const series = oceanSeries(r);
+    const series = oceanSeries(r, CFG);
     const facing = r.spot?.profile?.shoreFacingDeg ?? null;
     const W = m.waves, C = W?.components || [];
     const tt = +(t || r.now);
@@ -228,7 +230,7 @@ export function createOceanPanel(el, { onPick } = {}) {
     // ---- swell ----
     if (hl != null && hl >= C.length) hl = null;
     const tk = r.spot?.id || '';
-    if (tilesFor !== tk) { tilesFor = tk; $k('tiles').innerHTML = insetTiles(r.spot); }
+    if (tilesFor !== tk) { tilesFor = tk; $k('tiles').innerHTML = ''; const sp = r.spot; requestAnimationFrame(() => setTimeout(() => { if (tilesFor === sp.id) $k('tiles').innerHTML = insetTiles(sp); }, 0)); }
     $k('arrows').innerHTML = C.length ? insetArrows(C) : '';
     $k('inset').hidden = !C.length || !finite(r.spot?.lat);
     $k('list').innerHTML = C.length ? C.slice(0, 5).map((k, i) => `<li class="omx-sr${hl != null && hl !== i ? ' dim' : ''}" data-i="${i}" style="--c:${colorOf(k.color)}" tabindex="0" aria-label="${esc(`${ftOf(k.hsM)} feet at ${fmt(k.tpS, 0)} seconds from ${compass(k.fromDeg)}${k.kind === 'wind sea' ? ', wind sea' : ''}`)}">`
@@ -259,11 +261,14 @@ export function createOceanPanel(el, { onPick } = {}) {
     el.querySelectorAll('[data-span]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.span === span)));
     const wide = [Math.round($k('enChart').clientWidth || 600), Math.round($k('stChart').clientWidth || 600)];
     const lastT = Math.max(...series.points.map(p => +p.t), ...(series.offshore || []).map(p => +p.t), +r.now + HOUR);
-    // Day: the selected calendar day, midnight to midnight (hours before the forecast starts stay blank).
-    // 5 days: today's midnight to the end of the forecast.
+    // Day: the selected calendar day, midnight to midnight. Earlier hours are drawn from the runs as issued
+    // and the buoy's measurements; if today still has no data for its first hours, the chart starts at the
+    // first available hour (on a 3-hour boundary) instead of leaving half the card empty.
     const today = midnight(+r.now), day = midnight(tt);
-    const rg = span === '24h' ? { a: day, b: day + 24 * HOUR } : { a: today, b: Math.min(today + 5 * 24 * HOUR, Math.ceil(lastT / HOUR) * HOUR) };
-    const key = [r.spot?.id, rg.a, rg.b, +r.now, ...wide, series.points.length, (series.offshore || []).length].join('|');
+    const firstData = Math.min(...[series.past.points[0], series.past.offshore[0], series.measured[0], series.points[0]].filter(Boolean).map(p => +p.t), +r.now);
+    const avail = t0 => (firstData > t0 + 3 * HOUR ? Math.max(t0, Math.floor((firstData - t0) / (3 * HOUR)) * 3 * HOUR + t0) : t0);
+    const rg = span === '24h' ? { a: day === today ? avail(day) : day, b: day + 24 * HOUR } : { a: avail(today), b: Math.min(today + 5 * 24 * HOUR, Math.ceil(lastT / HOUR) * HOUR) };
+    const key = [r.spot?.id, rg.a, rg.b, +r.now, ...wide, series.points.length, (series.offshore || []).length, series.measured.length, series.past.points.length].join('|');
     if (key !== chartKey) { chartKey = key; buildCharts(r, series, rg, wide); }
     placeMarker(tt, series);
     el.querySelectorAll('.omx-st .sys').forEach(g => { g.classList.toggle('dim', hl != null && C[hl] && +g.dataset.sys !== C[hl].system && !(C[hl].color != null && +g.dataset.col === C[hl].color)); });
@@ -281,9 +286,7 @@ export function createOceanPanel(el, { onPick } = {}) {
       press: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 8.5l2.6-2.4"/></svg>',
       surf: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 10c2.2 0 2.2-2 4.3-2s2.2 2 4.4 2 2.2-2 4.3-2"/></svg>',
     };
-    const wxRow = r.timeline?.find(x => +x.t >= tt - 30 * MIN && x.wx) || null;
-    const skyTxt = x => (x && finite(x.sky) ? (x.sky < 25 ? (x.daylight === false ? 'Clear' : 'Sunny') : x.sky < 70 ? 'Partly Cloudy' : 'Cloudy') : null);
-    const wxText = (wxRow && Math.abs(+wxRow.t - tt) <= 3 * HOUR ? wxRow.wx : null) || skyTxt(sNow), night = sNow?.daylight === false;
+    const wxText = sNow ? conditionText(sNow.sky, sNow.wx) : null, night = sNow?.daylight === false;
     ICON.air = '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.6V3a1.5 1.5 0 0 1 3 0v6.6a3 3 0 1 1-3 0Z"/></svg>';
     $k('cond').innerHTML = [
       sst && !sst.liveOnly ? tile('Water temp', ICON.water, String(sst.f), '°F', sst.trend && Math.abs(sst.trend.dF) >= 0.1 ? `${sst.trend.dF > 0 ? '+' : '−'}${Math.abs(sst.trend.dF).toFixed(1)}° in ${sst.trend.hours} h` : 'buoy', 'omx-big')
@@ -298,10 +301,14 @@ export function createOceanPanel(el, { onPick } = {}) {
     const d0 = midnight(tt), byHour = new Map((r.timeline || []).map(x => [Math.round(+x.t / HOUR) * HOUR, x]));
     const cells = [];
     for (let k = 3; k <= 21; k += 3) {
-      const at = d0 + k * HOUR, x = byHour.get(at) || (Math.abs(at - +r.now) < HOUR ? r.timeline?.[0] : null);
+      const at = d0 + k * HOUR;
+      // earlier hours of the day: the NWS grid forecast as issued (it answers only inside its own range)
+      const g = !byHour.get(at) && at < +r.now && r.gridAt ? r.gridAt(new Date(at)) : null;
+      const at0 = new Date(at), dl = daylightRanges(at0, at0, r.spot.lat, r.spot.lon).some(q => at >= +q.sunrise && at <= +q.sunset);
+      const x = byHour.get(at) || (g && finite(g.tempF) ? { airF: g.tempF, sky: g.sky, wx: g.wx, daylight: dl } : null) || (Math.abs(at - +r.now) < HOUR ? r.timeline?.[0] : null);
       const temp = x && finite(x.airF) ? `${Math.round(x.airF)}°` : '–';
       // NWS gives a weather phrase only when something is happening; otherwise its sky cover says clear / partly / cloudy
-      const txt = x ? (x.wx || (finite(x.sky) ? (x.sky < 25 ? (x.daylight === false ? 'Clear' : 'Sunny') : x.sky < 70 ? 'Partly Cloudy' : 'Cloudy') : null)) : null;
+      const txt = x ? conditionText(x.sky, x.wx) : null;
       cells.push(`<div class="c${x && x.daylight === false ? ' nt' : ''}${!x ? ' omx-wna' : ''}"><span class="ic">${txt ? wxIcon(txt, x.daylight === false) : ''}</span><b>${temp}</b><small>${shortHour(new Date(at))}</small></div>`);
     }
     $k('wx').innerHTML = cells.join('');
@@ -345,75 +352,86 @@ export function createOceanPanel(el, { onPick } = {}) {
 
   // ---- charts: one style for both (night shading, hour labels, Now line, selected-time marker) ----
   function buildCharts(r, series, rg, wide) {
-    const a = rg.a, b = rg.b, L = 26, Rp = 6, multi = b - a > 26 * HOUR;
+    const a = rg.a, b = rg.b, L = 30, Rp = 8, multi = b - a > 26 * HOUR;
     geo = { a, b, L, Rp };
     const xOf = W => t => L + (t - a) / (b - a) * (W - L - Rp);
-    const now = +r.now;
-    const nights = []; let n0 = null;
-    for (const s of r.timeline) { const t0 = +s.t; if (t0 < a - HOUR || t0 > b + HOUR) continue; if (s.daylight === false) { if (n0 == null) n0 = t0; } else if (n0 != null) { nights.push([n0, t0]); n0 = null; } }
-    if (n0 != null) nights.push([n0, b]);
-    // before the forecast starts (earlier today) there is nothing to draw: shade it as past
-    const frame = (W, X, H, bot) => {
+    const now = +r.now, inV = p => +p.t >= a - HOUR && +p.t <= b + HOUR;
+    // night: from this beach's sun times for every day in view (astronomy, no data needed)
+    const nights = []; let cur = a;
+    for (const d of daylightRanges(new Date(a - 24 * HOUR), new Date(b + 24 * HOUR), r.spot.lat, r.spot.lon)) {
+      const sr = +d.sunrise, ss = +d.sunset;
+      if (sr > cur) nights.push([cur, Math.min(sr, b)]);
+      cur = Math.max(cur, ss);
+    }
+    if (cur < b) nights.push([cur, b]);
+    const frame = (W, X, H, top, bot, Y, ticksY, unit) => {
       let h = '';
-      for (const [x0, x1] of nights) { const p0 = Math.max(L, X(x0)), p1 = Math.min(W - Rp, X(x1)); if (p1 > p0) h += `<rect class="night" x="${p0.toFixed(1)}" y="0" width="${(p1 - p0).toFixed(1)}" height="${bot}"/>`; }
-      if (now > a) h += `<rect class="past" x="${L}" y="0" width="${Math.max(0, Math.min(X(now), W - Rp) - L).toFixed(1)}" height="${bot}"/>`;
-      h += `<line class="base" x1="${L}" x2="${W - Rp}" y1="${bot}" y2="${bot}"/>`;
-      for (const tk of ticks(a, b, multi)) { const x = X(tk.t); if (x < L - 1 || x > W - Rp + 1) continue; h += tk.day ? `<line class="dayl" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${bot}"/>` : ''; h += `<text class="tx${tk.day ? ' d' : ''}" x="${Math.max(L + 8, Math.min(W - Rp - 8, x)).toFixed(1)}" y="${H - 2}">${tk.label}</text>`; }
-      if (now >= a && now <= b) h += `<line class="nowl" x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="12" y2="${bot}"/><text class="nowt" x="${Math.max(L + 10, Math.min(W - Rp - 10, X(now))).toFixed(1)}" y="9">Now</text>`;
+      for (const [x0, x1] of nights) { const p0 = Math.max(L, X(x0)), p1 = Math.min(W - Rp, X(x1)); if (p1 > p0) h += `<rect class="night" x="${p0.toFixed(1)}" y="${top - 6}" width="${(p1 - p0).toFixed(1)}" height="${bot - top + 6}" rx="4"/>`; }
+      for (const v of ticksY) { const y = Y(v); h += `<line class="grid" x1="${L}" x2="${W - Rp}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><text class="ty" x="${L - 5}" y="${(y + 3.5).toFixed(1)}">${fmtAxis(v)}${v && unit ? unit : ''}</text>`; }
+      for (const tk of ticks(a, b, multi)) { const x = X(tk.t); if (x < L - 1 || x > W - Rp + 1) continue; if (tk.day) h += `<line class="dayl" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top - 6}" y2="${bot}"/>`; h += `<text class="tx${tk.day ? ' d' : ''}" x="${Math.max(L + 8, Math.min(W - Rp - 8, x)).toFixed(1)}" y="${H - 3}">${tk.label}</text>`; }
+      if (now >= a && now <= b) h += `<line class="nowl" x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="13" y2="${bot}"/><text class="nowt" x="${Math.max(L + 10, Math.min(W - Rp - 10, X(now))).toFixed(1)}" y="10">Now</text>`;
       return h;
     };
     const segs = (P, f) => { const out = []; let cur = []; for (const p of P) { if (!finite(f(p))) continue; if (cur.length && +p.t - +cur.at(-1).t > 1.5 * HOUR) { out.push(cur); cur = []; } cur.push(p); } if (cur.length) out.push(cur); return out; };
-    // wave power: near beach (filled) vs offshore (dashed)
+    const yTicks = mx => { const st = niceStep(mx / 3); const out = []; for (let v = 0; v <= mx + 1e-9; v += st) out.push(Math.round(v * 1000) / 1000); return out; };
+    // ---- wave power: nearshore (filled) vs offshore (dashed); the buoy's measurements as dots ----
     {
-      const W = Math.max(260, wide[0]), X = xOf(W), H = 122, top = 20, bot = H - 16;
-      const inV = p => +p.t >= a - HOUR && +p.t <= b + HOUR;
-      const N = series.points.filter(inV), O = (series.offshore || []).filter(inV);
-      const maxP = niceMax(Math.max(0.2, ...N.map(p => p.powerKW || 0), ...O.map(p => p.powerKW || 0)) * 1.1);
+      const W = Math.max(260, wide[0]), X = xOf(W), H = 168, top = 22, bot = H - 18;
+      const N = [...series.past.points, ...series.points].filter(inV), O = [...series.past.offshore, ...(series.offshore || [])].filter(inV), M = series.measured.filter(p => inV(p) && finite(p.powerKW));
+      const maxP = niceMax(Math.max(0.2, ...N.map(p => p.powerKW || 0), ...O.map(p => p.powerKW || 0), ...M.map(p => p.powerKW)) * 1.08);
       const Y = v => bot - v / maxP * (bot - top);
       const line = s => s.map((p, i) => `${i ? 'L' : 'M'}${X(+p.t).toFixed(1)} ${Y(p.powerKW).toFixed(1)}`).join('');
-      let h = `<svg viewBox="0 0 ${W} ${H}" class="omx-svg" preserveAspectRatio="none" role="img" aria-label="Wave power near the beach and offshore"><defs><clipPath id="omxClipE"><rect x="${L}" y="0" width="${W - L - Rp}" height="${bot + 1}"/></clipPath></defs>`;
-      h += frame(W, X, H, bot) + '<g clip-path="url(#omxClipE)">';
-      h += `<text class="ty" x="${L - 4}" y="${(top + 4).toFixed(1)}">${fmtAxis(maxP)}</text>`;
-      for (const s of segs(O, p => p.powerKW)) h += `<path class="of-ln" d="${line(s)}"/>`;
+      let h = `<svg viewBox="0 0 ${W} ${H}" class="omx-svg" preserveAspectRatio="none" role="img" aria-label="Wave power near the beach and offshore"><defs><linearGradient id="omxGN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient><clipPath id="omxClipE"><rect x="${L}" y="0" width="${W - L - Rp}" height="${bot + 1}"/></clipPath></defs>`;
+      h += frame(W, X, H, top, bot, Y, yTicks(maxP), '') + '<g clip-path="url(#omxClipE)">';
       for (const s of segs(N, p => p.powerKW)) h += `<path class="nr-ar" d="${line(s)}L${X(+s.at(-1).t).toFixed(1)} ${bot}L${X(+s[0].t).toFixed(1)} ${bot}Z"/><path class="nr-ln" d="${line(s)}"/>`;
+      for (const s of segs(O, p => p.powerKW)) h += `<path class="of-ln" d="${line(s)}"/>`;
+      for (const p of M) h += `<circle class="obs" cx="${X(+p.t).toFixed(1)}" cy="${Y(p.powerKW).toFixed(1)}" r="2.6"/>`;
       h += '</g>';
-      if (!N.length && !O.length) h += `<text class="nodata" x="${W / 2}" y="${H / 2}">No wave-power forecast for these hours</text>`;
-      h += `<line class="mk" x1="0" x2="0" y1="0" y2="${bot}"/><circle class="mkd nr" r="3.6" style="visibility:hidden"/><circle class="mkd of" r="3.2" style="visibility:hidden"/></svg>`;
+      if (!N.length && !O.length && !M.length) h += `<text class="nodata" x="${W / 2}" y="${H / 2}">No wave-power data for these hours</text>`;
+      h += `<line class="mk" x1="0" x2="0" y1="${top - 6}" y2="${bot}"/><circle class="mkd nr" r="4" style="visibility:hidden"/><circle class="mkd of" r="3.4" style="visibility:hidden"/></svg>`;
       $k('enChart').innerHTML = h;
+      $k('enLeg').innerHTML = M.length ? '<span class="lg obs"><i></i>Buoy measured</span>' : '';
       geo.en = { Y, N, O, W, X };
     }
-    // swells: each tracked system's height; one label per system, only where it fits
+    // ---- swells: each tracked system's height (model, solid with a faint fill); buoy-measured systems as rings ----
     {
-      const W = Math.max(260, wide[1]), X = xOf(W), H = 124, top = 24, bot = H - 16;
-      const sys = series.systems.map(s => ({ ...s, pts: s.points.filter(p => +p.t >= a - HOUR && +p.t <= b + HOUR) }))
+      const W = Math.max(260, wide[1]), X = xOf(W), H = 168, top = 22, bot = H - 18;
+      const sys = series.systems.map(s => ({ ...s, pts: s.points.filter(inV) }))
         .filter(s => s.pts.length >= 3 && Math.max(...s.pts.map(p => p.hsM)) >= CFG.minComponentM);
-      const maxH = niceMax(Math.max(1, ...sys.flatMap(s => s.pts.map(p => p.hsM * FT))) * 1.15);
+      const meas = [];
+      for (const m of series.measured) {
+        if (!inV(m)) continue;
+        const ref = systemsAt(series.systems, m.t);
+        for (const p of colorMeasured(m.parts, ref)) if (finite(p.hsM) && p.hsM >= CFG.minComponentM) meas.push({ t: m.t, hsM: p.hsM, color: p.color });
+      }
+      const maxH = niceMax(Math.max(1, ...sys.flatMap(s => s.pts.map(p => p.hsM * FT)), ...meas.map(p => p.hsM * FT)) * 1.12);
       const Y = v => bot - v / maxH * (bot - top);
       let h = `<svg viewBox="0 0 ${W} ${H}" class="omx-svg" preserveAspectRatio="none" role="img" aria-label="Each swell's height over the shown time"><defs><clipPath id="omxClipS"><rect x="${L}" y="0" width="${W - L - Rp}" height="${bot + 1}"/></clipPath></defs>`;
-      h += frame(W, X, H, bot);
-      h += `<text class="ty" x="${L - 4}" y="${(top + 4).toFixed(1)}">${fmtAxis(maxH)}ft</text>`;
+      h += frame(W, X, H, top, bot, Y, yTicks(maxH), 'ft');
       const boxes = [], free = (x, y, w) => { const q = [x - w, y - 11, x + 2, y + 3]; if (boxes.some(z => q[0] < z[2] && z[0] < q[2] && q[1] < z[3] && z[1] < q[3])) return false; boxes.push(q); return true; };
       const order = sys.slice().sort((p, q) => p.peak.hsM - q.peak.hsM);
       const labels = new Map();
-      for (const s of order.slice().reverse().slice(0, 4)) {   // the four biggest systems at most
+      for (const s of order.slice().reverse().slice(0, 4)) {
         if (s.local || s.pts.length < 4) continue;
         const vis = s.pts.filter(p => +p.t >= a && +p.t <= b); if (!vis.length) continue;
-        const pk = vis.at(-1);
-        if (Math.max(...vis.map(p => p.hsM)) < 0.15) continue;
-        const text = `${Math.round(pk.periodS)}s ${compass(pk.fromDeg)}`, w = text.length * 5.6 + 4;
-        const lx = Math.min(W - Rp - 2, X(+pk.t)), ly = Math.max(top + 8, Y(pk.hsM * FT) - 7);
-        if (lx - w < L + 4 || X(+pk.t) < L + (W - L - Rp) * 0.8) continue;   // labels only where a line ends at the right edge
-        if (!free(lx, ly, w)) continue;
+        const pk = vis.at(-1); if (Math.max(...vis.map(p => p.hsM)) < 0.15) continue;
+        const text = `${Math.round(pk.periodS)}s ${compass(pk.fromDeg)}`, w = text.length * 5.8 + 4;
+        const lx = Math.min(W - Rp - 2, X(+pk.t)), ly = Math.max(top + 8, Y(pk.hsM * FT) - 8);
+        if (lx - w < L + 4 || X(+pk.t) < L + (W - L - Rp) * 0.8 || !free(lx, ly, w)) continue;
         labels.set(s.id, `<text class="lb" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${text}</text>`);
       }
       for (const s of order) {
-        let d = '', prev = null;
-        for (const p of s.pts) { d += `${!prev || +p.t - +prev.t > 1.5 * HOUR ? 'M' : 'L'}${X(+p.t).toFixed(1)} ${Y(p.hsM * FT).toFixed(1)}`; prev = p; }
-        h += `<g class="sys${s.local ? ' local' : ''}" data-sys="${s.id}" data-col="${s.color}" style="color:${colorOf(s.color)}"><path d="${d}" clip-path="url(#omxClipS)"/>${labels.get(s.id) || ''}</g>`;
+        let d = '', fill = '', prev = null, seg = [];
+        const flush = () => { if (seg.length > 1) fill += `M${X(+seg[0].t).toFixed(1)} ${bot}` + seg.map(p => `L${X(+p.t).toFixed(1)} ${Y(p.hsM * FT).toFixed(1)}`).join('') + `L${X(+seg.at(-1).t).toFixed(1)} ${bot}Z`; seg = []; };
+        for (const p of s.pts) { const gap = !prev || +p.t - +prev.t > 1.5 * HOUR; if (gap) flush(); d += `${gap ? 'M' : 'L'}${X(+p.t).toFixed(1)} ${Y(p.hsM * FT).toFixed(1)}`; seg.push(p); prev = p; }
+        flush();
+        h += `<g class="sys${s.local ? ' local' : ''}" data-sys="${s.id}" data-col="${s.color}" style="color:${colorOf(s.color)}">${s.local ? '' : `<path class="ar" d="${fill}" clip-path="url(#omxClipS)"/>`}<path class="ln" d="${d}" clip-path="url(#omxClipS)"/>${labels.get(s.id) || ''}</g>`;
       }
-      if (!sys.length) h += `<text class="nodata" x="${W / 2}" y="${H / 2}">No separate swell forecast for these hours</text>`;
-      h += `<line class="mk" x1="0" x2="0" y1="0" y2="${bot}"/><g class="mkdots"></g></svg>`;
+      for (const p of meas) h += `<circle class="obsr" cx="${X(+p.t).toFixed(1)}" cy="${Y(p.hsM * FT).toFixed(1)}" r="2.8" style="stroke:${colorOf(p.color)}"/>`;
+      if (!sys.length && !meas.length) h += `<text class="nodata" x="${W / 2}" y="${H / 2}">No separate swell data for these hours</text>`;
+      h += `<line class="mk" x1="0" x2="0" y1="${top - 6}" y2="${bot}"/><g class="mkdots"></g></svg>`;
       $k('stChart').innerHTML = h;
+      $k('stLeg').innerHTML = meas.length ? '<span class="lg obsr"><i></i>Buoy measured</span>' : '';
       geo.st = { Y, sys, W, X };
     }
   }
@@ -430,7 +448,7 @@ export function createOceanPanel(el, { onPick } = {}) {
       if (p && inView) { dot.setAttribute('cx', geo.en.X(+p.t).toFixed(1)); dot.setAttribute('cy', geo.en.Y(p.powerKW).toFixed(1)); dot.style.visibility = ''; } else dot.style.visibility = 'hidden';
     }
     const g = $k('stChart').querySelector('.mkdots');
-    if (g && geo.st) g.innerHTML = inView ? systemsAt(geo.st.sys, new Date(Math.round(+t / HOUR) * HOUR)).map(f => `<circle r="3.4" cx="${geo.st.X(+f.t).toFixed(1)}" cy="${geo.st.Y(f.hsM * FT).toFixed(1)}" style="fill:${colorOf(f.color)}"/>`).join('') : '';
+    if (g && geo.st) g.innerHTML = inView ? systemsAt(geo.st.sys, new Date(Math.round(+t / HOUR) * HOUR)).map(f => `<circle r="3.6" cx="${geo.st.X(+f.t).toFixed(1)}" cy="${geo.st.Y(f.hsM * FT).toFixed(1)}" style="fill:${colorOf(f.color)}"/>`).join('') : '';
   }
 
   // while another beach loads: keep the layout (no jump), dim it and mark it busy — never show the
@@ -501,6 +519,7 @@ function advancedHTML(m, { isNow, det, sets, open }) {
 
 // ---------------- axis helpers ----------------
 function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)), n = v / p; return ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(k => n <= k) || 10) * p; }
+function niceStep(v) { const p = 10 ** Math.floor(Math.log10(v)), n = v / p; return ([1, 2, 2.5, 5, 10].find(k => n <= k) || 10) * p; }
 function fmtAxis(v) { return v >= 10 ? String(Math.round(v)) : v >= 1 ? (Math.round(v * 10) / 10).toString() : v.toFixed(2).replace(/0$/, ''); }
 /** 24 h: 3a · 6a · 9a · 12p · 3p · 6p · 9p. Several days: a thin line at each midnight, the day name at noon. */
 function ticks(a, b, multi) {
