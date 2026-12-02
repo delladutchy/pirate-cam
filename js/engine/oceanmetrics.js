@@ -14,7 +14,7 @@
 // surface; wave power P = E · Cg (kW per metre of wave crest), here the DEEP-WATER approximation
 // P₀ ≈ 0.49 Hs² Te where the depth is unknown (the NWPS node); at the buoy, whose depth is known (10.6 m),
 // linear theory at that depth. Neither is the energy reaching the sand (needs bathymetry).
-import { energyDensity, wavePowerKW, deepWaterLength, angDiff, FT } from './physics.js';
+import { energyDensity, wavePowerKW, energyPeriodFromPeak, deepWaterLength, angDiff, FT } from './physics.js';
 import { surfaceQuality, SURFACE } from './surface.js';
 import { aimedShare } from './surf.js';
 import { trackSystems, systemsAt, colorMeasured } from './swelltrack.js';
@@ -22,7 +22,7 @@ import { longPeriodShare, spectralPowerKW } from './dirspec.js';
 import { OCEAN_METRICS_CONFIG } from '../config/oceanmetrics.js';
 import { BUOYS, distanceKm } from '../config/buoys.js';
 
-export const OCEAN_METRICS_VERSION = '0.2.0';
+export const OCEAN_METRICS_VERSION = '0.3.0';
 const HOUR = 3600e3, MIN = 60e3;
 const RANK = ['Primary', 'Secondary', 'Tertiary', '4th', '5th', '6th'];
 const finite = Number.isFinite;
@@ -82,7 +82,17 @@ export function oceanSeries(cond, cfg = OCEAN_METRICS_CONFIG) {
       swellHsM: r(sw, 3), windSeaShare: sw != null && hs > 0 ? r(Math.max(0, 1 - (sw / hs) ** 2), 3) : null, longShare: r(longShare, 3), aimed: finite(w.aimed) ? r(w.aimed, 3) : null });
   }
   const systems = trackSystems(hours, cfg.track);
-  const v = { points, systems, facing };
+  // offshore: the separated GFS-Wave fields at station 44009 (~32 km out, deep water). Power summed over
+  // the fields, each with Te ≈ 0.9·Tp (the fields carry a peak period only); wind-sea share by energy.
+  const offshore = [];
+  if (cond.swellFields) for (const s of hourly) {
+    const parts = cond.swellFields.at(new Date(s.t));
+    if (!parts || !parts.length) continue;
+    const E = parts.reduce((a, p) => a + p.hsM * p.hsM, 0), Eloc = parts.filter(p => p.local).reduce((a, p) => a + p.hsM * p.hsM, 0);
+    const P = parts.reduce((a, p) => a + (wavePowerKW(p.hsM, energyPeriodFromPeak(p.periodS), null) || 0), 0);
+    offshore.push({ t: new Date(s.t), powerKW: r(P, 3), hsM: r(Math.sqrt(E), 3), windSeaShare: E > 0 ? r(Eloc / E, 3) : null });
+  }
+  const v = { points, systems, facing, offshore };
   seriesCache.set(cond, { cfg, v });
   return v;
 }
@@ -205,12 +215,27 @@ export function oceanMetrics(cond, s, { isNow = s === cond.timeline?.[0], detail
     ? { hPa: p.hPa, d3: p.d3, d1: p.d1, trend: p.trend, t: p.t, station: p.station || null, source: 'obs' }
     : p && p.status === 'stale' ? { stale: true, t: p.t } : null;
 
+  out.swellMix = swellMix(out.waves, cfg);
   out.check = buoyCheck(cond);
   out.advanced = advanced(cond, s, out, { isNow, buoyFresh, detail, facing, now, cfg, series });
   return out;
 }
 
 const t0 = (s, cond) => s?.t ?? cond.now;
+
+/** Swell mix (composition): how the wave energy is shared between systems — the main system's Hs² over the
+ *  sum of Hs² (measured at the buoy at Now, modeled offshore later). It describes the sea's make-up, not
+ *  how consistent the breaking waves will be (that also depends on spread, sandbars and tide). Distinct from
+ *  the session-window stability and from forecast confidence. Not a 0–100 score. */
+export function swellMix(W, cfg = OCEAN_METRICS_CONFIG) {
+  const C = W?.components || [];
+  if (!C.length) return null;
+  const E = C.reduce((a, c) => a + (c.hsM || 0) ** 2, 0);
+  if (!(E > 0)) return null;
+  const main = C.reduce((m, c) => ((c.hsM || 0) > (m.hsM || 0) ? c : m), C[0]);
+  const share = (main.hsM ** 2) / E, k = cfg.swellMix;
+  return { mainShare: r(share, 3), systems: C.length, main: main.color ?? null, word: share >= k.clean ? 'one main swell' : share >= k.mixed ? 'mixed' : 'many systems', source: W.componentsSource };
+}
 
 /** The expandable analysis. Each entry: { value…, source: 'obs' | 'model', where, note } or null with a reason. */
 function advanced(cond, s, out, { isNow, buoyFresh, detail, facing, now, cfg }) {

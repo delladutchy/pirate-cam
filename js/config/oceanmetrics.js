@@ -14,6 +14,9 @@ export const OCEAN_METRICS_CONFIG = {
   // Energy trend words (engine/oceanmetrics.js energyTrend): the change in wave power over ±3 h
   // that counts as building or easing (fraction of the larger value).
   trend: { windowH: 3, minChange: 0.15 },
+  // Swell mix (engine/oceanmetrics.js swellMix): share of the wave energy in the main system.
+  // ≥ 70 %: one main swell; 45–70 %: mixed; below: many systems of comparable size.
+  swellMix: { clean: 0.7, mixed: 0.45 },
   // Deep-water steepness Hs / L₀ words.
   steepness: { gentle: 0.01, steep: 0.025 },
 };

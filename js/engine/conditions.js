@@ -139,8 +139,8 @@ export function buildConditions(spot, data, now = new Date()) {
   const scoreWavesNow = usesNwps ? waveModelNow : waves;
 
   const water = b && b.waterTempF != null && fresh(b.waterObservedAt, 3 * HOUR, now)
-    ? { f: b.waterTempF, source: 'obs', where: spot.sources.buoyName }
-    : data.coopsWater ? { f: data.coopsWater.f, source: 'obs', where: spot.sources.obsName } : null;
+    ? { f: b.waterTempF, source: 'obs', where: spot.sources.buoyName, t: b.waterObservedAt ?? null }
+    : data.coopsWater ? { f: data.coopsWater.f, source: 'obs', where: spot.sources.obsName, t: data.coopsWater.t ?? null } : null;
 
   const air = data.obsAir ? { f: data.obsAir.f, source: 'obs', where: spot.sources.obsName }
     : g0.tempF != null ? { f: g0.tempF, source: 'fcst', where: 'NWS forecast' } : null;
