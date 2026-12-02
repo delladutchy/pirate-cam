@@ -204,6 +204,8 @@ export function inputRows(entries, prevShas = {}, hourIso) {
 }
 
 // ── collection ────────────────────────────────────────────────────────────────────────────────────
+let NOAA_TIMEOUT_MS = 12e3;   // one CO-OPS request: normally < 1 s; NOAA's gateway gives up only after ~60 s
+const timeoutSignal = ms => (typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(ms) : undefined);
 let DEADLINE = Infinity;     // set per collection: steps not started before it are skipped (keeps Vercel time bounded)
 async function step(log, name, fn) {
   const t0 = Date.now();
@@ -223,13 +225,29 @@ const coopsDate = t => new Date(t).toISOString().slice(0, 16).replace(/-/g, '').
  * → { id, status, steps, cursors, versions }
  */
 export const RECOVERED_LAG_H = 3;    // a measurement stored more than 3 h after its own time was recovered by catch-up
-export async function collect({ sink, fetchImpl = fetch, now = Date.now(), buildForecasts = null, versions = {}, cursors = {}, storageLevel = null, buildRun = buildRunDefault, budgetMs = 100e3 }) {
+export async function collect({ sink, fetchImpl = fetch, now = Date.now(), buildForecasts = null, versions = {}, cursors = {}, storageLevel = null, buildRun = buildRunDefault, budgetMs = 100e3, noaaTimeoutMs = 12e3 }) {
   const at = iso(now), hourIso = iso(Math.floor(now / HOUR) * HOUR), log = {}, cur = structuredClone(cursors || {}), nc = structuredClone(cur);
-  DEADLINE = Date.now() + budgetMs;
+  DEADLINE = Date.now() + budgetMs; NOAA_TIMEOUT_MS = noaaTimeoutMs;
   const lag = t => Math.round((now - t) / HOUR * 100) / 100;
   const mark = t => ({ lag_h: lag(t), recovered: lag(t) > RECOVERED_LAG_H });
   const critical = storageLevel === 'warn75' || storageLevel === 'stop80';
   log.storage = { level: storageLevel || 'unknown' };
+
+  // The app's forecasts first: an issued forecast can never be collected later, while every observation
+  // below is caught up by the next run (cursors + back-fill). A NOAA outage that slows the observation
+  // steps therefore can no longer use up the budget before the forecasts are built (2026-12-02T07).
+  if (buildForecasts) await step(log, 'forecasts', async () => {
+    const entries = [];
+    const built = await buildForecasts(now, e => entries.push(e));
+    const { rows: inputs, next } = inputRows(entries, cur.inputs || {}, hourIso);
+    await sink.insert('inputs', inputs);
+    nc.inputs = next;
+    log.inputs = { urls: inputs.length, stored: inputs.filter(x => !x.same).length, bytes: inputs.reduce((a, x) => a + (x.body ? x.bytes : 0), 0) };
+    return sink.insert('forecasts', built.map(({ spotId, cond }) => {
+      const hours = forecastHours(cond, now), inputsSummary = forecastInputs(cond);
+      return { spot_id: spotId, issued_at: hourIso, computed_at: at, retrieved_at: at, versions, inputs: inputsSummary, hours: canonical(hours), sha256: sha256({ versions, inputs: inputsSummary, hours }) };
+    }));
+  });
 
   for (const st of BUOYS) await step(log, `buoySpectra:${st}`, async () => {
     const win = seriesWindow(cur.spec?.[st], now);
@@ -255,19 +273,21 @@ export async function collect({ sink, fetchImpl = fetch, now = Date.now(), build
   });
   await step(log, 'coops', async () => {
     let n = 0; const errors = [];
-    for (const [st, product] of COOPS_SERIES) {
+    // each series is bounded (a hanging NOAA gateway answers 504 only after ~60 s) and the series run in
+    // parallel, so one slow station cannot hold the rest of the collection
+    await Promise.all(COOPS_SERIES.map(async ([st, product]) => {
       const key = `${st}:${product}`, win = seriesWindow(cur.coops?.[key], now);
       const lo = Math.max(win.lo, now - COOPS_MAX_H * HOUR), hi = Math.min(win.hi, now);
       try {
-        const r = await fetchImpl(`${COOPS}&product=${product}&station=${st}&begin_date=${coopsDate(lo)}&end_date=${coopsDate(hi)}${product === 'water_level' ? '&datum=MLLW' : ''}`);
+        const r = await fetchImpl(`${COOPS}&product=${product}&station=${st}&begin_date=${coopsDate(lo)}&end_date=${coopsDate(hi)}${product === 'water_level' ? '&datum=MLLW' : ''}`, { signal: timeoutSignal(NOAA_TIMEOUT_MS) });
         if (!r.ok) throw new Error(`${r.status}`);
         const j = await r.json();
         if (j.error && !/no data/i.test(j.error.message || '')) throw new Error(String(j.error.message || 'error').slice(0, 80));
         const rows = (j.data || []).map(d => ({ t: Date.parse(d.t.replace(' ', 'T') + 'Z'), d })).filter(x => win.keep(x.t));
         n += await sink.insert('coops_obs', rows.map(x => ({ station: st, product, t: iso(x.t), retrieved_at: at, ...mark(x.t), value: x.d })));
         (nc.coops ||= {})[key] = nextSeries(cur.coops?.[key], rows.map(x => x.t));
-      } catch (e) { errors.push(`${key} ${e.message}`); }
-    }
+      } catch (e) { errors.push(`${key} ${e.name === 'TimeoutError' || e.name === 'AbortError' ? `timeout ${NOAA_TIMEOUT_MS / 1000} s` : e.message}`); }
+    }));
     if (errors.length === COOPS_SERIES.length) throw new Error(errors.join('; ').slice(0, 200));
     if (errors.length) log.coopsPartial = errors;
     return n;
@@ -314,25 +334,13 @@ export async function collect({ sink, fetchImpl = fetch, now = Date.now(), build
     const day = at.slice(0, 10), ymd = day.replace(/-/g, ''); let n = 0; nc.tides ||= {};
     for (const st of TIDE_STATIONS) {
       if (cur.tides?.[st] === day) continue;
-      const r = await fetchImpl(`${COOPS}&product=predictions&interval=hilo&datum=MLLW&station=${st}&begin_date=${ymd}&range=48`);
+      const r = await fetchImpl(`${COOPS}&product=predictions&interval=hilo&datum=MLLW&station=${st}&begin_date=${ymd}&range=48`, { signal: timeoutSignal(NOAA_TIMEOUT_MS) });
       if (!r.ok) throw new Error(`tides ${st} ${r.status}`);
       const j = await r.json(); if (!j.predictions) throw new Error(`tides ${st} empty`);
       n += await sink.insert('tide_predictions', [{ station: st, day, retrieved_at: at, data: canonical(j.predictions) }]);
       nc.tides[st] = day;
     }
     return n;
-  });
-  if (buildForecasts) await step(log, 'forecasts', async () => {
-    const entries = [];
-    const built = await buildForecasts(now, e => entries.push(e));
-    const { rows: inputs, next } = inputRows(entries, cur.inputs || {}, hourIso);
-    await sink.insert('inputs', inputs);
-    nc.inputs = next;
-    log.inputs = { urls: inputs.length, stored: inputs.filter(x => !x.same).length, bytes: inputs.reduce((a, x) => a + (x.body ? x.bytes : 0), 0) };
-    return sink.insert('forecasts', built.map(({ spotId, cond }) => {
-      const hours = forecastHours(cond, now), inputsSummary = forecastInputs(cond);
-      return { spot_id: spotId, issued_at: hourIso, computed_at: at, retrieved_at: at, versions, inputs: inputsSummary, hours: canonical(hours), sha256: sha256({ versions, inputs: inputsSummary, hours }) };
-    }));
   });
   if (sink.tables) {   // bundle sink: summarize what this run recovered from earlier hours (catch-up) — never forecasts
     const rec = {};

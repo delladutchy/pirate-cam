@@ -412,3 +412,18 @@ test('the collector identifies itself to api.weather.gov (User-Agent) for both i
   await collect({ sink, now: NOW, fetchImpl: async (u, o) => { calls.push({ u: String(u), ua: o?.headers?.['User-Agent'] ?? null }); return fakeFetch(u, o); } });
   assert.ok(calls.filter(c => c.u.includes('api.weather.gov')).every(c => c.ua === NWS_UA['User-Agent']));
 });
+
+test('NOAA outage: hanging CO-OPS requests time out and the forecasts (unrecoverable) are still collected', async () => {
+  const hang = async (url, opt = {}) => {
+    if (String(url).includes('tidesandcurrents')) return new Promise((_, rej) => opt.signal?.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'TimeoutError' }))));
+    return fakeFetch(url, opt);
+  };
+  const t0 = Date.now(), keep = setInterval(() => {}, 1000);   // AbortSignal.timeout's timer does not hold the event loop
+  const out = await collect({ sink: bundleSink(), fetchImpl: hang, now: NOW, buildForecasts: fakeApp, noaaTimeoutMs: 50 });
+  clearInterval(keep);
+  assert.ok(Date.now() - t0 < 5000, 'bounded by the per-request timeout, not by NOAA');
+  assert.equal(out.steps.forecasts.ok, true, 'forecasts collected');
+  assert.equal(out.steps.coops.ok, false); assert.match(out.steps.coops.error, /timeout/);
+  assert.equal(out.status, 'partial');
+  const order = Object.keys(out.steps); assert.ok(order.indexOf('forecasts') < order.indexOf('coops') && order.indexOf('forecasts') < order.indexOf('buoyBulk:44084'), 'forecasts run before the observation steps');
+});
