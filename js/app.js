@@ -8,6 +8,7 @@ import { setFeatureOverrides, parseFeatureParam } from './config/features.js';
 // (?exp=skim-single is kept as an alias). Nothing is stored; a plain URL always uses the defaults.
 try { const q = new URLSearchParams(location.search); setFeatureOverrides({ ...parseFeatureParam(q.get('ff')), ...(q.get('exp') === 'skim-single' ? { skimSingleEnergy: true } : {}) }); } catch { /* no location */ }
 import { loadSpotData } from './data/load.js';
+import { enableResilience, refreshes, degraded } from './data/http.js';
 import { buildConditions } from './engine/conditions.js';
 import { renderMedia, createFullscreen } from './ui/camera.js';
 import { createTideGraph } from './ui/tidegraph.js';
@@ -39,6 +40,13 @@ const $ = s => document.querySelector(s);
 const camBySlug = Object.fromEntries(cams.map(c => [camSlug(c), c]));
 const slugs = Object.keys(camBySlug);
 const REFRESH_MS = 10 * 60e3;
+// Loading speed (browser only — the server-side archive builds forecasts without any of this):
+//  • cached forecast products are drawn at once and refreshed in the background (data/http.js)
+//  • a NOAA outage falls back to the last good forecast/tide copy instead of showing nothing
+//  • a beach is drawn as soon as its forecast is in; sources still loading after EARLY_MS (usually
+//    live observations) fill in when they arrive. The final result is the same as waiting for everything.
+const EARLY_MS = 1000;
+enableResilience();
 
 // selT: the selected forecast time (Date), or null for "now". explicitNow: the user asked for
 // "Now" (the Now buttons) — otherwise, once today's forecast hours are over, the page opens on
@@ -165,20 +173,37 @@ $('#spots').addEventListener('click', e => { const b = e.target.closest('[data-s
 $('#spotsWhen').addEventListener('click', () => setTime(null, { from: 'now' }));
 
 // ---------- conditions ----------
-async function ensureLoaded(spotId, force = false) {
-  if (!force && state.results[spotId] && state.results[spotId] !== 'error') return;
+const loading = new Map();   // one load per beach at a time
+function ensureLoaded(spotId, force = false) {
+  if (loading.has(spotId)) return loading.get(spotId);
+  if (!force && state.results[spotId] && state.results[spotId] !== 'error') return Promise.resolve();
+  const p = loadSpot(spotId).finally(() => loading.delete(spotId));
+  loading.set(spotId, p);
+  return p;
+}
+async function loadSpot(spotId) {
   const spot = spotById(spotId);
+  const show = () => { renderSpotNav(); if (spotId === state.spotId) renderConditions(); else updateMap(); };
+  const build = data => (Object.values(data.status).some(Boolean) ? buildConditions(spot, data) : 'error');
+  const hasComplete = () => { const r = state.results[spotId]; return r && r !== 'error' && !r._pending; };
+  const onPartial = d => {
+    if (hasComplete()) return;          // never replace a complete result with a partial one
+    const r = buildConditions(spot, d); r._pending = d.pending;
+    state.results[spotId] = r; show();
+  };
   try {
-    const data = await loadSpotData(spot);
-    const anything = Object.values(data.status).some(Boolean);
-    state.results[spotId] = anything ? buildConditions(spot, data) : 'error';
+    state.results[spotId] = build(await loadSpotData(spot, { afterMs: EARLY_MS, onPartial }));
   } catch (err) {
     console.warn('conditions failed', spotId, err);
     state.results[spotId] = 'error';
   }
-  renderSpotNav();
-  if (spotId === state.spotId) renderConditions();
-  else updateMap();
+  show();
+  // stale-while-revalidate: cached forecast copies drawn above are being refreshed — redraw once they land
+  const pending = refreshes();
+  if (pending.length) {
+    await Promise.allSettled(pending);
+    try { const r = build(await loadSpotData(spot)); if (r !== 'error') { state.results[spotId] = r; show(); } } catch {}
+  }
 }
 
 // ---------- the ONE shared selected time ----------
@@ -424,10 +449,14 @@ function renderConditions(spotSwitch = false) {
     countUp([{ el: card, format: v => v.toFixed(1) }, { el: dockNum, format: v => pre + v.toFixed(1) }], prevScore, to);
   }
   renderDetails($('#score .obs'), r);
-  const missing = Object.entries(r.status).filter(([, ok]) => ok === false).map(([k]) => ({ tide: 'tides', wind: 'observed wind', buoy: 'wave buoy', forecast: 'forecast', nwps: 'nearshore wave forecast (no Pirate Score without it)', swell: 'swell directions (wave size less certain)' }[k]));
+  const missing = Object.entries(r.status).filter(([, ok]) => ok === false).map(([k]) => ({ tide: 'tides', wind: 'observed wind', buoy: 'wave buoy', forecast: 'forecast', nwps: 'nearshore wave forecast (no Pirate Score without it)', swell: 'swell directions (wave size less certain)' }[k])).filter(Boolean);
   const wm = r.current.waveModelInfo;
   const late = wm && (wm.fallback || wm.stale) ? ` Nearshore waves: ${wm.fallback ? 'previous NWPS run' : 'NWPS run is late'}.` : '';
-  $('#score .src').textContent = (missing.length ? `Temporarily unavailable: ${missing.join(', ')}.` : '') + late;
+  const loadingNow = r._pending?.length ? ' Updating live readings…' : '';
+  const hosts = [...degraded()].map(u => { try { return new URL(u, location.href).host; } catch { return ''; } });
+  const earlier = [hosts.some(h => h.includes('weather.gov')) && 'forecast', hosts.some(h => h.includes('tidesandcurrents')) && 'tides'].filter(Boolean);
+  const copy = earlier.length ? ` NOAA not responding — showing the last ${earlier.join(' and ')} received.` : '';
+  $('#score .src').textContent = ((missing.length ? `Temporarily unavailable: ${missing.join(', ')}.` : '') + late + copy + loadingNow).trim();
   if (spotSwitch) fadeIn($('#piratecastPanel'));
   timeDock.refresh(); // layout changed (panels shown): re-check whether the dock belongs on screen
 }

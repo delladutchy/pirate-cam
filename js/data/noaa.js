@@ -17,7 +17,9 @@ export async function tideEvents(station) {
   const begin = new Date(Date.now() - 864e5);
   // yesterday → +8 days: covers the 7-day timeline with the hi/lo events either side
   const url = `${COOPS}&product=predictions&interval=hilo&datum=MLLW&station=${station}&begin_date=${ymd(begin)}&range=216`;
-  const data = await getJSON(url, { ttlMs: 6 * HOUR });
+  // browser only (see http.js): yesterday's copy is shown while today's is fetched, and in a NOAA outage
+  // the newest copy from the last week is used — predictions are fixed astronomy, valid for the times they cover
+  const data = await getJSON(url, { ttlMs: 6 * HOUR, swrMs: 24 * HOUR, fallbackMs: 7 * 24 * HOUR, fallbackKey: `tidehilo:${station}` });
   return (data.predictions || []).map(p => ({ t: coopsTime(p.t), v: parseFloat(p.v), type: p.type }));
 }
 
@@ -31,7 +33,7 @@ export async function tideSeries(station) {
   const begin = new Date(Date.now() - 864e5);
   const url = `${COOPS}&product=predictions&interval=6&datum=MLLW&station=${station}&begin_date=${ymd(begin)}&range=216`;
   try {
-    return await getJSON(url, { ttlMs: 6 * HOUR, transform: j => {
+    return await getJSON(url, { ttlMs: 6 * HOUR, swrMs: 24 * HOUR, transform: j => {
       const p = j.predictions || [];
       if (p.length < 2) return null;
       const t0 = coopsTime(p[0].t).getTime(), step = coopsTime(p[1].t).getTime() - t0;
@@ -189,12 +191,15 @@ export const FORECAST_CACHE_VERSION = 2;
 const pick = (ser, t) => { const x = ser.find(r => t >= r.s && t < r.e); return x ? x.v : null; };
 
 export async function nwsForecast(lat, lon) {
-  const pt = await getJSON(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, { ttlMs: 7 * 24 * HOUR });
+  const pt = await getJSON(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, { ttlMs: 7 * 24 * HOUR, swrMs: 30 * 24 * HOUR, fallbackMs: 30 * 24 * HOUR });
   const gridUrl = pt.properties && pt.properties.forecastGridData;
   if (!gridUrl) throw new Error('no grid');
   // Keep only the fields we use so the cached copy stays small.
   const g = await getJSON(gridUrl, {
     ttlMs: 20 * MIN, version: FORECAST_CACHE_VERSION,
+    // browser only (see http.js): an older copy (≤ 6 h) is drawn at once and replaced when the refresh lands;
+    // if NWS is unreachable the last copy (≤ 12 h) is used and the page says so
+    swrMs: 6 * HOUR, fallbackMs: 12 * HOUR,
     transform: j => {
       const P = j.properties;
       return {

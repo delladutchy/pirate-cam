@@ -10,7 +10,13 @@ import { swellForecast } from './swell.js';
 
 const settle = p => p.then(v => v ?? null, () => null);
 
-export async function loadSpotData(spot) {
+/**
+ * `early` (browser only): { afterMs, onPartial }. If some sources are still outstanding `afterMs` after the
+ * start — typically live NOAA observations during an outage — onPartial(data) is called once with what has
+ * arrived (the forecast grid must be in), the outstanding sources listed in `data.pending`. The returned
+ * promise still resolves with the complete data exactly as without `early`, so the final result is unchanged.
+ */
+export async function loadSpotData(spot, early = null) {
   const s = spot.sources;
   // Optional `waveForecast`: waves from a separate NWS ocean gridpoint (used where the spot's
   // own beach cell has no wave forecast, e.g. Ocean City). Wind/temps stay from the spot's cell.
@@ -20,7 +26,8 @@ export async function loadSpotData(spot) {
   // water level: every residual gauge (engine/waterlevel.js blends them by distance; shared, fetched once)
   const wlStations = anomalyStation ? Object.keys(WATER_LEVEL_CALIBRATION.stations) : [];
   const pStation = PRESSURE_CALIBRATION.stations[spot.id];
-  const [tide, wind, air, coopsWater, buoyObs, grid, marine, nwps, tide6, swell, stormSeries, wlReadings, spectra, pressure] = await Promise.all([
+  const NAMES = ['tide', 'wind', 'air', 'coopsWater', 'buoyObs', 'grid', 'marine', 'nwps', 'tide6', 'swell', 'stormSeries', 'wlReadings', 'spectra', 'pressure'];
+  const sources = [
     settle(tideEvents(s.tide)),
     settle(observedWind(s.obs)),
     settle(observedTemp(s.obs, 'air_temperature')),
@@ -35,7 +42,31 @@ export async function loadSpotData(spot) {
     wlStations.length ? Promise.all(wlStations.map(id => settle(waterAnomaly(id)))) : null, // observed − predicted water level
     s.buoy && BUOYS[s.buoy]?.directional && s.nwps ? settle(buoySpectra(s.buoy, 12)) : null, // measured wave systems + correction
     pStation ? settle(airPressure(pStation)) : null, // station pressure: supporting evidence (never scored)
-  ]);
+  ];
+  if (early?.onPartial) {
+    const got = new Array(sources.length), done = new Array(sources.length).fill(false);
+    const all = Promise.all(sources.map((p, i) => Promise.resolve(p).then(v => { got[i] = v; done[i] = true; return v; })));
+    let fired = false, complete = false;
+    const tryPartial = () => {
+      if (fired || complete || !done[NAMES.indexOf('grid')] || !got[NAMES.indexOf('grid')]) return;
+      fired = true;
+      const pending = NAMES.filter((n, i) => !done[i]);
+      const d = assemble(spot, got.map((v, i) => (done[i] ? v : null)), anomalyStation, wlStations, pStation);
+      for (const n of pending) for (const k of STATUS_OF[n] || []) if (k in d.status) d.status[k] = null; // still loading: not "unavailable"
+      try { early.onPartial({ ...d, pending }); } catch (e) { console.warn('partial render failed', e); }
+    };
+    const timer = setTimeout(() => { tryPartial(); if (!fired) sources[NAMES.indexOf('grid')]?.then?.(() => setTimeout(tryPartial, 0)); }, early.afterMs ?? 1200);
+    const vals = await all; complete = true; clearTimeout(timer);
+    return assemble(spot, vals, anomalyStation, wlStations, pStation);
+  }
+  return assemble(spot, await Promise.all(sources), anomalyStation, wlStations, pStation);
+}
+
+const STATUS_OF = { tide: ['tide'], wind: ['wind'], buoyObs: ['buoy'], grid: ['forecast'], nwps: ['nwps'], swell: ['swell'], stormSeries: ['storm'], spectra: ['spectra'], wlReadings: ['anomaly', 'waterLevel'], pressure: ['pressure'] };
+
+function assemble(spot, vals, anomalyStation, wlStations, pStation) {
+  const s = spot.sources;
+  const [tide, wind, air, coopsWater, buoyObs, grid, marine, nwps, tide6, swell, stormSeries, wlReadings, spectra, pressure] = vals;
   const waterLevel = wlReadings ? Object.fromEntries(wlStations.map((id, i) => [id, wlReadings[i]])) : null;
   const anomaly = waterLevel && anomalyStation ? waterLevel[anomalyStation] ?? null : null;
   let observations = [];
