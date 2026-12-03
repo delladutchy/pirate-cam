@@ -21,7 +21,7 @@ export function wxCategory(text) {
 export function wxIcon(text, night = false) {
   const cat = wxCategory(text), label = text || 'Weather not available';
   const shape = cat === 'unknown' ? '<line x1="5" y1="8" x2="11" y2="8"/>' : night && NIGHT[cat] ? NIGHT[cat] : BOLD[cat]; // after dark: a moon, not a sun
-  return `<svg class="wxi wxi-${cat}" viewBox="0 0 16 16" width="14" height="14" role="img" aria-label="${esc(label)}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>${esc(label)}</title>${shape}</svg>`;
+  return `<svg class="wxi wxi-${cat}" viewBox="0 0 16 16" width="14" height="14" role="img" aria-label="${esc(label)}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`; // aria-label names it; no <title> (no tooltip on hover)
 }
 
 // ONE bold set for all of Pirate View (weekly cards and the PirateCast WEATHER row): fewer,
@@ -55,5 +55,5 @@ const NIGHT = {
 export function wxGlyph(text) {
   const cat = wxCategory(text);
   if (cat === 'unknown') return '';
-  return `<svg class="wxg wxi-${cat}" viewBox="0 0 16 16" width="15" height="15" role="img" aria-label="${esc(text)}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>${esc(text)}</title>${BOLD[cat]}</svg>`;
+  return `<svg class="wxg wxi-${cat}" viewBox="0 0 16 16" width="15" height="15" role="img" aria-label="${esc(text)}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${BOLD[cat]}</svg>`;
 }

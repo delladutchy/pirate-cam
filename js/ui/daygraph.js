@@ -63,7 +63,7 @@ export function createDayGraph(el, { onPick }) {
   function render(cond, day, selT, range, opts = {}) {
     const mode = opts.mode === 'waves' ? 'waves' : 'score';
     const W = Math.max(300, Math.round(el.clientWidth || 640)), H = W < 500 ? 170 : 196; // ~150 px of graph on a phone
-    const padL = 18, padR = 2, top = 12, bottom = 18, base = H - bottom;
+    const padL = opts.mode === 'waves' ? 24 : 18, padR = 2, top = 12, bottom = 18, base = H - bottom;
     if (!range) {
       el.innerHTML = `<p class="na">No forecast hours on this day.</p>`;
       geo = null; return;
@@ -76,10 +76,15 @@ export function createDayGraph(el, { onPick }) {
     const usefuls = (cond.skim || []).filter(r => r.end.getTime() >= t0 && r.start.getTime() <= t1); // day hours (the rest is night)
     const scored = s => s.score != null; // every hour with data, day or night
     const isNight = s => s.skimmable === false;
-    // waves mode: the nearshore wave height (ft) — the y axis fits the data, at least 0–4 ft
+    // The vertical scale fits what is shown (labelled, always from 0), so small days aren't a flat line
+    // along the bottom: Pirate Score 0–4 at least (up to 0–10); waves 0–1.5 ft at least.
     const wv = s => (s.waves && Number.isFinite(s.waves.ft) ? s.waves.ft : null);
-    const wMax = Math.max(4, Math.ceil(Math.max(0, ...pts.map(wv).filter(v => v != null)) + 0.5));
-    const Y = mode === 'waves' ? v => top + (1 - v / wMax) * (base - top) : v => top + (1 - v / 10) * (base - top);
+    const top0 = Math.max(0, ...pts.map(mode === 'waves' ? wv : s => (scored(s) ? s.score : null)).filter(v => v != null));
+    const nice = v => (v <= 3 ? Math.ceil(v * 2) / 2 : Math.ceil(v));
+    const wMax = Math.max(1.5, nice(top0 * 1.3));
+    const sMax = Math.min(10, Math.max(4, 2 * Math.ceil((top0 + 1.5) / 2)));   // even: 4, 6, 8 or 10
+    const yMax = mode === 'waves' ? wMax : sMax;
+    const Y = v => top + (1 - Math.min(v, yMax) / yMax) * (base - top);
     const face = cond.spot.profile?.shoreFacingDeg ?? null;
     const surf = s => surfaceQuality(face, s.wind, s.waves)?.cls || 'none';
 
@@ -100,8 +105,12 @@ export function createDayGraph(el, { onPick }) {
       svg += `<line x1="${x}" x2="${x}" y1="${top}" y2="${base}" class="dg-sun"/>` + (multi ? '' : `<text x="${x + (k === 'sunrise' ? 3 : -3)}" y="${base - 4}" class="dg-suntxt" text-anchor="${k === 'sunrise' ? 'start' : 'end'}" aria-label="${k} ${time(t)}">${k === 'sunrise' ? '↑' : '↓'}${short(t)}</text>`);
     }
     // quiet guides: score 5 and 7, or a few wave heights
-    const guides = mode === 'waves' ? [1, 2, 3, 4, 6, 8, 10, 12, 15, 20].filter(v => v < wMax).filter((v, i, a) => a.length <= 4 || v % 2 === 0).slice(-4) : [MIN_FAIR, MIN_GOOD];
+    const guides = mode === 'waves'
+      ? [0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15, 20].filter(v => v < wMax - 0.01).filter((v, i, a) => a.length <= 3 || v >= 1 && v % 2 === 0).slice(-3)
+      : sMax >= 8 ? [MIN_FAIR, MIN_GOOD] : [2, 4, 6].filter(v => v < sMax);
     for (const v of guides) svg += `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" class="dg-guide major"/><text x="${padL - (Number.isInteger(v) ? 4 : 2)}" y="${Y(v) + 3.5}" class="dg-axis" text-anchor="end">${v}${mode === 'waves' ? '′' : ''}</text>`;
+    // the top of the scale, so a stretched small day is never mistaken for a big one
+    svg += `<text x="${padL - 4}" y="${top + 7}" class="dg-axis dg-ymax" text-anchor="end">${yMax}${mode === 'waves' ? '′' : ''}</text>`;
     // past (today)
     if (nowMs > t0) { const a = X(Math.min(nowMs, t1)); svg += `<rect x="${padL}" y="${top}" width="${a - padL}" height="${base - top}" class="dg-past"/>`; }
     // genuinely missing forecast data (not night): shaded and labelled, never filled in
@@ -173,7 +182,7 @@ export function createDayGraph(el, { onPick }) {
         svg += `<text x="${x}" y="${H - 6}" class="dg-axis" text-anchor="middle">${hour(h)}</text>`;
       }
     }
-    if (nowMs >= t0 && nowMs <= t1) svg += `<line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="${top}" y2="${base}" class="dg-now"/><text x="${X(nowMs)}" y="${top - 3}" class="dg-nowtxt" text-anchor="middle">NOW</text>`;
+    if (nowMs >= t0 && nowMs <= t1) svg += `<line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="${top}" y2="${base}" class="dg-now"/>`; // the dashed line and the shaded past say "now"; no label
     svg += `<g class="dg-marker"><line y1="${top}" y2="${base}"/><g class="dg-dot"><circle r="6"/></g></g></svg>`;
 
     // time-aligned weather row (NWS forecast for this spot's grid cell)
@@ -185,7 +194,7 @@ export function createDayGraph(el, { onPick }) {
         const pop = x.pop != null && x.pop >= 10 ? `${x.pop}%` : '';
         const words = [x.cond || 'Weather not available', x.temp != null ? `${x.temp}°` : '', pop ? `rain ${pop}` : ''].filter(Boolean).join(', ');
         // symbol · temperature · rain chance; the NWS wording is the accessible name and tooltip
-        return `<div class="wxc" style="left:${pct.toFixed(2)}%" data-t="${x.t.getTime()}" aria-label="${hour(x.t)}: ${words}" title="${words}">${wxIcon(x.cond, x.night)}<b>${x.temp != null ? x.temp + '°' : '–'}</b><span class="pp">${pop || '&nbsp;'}</span></div>`;
+        return `<div class="wxc" style="left:${pct.toFixed(2)}%" data-t="${x.t.getTime()}" aria-label="${hour(x.t)}: ${words}">${wxIcon(x.cond, x.night)}<b>${x.temp != null ? x.temp + '°' : '–'}</b><span class="pp">${pop || '&nbsp;'}</span></div>`;
       }).join('')}</div>`;
     el.innerHTML = svg + row;
     // cells stay centred on their hour; one that would run past an edge is nudged just inside

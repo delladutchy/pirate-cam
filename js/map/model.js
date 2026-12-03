@@ -50,3 +50,16 @@ export function windPoints(spots, results, t = null) {
   }
   return pts;
 }
+
+// Default map framing: the breaks around the selected beach, close enough to read every name —
+// Delaware (Dewey → Bethany) or Ocean City. Both maps open here and ⌖ returns here.
+// Tight on purpose: on a phone (≈360×600 map) Delaware opens at zoom 12, where Conquest, Northside and
+// Southside — a few hundred metres apart — get separate, readable labels. Coast left of centre, names east.
+const BREAK_AREAS = [[[38.537, -75.09], [38.694, -75.01]], [[38.31, -75.12], [38.395, -75.04]]];
+/** fitBounds padding for the break framing: clear of the top controls (layer menu, ⓘ, ⌖) and the time chip at the bottom. */
+export const BREAK_PAD = { paddingTopLeft: [0, 58], paddingBottomRight: [0, 46] };   // top controls · bottom time chip
+export function breaksBounds(spot) {
+  if (!spot) return BREAK_AREAS[0];
+  return BREAK_AREAS.find(([[s], [n]]) => spot.lat >= s && spot.lat <= n)
+    || [[spot.lat - 0.07, spot.lon - 0.07], [spot.lat + 0.07, spot.lon + 0.08]];
+}

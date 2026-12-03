@@ -306,6 +306,8 @@ document.querySelector('.pc-ctl').addEventListener('click', e => {
 $('#pcNow').addEventListener('click', () => setTime(null, { from: 'now' }));
 // the viewed day's best session (the day cards no longer print it): tap to go there
 $('#pcSel').addEventListener('click', e => {
+  const more = e.target.closest('.ps-more');
+  if (more) { const d = $('#score .why'); if (d) { d.open = !d.open; more.setAttribute('aria-expanded', d.open); } return; }
   if (!e.target.closest('.ps-best')) return;
   const r = current(); if (!r) return;
   const w = r.dayWindows[viewDay(r, state.selT).index]; if (w?.bestT) setTime(w.bestT, { from: 'week' });
@@ -340,7 +342,7 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   timeDock.show(dockView(r, shown, t, relation));
   renderTideSummary($('#tideNow'), null, r, { t: t || r.now, tide: tideNow }, label);
   const bw = r.dayWindows[dayNow.index];
-  renderSel($('#pcSel'), r, shown, { label, mode: state.graph.mode, best: bw && bw.start && bw.end ? { text: windowText(bw.start, bw.end), score: bw.bestScore, t: bw.bestT } : null });
+  renderSel($('#pcSel'), r, shown, { label, mode: state.graph.mode, open: !!$('#score .why')?.open, best: bw && bw.start && bw.end ? { text: windowText(bw.start, bw.end), score: bw.bestScore, t: bw.bestT } : null });
   renderSportBar();
   renderDir($('#pcDir'), r, shown, relation);
   // the tide chart is one continuous multi-day curve under a fixed centre marker: drags follow
@@ -354,7 +356,7 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   if (key !== lastDayKey) { lastDayKey = key; dayGraph.render(r, day, t, range, { mode: state.graph.mode, days: dayInfo(r) }); timeDock.render(r, day, t, range); }
   else { dayGraph.place(t, dragging, day); timeDock.place(t, dragging, day); }
   const dl = $('#dayLabel');
-  dl.innerHTML = t ? `<span class="pc-fc">Forecast</span> · ${esc(label)}` : '<i class="pc-live" aria-hidden="true"></i>Live now';
+  dl.innerHTML = t ? esc(label) : '<i class="pc-live" aria-hidden="true"></i>Live now';
   dl.classList.toggle('is-live', !t);
   $('#pcDayBtn').textContent = day.label;
   syncChips();

@@ -1221,16 +1221,19 @@ body[data-view=favorites] .sportbar,body[data-view=shop] .sportbar{display:none}
 .tg-hl text{font-size:10px;fill:var(--o-2,#b9c2ca);stroke:var(--o-card,#12181e)}
 .tg-hl .tg-hk{fill:var(--o-tx,#f3f5f7);font-weight:700}
 
-/* Score details: a card like Ocean Metrics' Directional spectrum / Advanced metrics */
-#piratecastPanel #score{margin-top:8px}
-#piratecastPanel #score .why{background:var(--o-card);border-radius:14px;padding:0 14px;color:var(--o-tx)}
-#piratecastPanel #score .why>summary{display:flex;align-items:center;min-height:46px;padding:0;font-size:14px;font-weight:600;color:var(--o-tx)}
-#piratecastPanel #score .why>summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.5px solid var(--o-3);border-bottom:1.5px solid var(--o-3);transform:rotate(45deg);transition:transform var(--t)}
-#piratecastPanel #score .why[open]>summary::after{content:"";transform:rotate(-135deg)}
-#piratecastPanel #score .why[open]{padding-bottom:12px}
+/* Score details: no box of its own — a small arrow beside the rating opens it inside the chart card */
+#piratecastPanel #score{margin:0}
+#piratecastPanel #score>.na{display:none}
+#piratecastPanel #score .why>summary{display:none}
+#piratecastPanel #score .why{color:var(--o-tx)}
+#piratecastPanel #score .why[open]{padding:2px 4px 6px}
+.ps-more{appearance:none;border:0;background:none;padding:0;margin:0 0 0 -2px;width:28px;height:28px;display:inline-grid;place-items:center;color:var(--o-3);cursor:pointer;border-radius:50%;align-self:center;flex:none;-webkit-tap-highlight-color:transparent}
+.ps-more svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.ps-more[aria-expanded=true] svg{transform:rotate(180deg)}
+@media (hover:hover){.ps-more:hover{color:var(--o-tx);background:rgba(255,255,255,.06)}}
 /* PirateCast legends live with Score details */
 #pcMore{display:none}
-#piratecastPanel:has(.why[open]) #pcMore{display:block;margin:8px 4px 0}
+#piratecastPanel:has(.why[open]) #pcMore{display:block;margin:0 4px 10px;padding-bottom:10px;border-bottom:1px solid var(--o-line)}
 
 .omx-est{color:var(--o-3);font-weight:400;margin-right:1px;cursor:help}
 /* Ocean Metrics: fixed text lines so dragging never changes card heights */
@@ -1254,5 +1257,26 @@ body[data-state=loading] #tideGraph{height:92px}
 body[data-state=loading] .forecast .pc-ctl,body[data-state=loading] #score{visibility:hidden}
 .forecast .pchead{height:29px;box-sizing:border-box;flex-wrap:nowrap;white-space:nowrap;align-items:center}
 .forecast .pc-when{min-width:0;overflow:hidden;text-overflow:ellipsis}
-body[data-state=loading] #piratecastPanel #score{min-height:46px;margin-top:8px}
 .th-load{width:110px;height:16px}
+
+/* Directional spectrum / Advanced metrics: just the name and a small arrow — no box, no subtitle */
+.omx-more{margin-top:4px;background:none;border-radius:0}
+.omx-more summary{display:inline-flex;align-items:center;gap:7px;padding:8px 2px;min-height:36px;width:auto}
+.omx-more summary span{font-size:13.5px;font-weight:600;color:var(--o-2)}
+.omx-more summary em{display:none}
+.omx-more summary::after{margin-left:0;width:6px;height:6px;border-color:var(--o-3);transform:rotate(-45deg);margin-top:-1px}
+.omx-more[open] summary::after{transform:rotate(45deg);margin-top:-4px}
+@media (hover:hover){.omx-more summary:hover span{color:var(--o-tx)}.omx-more summary:hover::after{border-color:var(--o-tx)}}
+.omx-more>div{padding:0 0 12px}
+.omx-wxc+.omx-more{margin-top:8px}
+/* hourly weather under PirateCast: icon, temperature and rain chance all inside the card */
+.pc-main .wxc{top:6px}
+
+/* hover (mouse only): quiet, consistent feedback on everything tappable — never on touch */
+@media (hover:hover){
+  .pd-day:not(.none):not(.on):hover{background:var(--o-card2)}
+  .forecast .pc-ctl .seg button[aria-pressed=false]:hover,.sportsel button[aria-pressed=false]:hover,.mapsel button[aria-pressed=false]:hover,.omx-seg button[aria-pressed=false]:hover{color:var(--text)}
+  .ps-best:hover{background:#222b35}
+  .pc-main .wxc:hover b{color:var(--accent)}
+  .pc-now:hover{border-color:var(--muted)}
+}

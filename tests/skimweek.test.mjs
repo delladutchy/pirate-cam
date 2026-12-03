@@ -276,7 +276,7 @@ test('weather symbols follow the NWS condition; the words stay as the accessible
   for (const [t, c] of Object.entries(cases)) assert.equal(wxCategory(t), c, t);
   assert.equal(wxCategory(null), 'unknown'); assert.equal(wxCategory('Something new'), 'unknown');
   const svg = wxIcon('Rain');
-  assert.match(svg, /aria-label="Rain"/); assert.match(svg, /<title>Rain<\/title>/); assert.match(svg, /currentColor/);
+  assert.match(svg, /aria-label="Rain"/); assert.doesNotMatch(svg, /<title>/, 'no hover tooltip'); assert.match(svg, /currentColor/);
   assert.doesNotMatch(svg, /#[0-9a-f]{3,6}/i, 'monochrome: no colours baked in');
   assert.match(wxIcon(null), /aria-label="Weather not available"/);
   // weekly: one row "[symbol] 58° 94%", words kept for screen readers / tooltip

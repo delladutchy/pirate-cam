@@ -6,15 +6,14 @@
 // as the Ocean map's satellite basemap, so the browser reuses them.
 // Holds no app state: it follows the app's selected time and beach; tapping a beach selects it.
 import { BASE, DETAIL } from './provider.js';
-import { mapMarkers, windPoints } from './model.js';
+import { mapMarkers, windPoints, breaksBounds, BREAK_PAD } from './model.js';
 import { createSpotField } from './windfield.js';
 import { createParticles } from './particles.js';
 import { mapOptions, setupGestures, isCoarse } from './gestures.js';
 import { reducedMotion } from '../ui/motion.js';
 import { compass, esc, MOON } from '../ui/format.js';
 
-// Delaware beaches to Ocean City, with ocean to the east
-const HOME = [[38.27, -75.32], [38.82, -74.86]];
+// opens on the breaks around the selected beach (model.js breaksBounds), close enough to read the names
 const SVG = d => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
   locate: SVG('<circle cx="10" cy="10" r="5.6"/><path d="M10 1.8v3.4M10 14.8v3.4M1.8 10h3.4M14.8 10h3.4"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/>'),
@@ -28,15 +27,16 @@ export function createWindMap(box, { onSelectSpot, loadLeaflet }) {
   const mapEl = box.querySelector('.wm-map'), whenEl = box.querySelector('.wm-when'), windEl = box.querySelector('.wm-wind');
   let L = null, map = null, particles = null, markers = {}, icons = {}, latest = null, shown = false, onScreen = false, lastSpot = null, starting = null;
 
-  box.querySelector('.wm-locate').addEventListener('click', () => map?.fitBounds(HOME));
+  const selSpot = () => latest?.spots.find(s => s.id === latest.spotId);
+  box.querySelector('.wm-locate').addEventListener('click', () => map?.fitBounds(breaksBounds(selSpot()), BREAK_PAD));
   box.querySelector('.wm-zin')?.addEventListener('click', () => map?.zoomIn());
   box.querySelector('.wm-zout')?.addEventListener('click', () => map?.zoomOut());
   for (const el of box.querySelectorAll('.om-top, .wm-chips')) for (const ev of ['pointerdown', 'dblclick', 'wheel', 'touchstart']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
 
   async function init() {
     try { L = await loadLeaflet(); } catch { mapEl.innerHTML = '<p class="na">Map unavailable</p>'; return; }
-    map = L.map(mapEl, mapOptions({ minZoom: 7, maxZoom: 16, zoomSnap: 0.5 }));
-    map.fitBounds(HOME);
+    map = L.map(mapEl, mapOptions({ minZoom: 7, maxZoom: 16, zoomSnap: 0.25 }));
+    map.fitBounds(breaksBounds(selSpot()), { ...BREAK_PAD, animate: false });
     L.tileLayer(BASE.url, { ...BASE.options, className: 'wm-sat' }).addTo(map);
     L.tileLayer(DETAIL.url, { ...DETAIL.options, className: 'wm-sat' }).addTo(map);
     particles = createParticles(map, L, { reduced: reducedMotion });
@@ -65,7 +65,9 @@ export function createWindMap(box, { onSelectSpot, loadLeaflet }) {
       markers[m.id].setZIndexOffset(m.id === spotId ? 1000 : 0);
     }
     particles.setField(createSpotField(pts), animate);
-    lastSpot = spotId; // switching beaches never moves the map (⌖ returns to the beaches)
+    // switching beaches moves the map only when the new beach is off screen (then: its breaks)
+    if (lastSpot && spotId !== lastSpot && spot && !map.getBounds().pad(-0.08).contains([spot.lat, spot.lon])) map.fitBounds(breaksBounds(spot), { ...BREAK_PAD, animate: !reducedMotion() });
+    lastSpot = spotId;
   }
 
   return {

@@ -19,7 +19,7 @@ import { freshness, delayedLabel, UNAVAILABLE, ageText } from './freshness.js';
 import { SCALES, cssColor } from './scales.js';
 import { createSources, frameList, nearestFrame, sampleField, sampleDir, nearestFilled, SOURCES } from './sources.js';
 import { BASE, DETAIL, TOPO } from '../map/provider.js';
-import { mapMarkers } from '../map/model.js';
+import { mapMarkers, breaksBounds, BREAK_PAD } from '../map/model.js';
 import { mapOptions, setupGestures, isCoarse } from '../map/gestures.js';
 import { createRadar } from '../map/radar.js';
 import { reducedMotion } from '../ui/motion.js';
@@ -177,7 +177,7 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
 
   async function init() {
     try { [L, coast] = await Promise.all([loadLeaflet(), loadCoast()]); } catch { mapEl.innerHTML = '<p class="na">Map temporarily unavailable</p>'; return; }
-    map = L.map(mapEl, mapOptions({ minZoom: 6, maxZoom: 14, zoomSnap: 0.5 }));
+    map = L.map(mapEl, mapOptions({ minZoom: 6, maxZoom: 14, zoomSnap: 0.25 }));
     homeFit();
     tiles.map = L.tileLayer(TOPO.url, { ...TOPO.options, className: 'om-basemap' });
     tiles.sat = [L.tileLayer(BASE.url, { ...BASE.options, className: 'om-sat' }), L.tileLayer(DETAIL.url, { ...DETAIL.options, className: 'om-sat' })];
@@ -206,8 +206,9 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   let homed = false;
   function homeFit() {
     if (homed || !map) return;
-    const s = map.getSize(); if (!s.x || !s.y) { map.setView(L.latLngBounds(HOME).getCenter(), 9, { animate: false }); return; }
-    homed = true; map.fitBounds(HOME, { padding: [0, 0], animate: false });
+    const sel = latest?.spots.find(x => x.id === latest.spotId), B = breaksBounds(sel);   // open on the breaks, names readable
+    const s = map.getSize(); if (!s.x || !s.y) { map.setView(L.latLngBounds(B).getCenter(), 11, { animate: false }); return; }
+    homed = true; map.fitBounds(B, { ...BREAK_PAD, animate: false });
   }
 
   // ---------- look: appearance + basemap ----------
@@ -566,13 +567,15 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
       icons[m.id] = html;
       markers[m.id].setZIndexOffset(m.id === spotId ? 1000 : 0);
     }
-    lastSpot = spotId; // switching beaches never moves the map: position and zoom are the user's (⌖ recentres)
+    // switching beaches moves the map only when the new beach is off screen (then: its breaks)
+    if (lastSpot && spotId !== lastSpot) { const sp = spots.find(x => x.id === spotId); if (sp && !map.getBounds().pad(-0.08).contains([sp.lat, sp.lon])) map.fitBounds(breaksBounds(sp), { ...BREAK_PAD, animate: !reducedMotion() }); }
+    lastSpot = spotId;
   }
   function recenter(force) {
     if (!map || !latest) { map?.fitBounds(HOME); return; }
     const sp = latest.spots.find(s => s.id === latest.spotId);
     const home = L.latLngBounds(HOME);
-    if (force) { if (sp && !home.contains([sp.lat, sp.lon])) map.setView([sp.lat, sp.lon], 10); else map.fitBounds(HOME); return; }
+    if (force) { map.fitBounds(breaksBounds(sp), BREAK_PAD); return; }
     if (sp && !map.getBounds().pad(-0.05).contains([sp.lat, sp.lon])) map.setView([sp.lat, sp.lon], Math.max(map.getZoom(), 9), { animate: !reducedMotion() });
   }
 

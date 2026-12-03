@@ -22,7 +22,7 @@ const title = w => (w || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()
  *  moon at night) or, in Waves, the wave height and surface; on the right the viewed day's best
  *  session as a button. Every slot is always present so nothing moves while the time changes.
  *  s: the selected sample (with .night); mode: 'score' | 'waves'; best: { text, score } or null */
-export function renderSel(el, cond, s, { label, mode, best = null }) {
+export function renderSel(el, cond, s, { label, mode, best = null, open = false }) {
   let main;
   const loading = !!cond._pending?.length;
   if (mode === 'waves') {
@@ -35,7 +35,8 @@ export function renderSel(el, cond, s, { label, mode, best = null }) {
   else main = `<b class="ps-big tone-${s.tone}${s.confidence === 'low' ? ' low' : ''}">${s.score.toFixed(1)}</b><span class="ps-l tone-${s.tone}">${esc(title(s.label))}</span>`;
   el.className = `pc-sel${s.night ? ' night' : ''}`;
   el.setAttribute('aria-label', label || '');
-  el.innerHTML = `<span class="ps-main">${main}<span class="ps-moon"${s.night ? '' : ' hidden'}>${MOON}</span></span>`
+  const more = `<button type="button" class="ps-more" aria-expanded="${open}" aria-controls="score" aria-label="Score details"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button>`;
+  el.innerHTML = `<span class="ps-main">${main}<span class="ps-moon"${s.night ? '' : ' hidden'}>${MOON}</span>${more}</span>`
     + (best ? `<button type="button" class="ps-best" aria-label="Best session ${esc(best.text)}, ${best.score.toFixed(1)} — show it"><span>Best</span>${esc(best.text)}</button>` : '<span class="ps-best ps-none" aria-hidden="true"></span>');
 }
 
