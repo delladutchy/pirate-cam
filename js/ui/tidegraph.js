@@ -30,7 +30,10 @@ export function createTideGraph(el, { onPick }) {
 
   function render(cond, selT, { force = false, instant = false } = {}) {
     const curve = cond.tideCurve;
-    if (!curve) { el.innerHTML = '<p class="na">Tide data temporarily unavailable</p>'; g = null; return; }
+    if (!curve) {   // still loading (partial first render): an empty chart-sized space; afterwards: say so
+      el.innerHTML = cond._pending?.length ? `<div class="tg-wait" style="height:${(el.clientWidth || 640) < 500 ? 92 : 108}px" aria-hidden="true"></div>` : '<p class="na">Tide data temporarily unavailable</p>';
+      g = null; return;
+    }
     const W = Math.max(280, Math.round(el.clientWidth || 640));
     if (g && !force && g.cond === cond && g.W === W) { place(selT, instant); return; }
     build(cond, curve, W);
@@ -84,7 +87,7 @@ export function createTideGraph(el, { onPick }) {
     el.classList.toggle('tg-open', open);
     // high/low labels: each one fades while the time marker passes over it, so the marker, its dot and
     // a label never overlap (the marker's own height is in the line above the chart)
-    g.hl = [...el.querySelectorAll('.tg-hl text')].map(t => ({ el: t, x: +t.getAttribute('x'), near: false }));
+    g.hl = [...el.querySelectorAll('.tg-hl text')].map(t => { let w = 70; try { w = t.getComputedTextLength() || w; } catch {} return { el: t, x: +t.getAttribute('x'), hw: w / 2 + 4, dx: 0, op: 1 }; });
     cancelAnimationFrame(anim); anim = 0; shownT = 0;
   }
 
@@ -111,7 +114,18 @@ export function createTideGraph(el, { onPick }) {
     shownT = t;
     const x = g.W / 2 - (t - g.start) * g.pxMs;
     g.strip.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
-    for (const h of g.hl) { const sx = h.x + x, near = Math.abs(sx - g.W / 2) < 42 || sx < 36 || sx > g.W - 36; /* under the marker, or cut by an edge */ if (near !== h.near) { h.near = near; h.el.classList.toggle('tg-near', near); } }
+    // high/low labels stay legible: near the time marker a label slides aside (and fades only right at
+    // the crossing, so it never jumps); a label cut by an edge waits until it is fully in view. SVG transforms
+    // only — nothing in the page layout changes.
+    for (const h of g.hl) {
+      const sx = h.x + x, c = g.W / 2, d = sx - c, zone = h.hw + 6;
+      let dx = 0, op = 1;
+      if (sx - h.hw < 2 || sx + h.hw > g.W - 2) op = 0;   // cut by an edge: shown once it's fully in view
+      else if (Math.abs(d) < zone) { dx = Math.sign(d || 1) * (zone - Math.abs(d)); op = Math.min(1, Math.abs(d) / 10); }
+      dx = Math.round(dx); op = Math.round(op * 10) / 10;
+      if (dx !== h.dx) { h.dx = dx; h.el.setAttribute('transform', dx ? `translate(${dx} 0)` : ''); }
+      if (op !== h.op) { h.op = op; h.el.style.opacity = op === 1 ? '' : String(op); }
+    }
     const s = g.curve.at(t);
     if (!s) { g.dot.style.opacity = '0'; return; }
     g.dot.style.opacity = '';

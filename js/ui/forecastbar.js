@@ -14,22 +14,29 @@ import { SPORTS } from '../engine/sports.js';
 import { sizeWords } from '../engine/surf.js';
 import { stabilityLine } from './stability.js';
 
+// while sources are still arriving (a partial first render) a missing value is "loading", never "No data"
+const LOADING = '<span class="ps-load" role="status" aria-label="Loading forecast"></span>';
 const title = w => (w || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
-/** s: the selected sample (with .night); label: "Now" / "Fri 12 PM"; mode: 'score' | 'waves';
- *  best: the viewed day's best session { text: "10a–2p", score } or null — a button that jumps to it */
+/** The header of PirateCast's chart card: the selected rating (big number + label, colour-coded, a
+ *  moon at night) or, in Waves, the wave height and surface; on the right the viewed day's best
+ *  session as a button. Every slot is always present so nothing moves while the time changes.
+ *  s: the selected sample (with .night); mode: 'score' | 'waves'; best: { text, score } or null */
 export function renderSel(el, cond, s, { label, mode, best = null }) {
   let main;
+  const loading = !!cond._pending?.length;
   if (mode === 'waves') {
     const q = surfaceQuality(cond.spot.profile?.shoreFacingDeg ?? null, s.wind, s.waves);
-    const ft = s.waves && Number.isFinite(s.waves.ft) ? `${s.waves.ft.toFixed(1)} ft` : 'No wave data';
-    main = `${q ? `<b class="ps-v sf-t-${q.cls}">${SURFACE[q.cls].label}</b><i>·</i>` : ''}<span>${ft}</span>`;
+    main = s.waves && Number.isFinite(s.waves.ft)
+      ? `<b class="ps-big">${s.waves.ft.toFixed(1)}</b><span class="ps-u">ft</span>${q ? `<span class="ps-l sf-t-${q.cls}">${SURFACE[q.cls].label}</span>` : ''}`
+      : loading ? LOADING : '<span class="ps-na">No wave data</span>';
   } else if (cond.score.reason === 'not-configured') main = '<span class="ps-na">Not rated yet</span>';
-  else if (s.score == null) main = `<span class="ps-na">${s.missing?.includes('waves') ? 'No wave data' : 'No data'}</span>`;
-  else main = `<b class="ps-v tone-${s.tone}${s.confidence === 'low' ? ' low' : ''}">${s.score.toFixed(1)}</b><i>·</i><span class="tone-${s.tone} ps-l">${esc(title(s.label))}</span>`;
+  else if (s.score == null) main = loading ? LOADING : `<span class="ps-na">${s.missing?.includes('waves') ? 'No wave data' : 'No data'}</span>`;
+  else main = `<b class="ps-big tone-${s.tone}${s.confidence === 'low' ? ' low' : ''}">${s.score.toFixed(1)}</b><span class="ps-l tone-${s.tone}">${esc(title(s.label))}</span>`;
   el.className = `pc-sel${s.night ? ' night' : ''}`;
-  el.innerHTML = `<span class="ps-main">${main}<i>·</i><span class="ps-t">${esc(label)}</span>${s.night ? `<span class="ps-moon">${MOON}</span>` : ''}</span>`
-    + (best ? `<button type="button" class="ps-best" aria-label="Best session ${esc(best.text)}, ${best.score.toFixed(1)} — show it"><span>Best</span> ${esc(best.text)}</button>` : '');
+  el.setAttribute('aria-label', label || '');
+  el.innerHTML = `<span class="ps-main">${main}<span class="ps-moon"${s.night ? '' : ' hidden'}>${MOON}</span></span>`
+    + (best ? `<button type="button" class="ps-best" aria-label="Best session ${esc(best.text)}, ${best.score.toFixed(1)} — show it"><span>Best</span>${esc(best.text)}</button>` : '<span class="ps-best ps-none" aria-hidden="true"></span>');
 }
 
 const REL = { offshore: 'offshore', 'cross-shore': 'cross-shore', onshore: 'onshore', calm: 'calm' };
@@ -46,17 +53,18 @@ export function renderDir(el, cond, s, relation) {
   const svg = `<svg class="pc-compass" viewBox="0 0 48 48" width="46" height="46" role="img" aria-label="Wind${hasW ? ' from ' + compass(w.fromDeg) : ''}, waves${hasV ? ' from ' + compass(v.fromDeg) : ''}${Number.isFinite(face) ? '; land shaded' : ''}">
     <circle class="cp-ring" cx="${C}" cy="${C}" r="${R}"/>${land}<text class="cp-n" x="${C}" y="8.5" text-anchor="middle">N</text>
     ${hasV ? arrow(v.fromDeg, 'cp-wave', 2 * R - 8) : ''}${hasW ? arrow(w.fromDeg, `cp-wind rel-${relation || 'none'}`, 2 * R - 4) : ''}</svg>`;
-  const windTxt = w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${compass(w.fromDeg)} ${Math.round(w.mph)} mph`) : '–';
   const words = v && v.kind === 'breaking' && Number.isFinite(v.ft) ? sizeWords(v.ft) : '';
-  // the environment at the selected time — wind (with its direction to this beach) and waves (height,
-  // period, direction). Display only: these readings feed the ratings exactly as before.
+  // the environment at the selected time, as two cards (like Ocean Metrics): wind speed + where it comes
+  // from and how it meets this beach; wave height + period + direction. Display only — these readings
+  // feed the ratings exactly as before. Fixed lines (no wrapping) so the cards never change height.
   const gust = w && Number.isFinite(w.gustMph) && Number.isFinite(w.mph) && w.gustMph >= w.mph + 3 ? `gusts ${Math.round(w.gustMph)}` : '';
-  const wsub = [relation && relation !== 'calm' && hasW ? REL[relation] : '', gust].filter(Boolean).join(' · ');
-  const vh = v && Number.isFinite(v.ft) ? `${v.ft.toFixed(1)} ft` : '–', vp = v && v.periodS ? `${Math.round(v.periodS)} s` : '';
+  const calm = w && Number.isFinite(w.mph) && w.mph < 1;
+  const wv = w && Number.isFinite(w.mph) ? (calm ? '<b>Calm</b>' : `<b>${Math.round(w.mph)}</b><span class="u">mph</span>`) : '<b class="na">–</b>';
+  const wsub = [hasW ? compass(w.fromDeg) : '', relation && relation !== 'calm' && hasW ? REL[relation] : '', gust].filter(Boolean).join(' · ');
+  const vv = v && Number.isFinite(v.ft) ? `<b>${v.ft.toFixed(1)}</b><span class="u">ft</span>${v.periodS ? `<b class="pe-p">${Math.round(v.periodS)}</b><span class="u">s</span>` : ''}` : '<b class="na">–</b>';
   const vsub = [hasV ? compass(v.fromDeg) : '', words].filter(Boolean).join(' · ');
-  el.innerHTML = `${svg}<dl class="pc-env">
-    <div class="pe pe-w"><dt><i class="pd-sw wind rel-${relation || 'none'}"></i>Wind</dt><dd><b>${windTxt}</b>${wsub ? `<span class="pe-s rel-${relation}">${esc(wsub)}</span>` : ''}</dd></div>
-    <div class="pe pe-v"><dt><i class="pd-sw wave"></i>Waves</dt><dd><b>${vh}</b>${vp ? `<span class="pe-p">${vp}</span>` : ''}${vsub ? `<span class="pe-s">${esc(vsub)}</span>` : ''}</dd></div></dl>`;
+  el.innerHTML = `<div class="pc-card pe-card pe-wind"><div class="pe-k"><i class="pd-sw wind rel-${relation || 'none'}"></i>Wind</div><div class="pe-v">${wv}</div><div class="pe-s rel-${relation || 'none'}">${esc(wsub) || '&nbsp;'}</div>${svg}</div>`
+    + `<div class="pc-card pe-card pe-waves"><div class="pe-k"><i class="pd-sw wave"></i>Waves</div><div class="pe-v">${vv}</div><div class="pe-s">${esc(vsub) || '&nbsp;'}</div></div>`;
 }
 
 /** The three ratings for the selected time — Skim (the Pirate Score) · Body · Surf — with the best

@@ -153,6 +153,7 @@ export function createOceanPanel(el, { onPick } = {}) {
   <div class="omx-chart omx-st" data-k="stChart"></div><div class="omx-leg" data-k="stLeg"></div>
 </section>
 <div class="omx-cond" data-k="cond"></div>
+<section class="omx-card omx-wxc" aria-label="Weather by hour"><header class="omx-ch"><h4>Weather</h4></header><div class="omx-wx" data-k="wx"></div></section>
 <details class="omx-more" data-k="specD"><summary><span>Directional spectrum</span><em data-k="specSum"></em></summary><div class="omx-spec" data-k="spec"></div></details>
 <details class="omx-more" data-k="advD"><summary><span>Advanced metrics</span><em>energy · sets · buoy vs model · sources</em></summary><div class="omx-adv" data-k="adv"></div></details>`;
   const $k = k => el.querySelector(`[data-k="${k}"]`);
@@ -296,7 +297,22 @@ export function createOceanPanel(el, { onPick } = {}) {
       P && finite(P.hPa) ? tile('Pressure', ICON.press, P.hPa.toFixed(0), 'hPa', String(P.trend || 'steady').replace('-', ' '))
         : lastP && lastP.status === 'ok' && finite(lastP.hPa) ? tile('Pressure', ICON.press, lastP.hPa.toFixed(0), 'hPa', `latest · ${esc(shortTime(new Date(lastP.t)))}`) : dash('Pressure', ICON.press),
     ].join('');
-    // (hourly weather is shown once, under the PirateCast graph)
+    // daily weather overview (the PirateCast row is the compact forecast context)
+    // hourly weather for the selected day (3-hourly, like the chart labels); hours before the forecast: blank
+    const d0 = midnight(tt), byHour = new Map((r.timeline || []).map(x => [Math.round(+x.t / HOUR) * HOUR, x]));
+    const cells = [];
+    for (let k = 3; k <= 21; k += 3) {
+      const at = d0 + k * HOUR;
+      // earlier hours of the day: the NWS grid forecast as issued (it answers only inside its own range)
+      const g = !byHour.get(at) && at < +r.now && r.gridAt ? r.gridAt(new Date(at)) : null;
+      const at0 = new Date(at), dl = daylightRanges(at0, at0, r.spot.lat, r.spot.lon).some(q => at >= +q.sunrise && at <= +q.sunset);
+      const x = byHour.get(at) || (g && finite(g.tempF) ? { airF: g.tempF, sky: g.sky, wx: g.wx, daylight: dl } : null) || (Math.abs(at - +r.now) < HOUR ? r.timeline?.[0] : null);
+      const temp = x && finite(x.airF) ? `${Math.round(x.airF)}°` : '–';
+      // NWS gives a weather phrase only when something is happening; otherwise its sky cover says clear / partly / cloudy
+      const txt = x ? conditionText(x.sky, x.wx) : null;
+      cells.push(`<div class="c${x && x.daylight === false ? ' nt' : ''}${!x ? ' omx-wna' : ''}"><span class="ic">${txt ? wxIcon(txt, x.daylight === false) : ''}</span><b>${temp}</b><small>${shortHour(new Date(at))}</small></div>`);
+    }
+    $k('wx').innerHTML = cells.join('');
     // ---- spectrum + advanced ----
     paintSpectrum({ r, isNow, C, facing, det, W }, false);
     let sets = null;

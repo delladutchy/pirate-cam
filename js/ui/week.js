@@ -49,7 +49,9 @@ export function createDayCards(el, { onPick }) {
   el.addEventListener('click', e => { const b = e.target.closest('[data-wday]'); if (b && !b.disabled) onPick(+b.dataset.wday); });
   /** outlook: spotOutlook() or null; sel: selected day index; live: Now is selected */
   function render(outlook, { pending = false, sel = null, live = false } = {}) {
-    if (!outlook) { el.innerHTML = `<p class="na pd-msg">${pending ? 'Loading the week…' : 'No forecast for this beach right now.'}</p>`; return; }
+    // still loading: quiet placeholder cards of the final size (nothing jumps when the week arrives)
+    if (pending && !outlook?.days?.some(d => d.best)) { el.innerHTML = '<span class="sr-only" role="status">Loading the week…</span>' + '<span class="pd-day pd-skel" aria-hidden="true"></span>'.repeat(5); return; }
+    if (!outlook) { el.innerHTML = '<p class="na pd-msg">No forecast for this beach right now.</p>'; return; }
     let last = outlook.days.length - 1;
     while (last > 0 && !outlook.days[last].best) last--;
     const top = outlook.top;

@@ -105,7 +105,7 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
     cancelNumberTween();
     el.className = `score tone-none${s.night ? ' night' : ''}`;
     el.querySelector('.num').textContent = '–'; el.querySelector('.num').dataset.v = '';
-    el.querySelector('.lbltxt').textContent = s.missing?.includes('waves') ? 'No wave data' : 'No data';
+    el.querySelector('.lbltxt').textContent = cond._pending?.length ? 'Loading…' : s.missing?.includes('waves') ? 'No wave data' : 'No data';
     if (ul) ul.innerHTML = '';
   }
   const set = (k, v) => { const e = el.querySelector(`[data-f=${k}]`); if (e.textContent !== v) e.textContent = v; };
@@ -123,7 +123,7 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
     ['Waves', s.waves ? [f.waves, Number.isFinite(s.waves.fromDeg) ? `from ${compass(s.waves.fromDeg)} (${Math.round(s.waves.fromDeg)}°)` : '', energy].filter(Boolean).join(' · ') : 'Not available'],
     ['Surface', (() => { const q = surfaceQuality(cond.spot.profile?.shoreFacingDeg ?? null, s.wind, s.waves); return q ? `${SURFACE[q.cls].label} (est.) · ${q.why}` : ''; })()],
     ['Model', s.waves ? (s.waves.source === 'model' ? `${modelLabel(s.waves)} · ~1 km offshore` : WAVE_SRC[s.waves.source] || '') : ''],
-    ['Tide', s.tide ? `${s.tide.height.toFixed(1)} ft ${s.tide.rising ? '↑' : '↓'}` : 'Not available'],
+    ['Tide', s.tide ? [`${s.tide.height.toFixed(1)} ft ${s.tide.rising ? 'rising' : 'falling'}${Number.isFinite(s.tide.rateFtHr) ? ` ${Math.abs(s.tide.rateFtHr).toFixed(1)} ft/hr` : ''}`, `NOAA ${cond.spot.sources?.tideName || 'CO-OPS'} predictions`, 'heights above MLLW'].join(' · ') : 'Not available'],
     ['Weather', [Number.isFinite(s.airF) ? `${Math.round(s.airF)}°F air` : '', water, Number.isFinite(s.pop) ? `rain ${Math.round(s.pop)}%` : ''].filter(Boolean).join(' · ') || 'Not available'],
     ['Outlook', s.night ? '' : outlookRow(cond, s)],   // next few hours, every sport (engine/stability.js; experimental)
   ].filter(([, v]) => v);
@@ -150,14 +150,13 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
   if (hasDir) rotateTo(arrow, s.wind.fromDeg + 180); // arrow shows where the wind blows
 }
 
-// ---------- tide: one line above the chart + Details (follows the selection) ----------
-/** head: "Tide 3.3 ft ↓ Falling" — the selected height and direction (the chart marks the highs and
- *  lows, so they aren't repeated here); details: the technical part — rate, source, datum. */
+// ---------- tide: the reading in the tide card's header (follows the selection) ----------
+/** head: "3.3 ft ↓ Falling" — the selected height and direction (the chart marks the highs and lows;
+ *  rate, station and datum are in Score details). `details` is optional (null: not shown). */
 export function renderTideSummary(head, details, cond, s, label) {
-  if (!cond.tide || !s.tide) { head.innerHTML = '<span class="muted">Tide unavailable</span>'; details.innerHTML = ''; return; }
-  head.innerHTML = `<span class="th-k">Tide</span> <b>${s.tide.height.toFixed(1)} ft</b> <span class="th-d">${s.tide.rising ? '↑ Rising' : '↓ Falling'}</span>`;
-  const rate = Number.isFinite(s.tide.rateFtHr) ? `${s.tide.rising ? 'Rising' : 'Falling'} ${Math.abs(s.tide.rateFtHr).toFixed(1)} ft/hr${label && label !== 'Now' ? ` at ${esc(label)}` : ''} · ` : '';
-  details.innerHTML = `<p class="tide-src">${rate}NOAA tide predictions · ${esc(cond.spot.sources?.tideName || 'NOAA CO-OPS')} · heights above MLLW (mean lower low water)</p>`;
+  if (!cond.tide || !s.tide) { head.innerHTML = cond._pending?.length ? '<span class="ps-load th-load" role="status" aria-label="Loading tide"></span>' : '<span class="muted">Unavailable</span>'; if (details) details.innerHTML = ''; return; }
+  head.innerHTML = `<b>${s.tide.height.toFixed(1)}</b><span class="u">ft</span><span class="th-d">${s.tide.rising ? '↑ Rising' : '↓ Falling'}</span>`;
+  if (details) details.innerHTML = `<p class="tide-src">NOAA tide predictions · ${esc(cond.spot.sources?.tideName || 'NOAA CO-OPS')} · heights above MLLW</p>`;
 }
 
 // ---------- details (current observations; secondary) ----------

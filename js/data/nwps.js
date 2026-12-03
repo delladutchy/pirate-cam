@@ -52,7 +52,10 @@ export function wrapRun(json, { fallback = null, now = Date.now() } = {}) {
 
 /** Newest run, or the previous one as an explicit fallback. Rejects when neither loads. */
 export async function nwpsForecast({ get = getJSON, now = Date.now() } = {}) {
-  const list = await get('/api/nwps', { ttlMs: 10 * MIN });
+  // browser only (http.js resilience): a list up to 12 h old is used at once and refreshed in the
+  // background, so the first paint has waves (from the cached run) instead of waiting on the network;
+  // the page redraws when the fresh list lands. The archive never enables this.
+  const list = await get('/api/nwps', { ttlMs: 10 * MIN, swrMs: 12 * HOUR });
   // `v=2`: responses cached before the SWELL field was added (immutable for a week at the CDN, two
   // days in this browser) are not reused — a new URL, so the fallback is never needed for them
   const load = run => get(`/api/nwps?run=${run}&v=2`, { ttlMs: 2 * 24 * HOUR });

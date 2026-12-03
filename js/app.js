@@ -21,7 +21,7 @@ import { windRelation } from './engine/score.js';
 import { skimRangeFor, snapToSkim } from './engine/skim.js';
 import { spotOutlook, spotDayBest } from './engine/week.js';
 import { createDayCards, windowText } from './ui/week.js';
-import { renderSel, renderDir, renderSportSel, renderStability } from './ui/forecastbar.js';
+import { renderSel, renderDir, renderSportSel } from './ui/forecastbar.js';
 import { createOceanPanel } from './ui/oceanmetrics.js';
 import { resolveSelection } from './engine/timeline.js';
 import { recommendFor } from './engine/recommend.js';
@@ -150,6 +150,7 @@ function chipHTML(s) {
   if (r && r !== 'error' && r.score.reason !== 'not-configured') {
     const x = sampleAt(r.timeline, state.selT), nt = x.skimmable === false; // night: the score, muted, with a moon
     if (x.score != null) val = `<span class="sv tone-${x.tone}${nt ? ' night' : ''}">${nt ? MOON : '<i></i>'}${x.score.toFixed(1)}</span>`;
+    else if (r._pending?.length) val = '<span class="sv muted"></span>'; // still loading: no dash yet
   }
   return val;
 }
@@ -309,11 +310,6 @@ $('#pcSel').addEventListener('click', e => {
   const r = current(); if (!r) return;
   const w = r.dayWindows[viewDay(r, state.selT).index]; if (w?.bestT) setTime(w.bestT, { from: 'week' });
 });
-// tide Details: next high and low, phase, source
-$('.tide-more').addEventListener('click', e => {
-  const open = $('#tideSummary').hidden; $('#tideSummary').hidden = !open; e.currentTarget.setAttribute('aria-expanded', open);
-  e.currentTarget.textContent = open ? 'Hide tide info' : 'Tide info';
-});
 syncPcControls();
 
 let lastDayKey = '';
@@ -342,11 +338,10 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   updateScore($('#score'), r, shown, { label, isNow: !t, relation, rec, onBackToNow: () => setTime(null, { from: 'back' }) });
   if (calib) calib.then(c => c.update(r, r.timeline[0])); // an observation is of NOW: it stores the forecast for now
   timeDock.show(dockView(r, shown, t, relation));
-  renderTideSummary($('#tideNow'), $('#tideSummary'), r, { t: t || r.now, tide: tideNow }, label);
+  renderTideSummary($('#tideNow'), null, r, { t: t || r.now, tide: tideNow }, label);
   const bw = r.dayWindows[dayNow.index];
   renderSel($('#pcSel'), r, shown, { label, mode: state.graph.mode, best: bw && bw.start && bw.end ? { text: windowText(bw.start, bw.end), score: bw.bestScore, t: bw.bestT } : null });
   renderSportBar();
-  renderStability($('#pcStab'), r, shown);
   renderDir($('#pcDir'), r, shown, relation);
   // the tide chart is one continuous multi-day curve under a fixed centre marker: drags follow
   // instantly, other time changes glide there (no rebuilds, also across midnight)
@@ -375,7 +370,7 @@ function dockView(r, s, t, relation) {
   return {
     score: s.score != null ? s.score.toFixed(1) : '–',
     low: s.confidence === 'low', // shown as the same dotted underline as the weekly outlook
-    label: s.score != null ? s.label : r.score.reason === 'not-configured' ? 'Not rated' : 'No data',
+    label: s.score != null ? s.label : r.score.reason === 'not-configured' ? 'Not rated' : r._pending?.length ? 'Loading…' : 'No data',
     night: !!s.night,
     tone: s.score != null ? s.tone : null,
     wind: w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${compass(w.fromDeg)} ${Math.round(w.mph)}`) : '–',
@@ -394,7 +389,7 @@ let outlook = null;
 function renderWeek() {
   const r = current();
   outlook = r ? spotOutlook(r) : null;
-  dayCards.render(outlook, { pending: !r && state.results[state.spotId] === undefined, sel: weekSel()?.dayIndex ?? null, live: !state.selT });
+  dayCards.render(outlook, { pending: (!r && state.results[state.spotId] === undefined) || !!r?._pending?.length, sel: weekSel()?.dayIndex ?? null, live: !state.selT });
 }
 function weekSel() {
   const r = current();
@@ -430,7 +425,7 @@ const timeDock = createTimeDock($('#timedock'), {
   zone: { top: $('#piratecastPanel'), bottom: $('#oceanPanel .om-wrap'), avoid: $('#oceanPanel .om-wrap') }, // never over the map: it has its own controls
   enabled: () => state.view === 'forecast',
   // never over a graph or PirateCast's readouts (the map has its own rule: zone.avoid)
-  graphs: [() => $('#dayGraph svg.daygraph'), () => $('#tideGraph .tg-view'), () => $('#pcSel'), () => $('#piratecastPanel .pc-row')],
+  graphs: [() => $('#dayGraph svg.daygraph'), () => $('#tideGraph .tg-view'), () => $('#pcSel'), () => $('#pcDir')],
 });
 
 function updateMap() {
@@ -455,7 +450,10 @@ function renderConditions(spotSwitch = false) {
   if (r === undefined || r === 'error') {
     $('#score').className = 'score';
     $('#score').innerHTML = r === 'error' ? '<p class="na">Conditions temporarily unavailable</p>' : '<p class="na loading">Loading conditions…</p>';
-    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcDir', '#tideNow']) $(id).innerHTML = ''; renderSportBar(); $('#pcStab').hidden = true; oceanPanel.reset();
+    for (const id of ['#tideGraph', '#dayGraph', '#pcDir', '#tideNow']) $(id).innerHTML = ''; renderSportBar(); oceanPanel.reset();
+    // loading: PirateCast keeps its place with quiet placeholders (no "No data", no jump when data lands)
+    $('#pcSel').innerHTML = r === undefined ? '<span class="ps-main"><span class="ps-load" role="status" aria-label="Loading forecast"></span></span>' : '';
+    renderWeek();
     tideGraph.reset();
     timeDock.refresh();
     return;

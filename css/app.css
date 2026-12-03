@@ -462,7 +462,7 @@ body.dock-on main{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 @keyframes fadein{from{opacity:.25}to{opacity:1}}
 
 /* loading / error states keep layout stable */
-body[data-state=loading] .tidepanel,body[data-state=loading] .forecast,body[data-state=error] .tidepanel,body[data-state=error] .forecast{display:none}
+body[data-state=error] .tidepanel,body[data-state=error] .forecast{display:none}
 
 /* camera-only mode */
 .camonly-bar{display:none}
@@ -1133,47 +1133,126 @@ body[data-view=favorites] .sportbar,body[data-view=shop] .sportbar{display:none}
 .layout+.panel.forecast{margin-top:0}
 @media (max-width:650px){.layout{margin-bottom:0}}
 
-/* hourly weather row: always shown, flowing (no box) */
-.forecast .dg-wx{border-top:0;margin-top:0}
+/* ===== PirateCast in the Ocean Metrics design language (Dec 2026): the same rounded cards, card
+   headers, typography, chart styling and night shading. Every dynamic line has a fixed height and
+   never wraps, so dragging through time changes readings — never the layout. ===== */
+.forecast{--o-card:#12181e;--o-card2:#182029;--o-line:rgba(255,255,255,.07);--o-tx:#f3f5f7;--o-2:#b9c2ca;--o-3:#8a959f;--o-grid:rgba(255,255,255,.08);--o-night:rgba(140,165,200,.07);--o-mk:#f3f5f7}
+.pc-card{background:var(--o-card);border-radius:14px;color:var(--o-tx);min-width:0}
+/* controls: soft pills like Ocean Metrics' Day / 5 days */
+.forecast .pc-ctl .seg{border:0;background:var(--o-card);padding:3px;gap:0}
+.forecast .pc-ctl .seg button{color:var(--o-3);font-weight:500;font-size:12px;height:28px;padding:0 12px}
+.forecast .pc-ctl .seg button[aria-pressed=true]{background:#232c35;color:var(--o-tx);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+/* day cards */
+.pd-day{background:var(--o-card);border-radius:14px;padding:10px 12px}
+.pd-day.on{background:var(--o-card2);border-color:rgba(220,229,235,.5)}
+.pd-dn{font-size:10.5px;letter-spacing:.7px;color:var(--o-3)}
+.pd-ln i{color:var(--o-3)}
 
-/* Conditions (the environment, not the score): compass + two plain rows */
-.pc-row{display:block;margin:6px 0 0;padding-top:8px;border-top:1px solid var(--line)}
-.pc-dir{gap:12px}
-.pc-env{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;font-variant-numeric:tabular-nums;min-width:0}
-.pe{display:flex;flex-direction:column;gap:1px;min-width:0}
-.pe dt{display:flex;align-items:center;gap:5px;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-.pe dd{margin:0;display:flex;align-items:baseline;gap:6px;white-space:nowrap}
-.pe dd b{font-size:16px;font-weight:600}
-.pe-p{font-size:14px;font-weight:600;color:var(--text)}
-.pe-s{font-size:12px;color:var(--muted)}
+/* chart card: header (rating + best session) · graph · hourly weather */
+.pc-main{padding:12px 10px 6px;margin-top:0}
+.pc-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;height:40px;min-height:40px;margin:0 4px 6px;white-space:nowrap;overflow:hidden;font-size:14px}
+.pc-sel .ps-main{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden}
+.ps-big{font-size:34px;font-weight:650;letter-spacing:-.8px;line-height:1;font-variant-numeric:tabular-nums;color:var(--o-tx)}
+.ps-big.low{text-decoration:underline dotted;text-decoration-thickness:1.5px;text-underline-offset:5px;text-decoration-color:rgba(220,229,235,.45)}
+.ps-u{font-size:12px;color:var(--o-3);margin-left:-5px}
+.ps-l{font-size:11.5px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--o-2)}
+.pc-sel .ps-big.tone-firing,.pc-sel .ps-l.tone-firing{color:var(--firing)}.pc-sel .ps-big.tone-great,.pc-sel .ps-l.tone-great{color:var(--great)}.pc-sel .ps-big.tone-good,.pc-sel .ps-l.tone-good{color:var(--good)}
+.pc-sel .ps-big.tone-ok,.pc-sel .ps-l.tone-ok{color:var(--ok)}.pc-sel .ps-big.tone-maybe,.pc-sel .ps-l.tone-maybe{color:var(--maybe)}.pc-sel .ps-big.tone-poor,.pc-sel .ps-l.tone-poor{color:var(--poor)}
+.pc-sel .ps-moon[hidden]{display:none}
+.pc-sel .ps-na{font-size:15px;color:var(--o-3)}
+.ps-best{appearance:none;flex:0 0 auto;display:inline-flex;align-items:baseline;gap:6px;border:0;background:#1a2129;color:var(--o-tx);border-radius:999px;height:30px;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:30px}
+.ps-best span{color:var(--o-3);font-weight:600;font-size:10px;letter-spacing:.8px;text-transform:uppercase}
+.ps-best.ps-none{visibility:hidden;width:1px;padding:0}
+.ps-load{display:inline-block;width:120px;height:22px;border-radius:7px;background:rgba(255,255,255,.07);vertical-align:middle}
+.pc-main .daygraph-wrap{margin:0}
+.forecast .pc-main .dg-wx{border-top:1px solid var(--o-line);margin-top:2px}
+.pc-main .wx-k{display:none}
+.pc-main .wxc b{color:var(--o-tx)}
+/* the graph, drawn like the Ocean Metrics charts */
+.pc-main .dg-day{fill:transparent}
+.pc-main .dg-night{fill:var(--o-night)}
+.pc-main .dg-past{fill:rgba(0,0,0,.16)}
+.pc-main .dg-guide.major{stroke:var(--o-grid);stroke-dasharray:2 4}
+.pc-main .dg-axis{fill:var(--o-3);font-size:10px}
+.pc-main .dg-edge{fill:var(--o-2)}
+.pc-main .dg-sun{stroke:rgba(255,255,255,.12)}
+.pc-main .dg-suntxt{fill:var(--o-3);stroke:var(--o-card)}
+.pc-main .dg-bestlbl{stroke:var(--o-card)}
+.pc-main .dg-moon path{fill:var(--o-3);opacity:.6}
+.pc-main .dg-marker line{stroke:var(--o-mk);stroke-width:1.4}
+.pc-main .dg-marker circle{fill:var(--o-card);stroke:var(--o-mk);stroke-width:2.2}
+.pc-main .dg-now{stroke:var(--o-3);stroke-dasharray:2 3;opacity:1}
+.pc-main .dg-fill,.pc-main .daygraph.waves .dg-fill,.pc-main .daygraph:not(.waves) .dg-fill{opacity:1}
+.pc-main .dg-fill.dn,.pc-main .daygraph.waves .dg-fill.dn,.pc-main .daygraph:not(.waves) .dg-fill.dn{opacity:.45}
+.pc-main .dg-fill.dg-g{fill:url(#dgf-g)}.pc-main .dg-fill.dg-a{fill:url(#dgf-a)}.pc-main .dg-fill.dg-r{fill:url(#dgf-r)}
+.pc-main .dg-fill.sf-clean{fill:url(#dgf-c)}.pc-main .dg-fill.sf-fair{fill:url(#dgf-f)}.pc-main .dg-fill.sf-choppy{fill:url(#dgf-x)}.pc-main .dg-fill.sf-none{fill:url(#dgf-n)}
+.pc-main .dg-line{stroke-width:2.4}
+.pc-main .daygraph.waves .dg-line{stroke-width:2.2;opacity:1}
+
+/* Conditions: Wind and Waves as two cards (the environment — not part of the rating line) */
+.forecast .pc-dir{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0 0;padding:0;border:0;align-items:stretch}
+.forecast .pc-dir:empty{display:none}
+.pe-card{position:relative;padding:10px 12px 9px;height:84px;overflow:hidden}
+.pe-k{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--o-3);white-space:nowrap;height:14px}
+.pe-v{display:flex;align-items:baseline;margin-top:5px;white-space:nowrap;font-variant-numeric:tabular-nums;height:30px}
+.pe-v b{font-size:28px;font-weight:650;letter-spacing:-.6px;line-height:1;color:var(--o-tx)}
+.pe-v b.na{color:var(--o-3);font-weight:400}
+.pe-v .u{font-size:12px;color:var(--o-3);margin:0 10px 0 3px}
+.pe-s{font-size:11.5px;line-height:15px;height:15px;color:var(--o-3);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pe-s.rel-offshore{color:var(--sg)}.pe-s.rel-onshore{color:var(--sr)}.pe-s.rel-cross-shore{color:var(--sa)}
+.pe-card .pc-compass{position:absolute;top:9px;right:9px;width:42px;height:42px}
+.pe-card .cp-ring{fill:#0e1419;stroke:var(--o-grid)}
 
-/* tide: one line above the curve; highs and lows always marked; technical details tucked away */
-.pc-tide{margin-top:10px}
-.pc-tide .tide-head{display:flex;align-items:baseline;justify-content:space-between;min-height:24px;font-size:14px}
-.tide-now .th-k{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-right:4px}
-.tide-now b{font-size:16px;font-weight:600}
-.tide-now .th-d{color:var(--muted);font-size:13px}
-.pc-tide .tide-more{font-size:12.5px;padding:2px 0}
-.pc-tide .tidesum{display:block;margin:0 0 4px}
-.tide-src{margin:0;font-size:11.5px;color:var(--muted);line-height:1.4}
+/* tide card: header (TIDE · height · direction) and the curve */
+.forecast .pc-tide{margin-top:8px;padding:12px 10px 6px}
+.forecast .pc-tide .tide-head{display:flex;align-items:baseline;justify-content:space-between;height:22px;min-height:22px;margin:0 4px 6px;white-space:nowrap;font-size:14px}
+.tide-k{font-size:11.5px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--o-3)}
+.tide-now{display:inline-flex;align-items:baseline;font-variant-numeric:tabular-nums}
+.tide-now b{font-size:17px;font-weight:650;color:var(--o-tx);min-width:2.2em;text-align:right}
+.tide-now .u{font-size:11px;color:var(--o-3);margin:0 10px 0 3px}
+.tide-now .th-d{display:inline-block;width:62px;font-size:12px;color:var(--o-2)}
+.pc-tide .tg-night{fill:var(--o-night)}
+.pc-tide .tg-mid{stroke:var(--o-grid)}
+.pc-tide .tg-tick{fill:var(--o-3);font-size:10px}
+.pc-tide .tg-card{background:var(--o-card)}
+.pc-tide .tg-dot{background:var(--o-card)}
+.pc-tide .tg-center{border-left-color:rgba(243,245,247,.85)}
 .tg-hl{opacity:1}
-.tg-hl text{font-size:10px;fill:var(--muted)}
-.tg-hl .tg-hk{fill:var(--text);font-weight:700}
+.tg-hl text{font-size:10px;fill:var(--o-2,#b9c2ca);stroke:var(--o-card,#12181e)}
+.tg-hl .tg-hk{fill:var(--o-tx,#f3f5f7);font-weight:700}
 
-/* PirateCast legends live with Details */
+/* Score details: a card like Ocean Metrics' Directional spectrum / Advanced metrics */
+#piratecastPanel #score{margin-top:8px}
+#piratecastPanel #score .why{background:var(--o-card);border-radius:14px;padding:0 14px;color:var(--o-tx)}
+#piratecastPanel #score .why>summary{display:flex;align-items:center;min-height:46px;padding:0;font-size:14px;font-weight:600;color:var(--o-tx)}
+#piratecastPanel #score .why>summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.5px solid var(--o-3);border-bottom:1.5px solid var(--o-3);transform:rotate(45deg);transition:transform var(--t)}
+#piratecastPanel #score .why[open]>summary::after{content:"";transform:rotate(-135deg)}
+#piratecastPanel #score .why[open]{padding-bottom:12px}
+/* PirateCast legends live with Score details */
 #pcMore{display:none}
-#piratecastPanel:has(.why[open]) #pcMore{display:block}
+#piratecastPanel:has(.why[open]) #pcMore{display:block;margin:8px 4px 0}
 
-/* Ocean Metrics: conditions as one flowing row — no tiles, no grid; rows share the width evenly so
-   nothing is left on its own (5 readings on a phone: 3 + 2) */
-.omx-cond{display:flex;flex-wrap:wrap;gap:12px 0;margin-top:12px;padding-top:12px;border-top:1px solid var(--o-line)}
-.omx-cond .omx-t,.omx-cond .omx-t.omx-big{flex:1 1 30%;min-width:96px;background:none;border-radius:0;padding:0 10px 0 0}
-.omx-cond .omx-t.omx-big .omx-tv,.omx-cond .omx-tv{font-size:21px;margin-top:2px}
-.omx-cond .omx-k{font-size:10px}
-@media (min-width:900px){.omx-cond .omx-t,.omx-cond .omx-t.omx-big{flex:1 1 0}}
 .omx-est{color:var(--o-3);font-weight:400;margin-right:1px;cursor:help}
-.tg-hl text{transition:opacity .15s}
-.tg-hl text.tg-near{opacity:0}
-.ps-best{appearance:none;flex:0 0 auto;border:0;background:none;color:var(--text);font-size:13px;font-weight:600;padding:4px 0 4px 8px;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ps-best span{color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.6px;text-transform:uppercase;margin-right:3px}
+/* Ocean Metrics: fixed text lines so dragging never changes card heights */
+.omx-v .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* stable heights while the time changes (measured: these were the only blocks that moved) */
+.spots-when{height:42px;overflow:hidden}
+.omx-leg{min-height:15px}
+.omx-leg:empty{display:flex;visibility:hidden}
+.omx-swb{min-height:148px}
+.omx-cons{min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.omx-cons:empty{display:block;visibility:hidden}
+
+/* first load: PirateCast is laid out at its final size with quiet placeholders (no shift when data lands) */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pd-skel{pointer-events:none;height:105px;width:92px}
+body[data-state=loading] #dayGraph{height:228px}
+body[data-state=loading] #pcDir{display:grid;min-height:84px}
+body[data-state=loading] #pcDir::before,body[data-state=loading] #pcDir::after{content:"";background:var(--o-card);border-radius:14px}
+body[data-state=loading] #tideGraph{height:92px}
+@media (min-width:540px){body[data-state=loading] #tideGraph{height:108px}body[data-state=loading] #dayGraph{height:254px}}
+body[data-state=loading] .forecast .pc-ctl,body[data-state=loading] #score{visibility:hidden}
+.forecast .pchead{height:29px;box-sizing:border-box;flex-wrap:nowrap;white-space:nowrap;align-items:center}
+.forecast .pc-when{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body[data-state=loading] #piratecastPanel #score{min-height:46px;margin-top:8px}
+.th-load{width:110px;height:16px}

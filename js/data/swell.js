@@ -26,6 +26,6 @@ export function wrapSwell(json) {
 }
 
 export async function swellForecast() {
-  const json = await getJSON('/api/swell', { ttlMs: HOUR });
+  const json = await getJSON('/api/swell', { ttlMs: HOUR, swrMs: 6 * HOUR }); // browser: cached copy at once, refreshed in the background
   return wrapSwell(json);
 }

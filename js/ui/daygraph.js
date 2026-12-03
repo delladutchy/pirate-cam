@@ -51,6 +51,10 @@ export function weatherAt(timeline, t) {
   };
 }
 
+// fills fade downward, like the Ocean Metrics charts (one gradient per score band / surface colour)
+const GRAD = (id, c, a = 0.42) => `<linearGradient id="dgf-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity="0.03"/></linearGradient>`;
+const GRADS = `<defs>${GRAD('g', '#6fcf97')}${GRAD('a', '#e3b35b')}${GRAD('r', '#c4776b')}${GRAD('c', '#6fcf97', 0.55)}${GRAD('f', '#5aa7e0', 0.55)}${GRAD('x', '#c4776b', 0.55)}${GRAD('n', '#7d8790', 0.45)}</defs>`;
+
 export function createDayGraph(el, { onPick }) {
   let geo = null, drag = null;
 
@@ -81,6 +85,7 @@ export function createDayGraph(el, { onPick }) {
 
     const what = mode === 'waves' ? 'Nearshore wave height (NOAA NWPS), coloured by estimated surface quality' : 'Pirate Score, 0 to 10; night is shaded';
     let svg = `<svg class="daygraph${mode === 'waves' ? ' waves' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="slider" tabindex="0" aria-label="${what} — drag or use arrow keys to choose any time">`;
+    svg += GRADS;
     svg += `<rect x="${padL}" y="${top}" width="${W - padL - padR}" height="${base - top}" class="dg-day"/>`;
     // night (outside the PirateCast day hours): a darker ground and a small moon — the line goes on
     const nights = [];
@@ -108,7 +113,7 @@ export function createDayGraph(el, { onPick }) {
       if (b - a < 30 * 60e3) return;
       const x0 = X(a), x1 = X(Math.min(b, t1));
       svg += `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${base - top}" class="dg-nodata"/>`;
-      if (x1 - x0 > 54) svg += `<text x="${(x0 + x1) / 2}" y="${(top + base) / 2 + 4}" class="dg-note" text-anchor="middle">No data</text>`;
+      if (x1 - x0 > 54 && !cond._pending?.length) svg += `<text x="${(x0 + x1) / 2}" y="${(top + base) / 2 + 4}" class="dg-note" text-anchor="middle">No data</text>`;
     };
     for (let t = from; t <= t1; t += 9e5) { const ok = t < t1 && has(t); if (!ok && gapA == null) gapA = t; else if (ok && gapA != null) { gap(gapA, t); gapA = null; } }
     if (gapA != null) gap(gapA, t1);

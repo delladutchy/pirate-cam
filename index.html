@@ -60,15 +60,13 @@
       <div class="seg" role="group" aria-label="Range"><button type="button" data-pc="range:day" aria-pressed="true" id="pcDayBtn">Today</button><button type="button" data-pc="range:5d" aria-pressed="false">Week</button></div>
     </div>
     <div class="pd-row" id="pcDays" aria-label="Forecast days — the best time each day; tap to view that day"></div>
-    <div id="dayGraph" class="daygraph-wrap"></div>
-    <div class="pc-sel" id="pcSel" aria-live="polite"></div>
-    <p class="pc-stab" id="pcStab" aria-live="polite" hidden></p>
-    <div class="pc-row" aria-label="Conditions">
-      <div class="pc-dir" id="pcDir"></div>
+    <div class="pc-card pc-main">
+      <div class="pc-sel" id="pcSel" aria-live="polite"></div>
+      <div id="dayGraph" class="daygraph-wrap"></div>
     </div>
-    <div class="pc-tide tidepanel">
-      <div class="tide-head"><span class="tide-now" id="tideNow"></span><button type="button" class="tide-more" aria-expanded="false" aria-controls="tideSummary">Tide info</button></div>
-      <div id="tideSummary" class="tidesum" hidden></div>
+    <div class="pc-row pc-dir" id="pcDir" aria-label="Conditions"></div>
+    <div class="pc-card pc-tide tidepanel">
+      <div class="tide-head"><span class="tide-k">Tide</span><span class="tide-now" id="tideNow"></span></div>
       <div id="tideGraph" class="tidegraph-wrap"></div>
     </div>
     <div id="score" class="score pc-details" aria-live="polite"><p class="na loading">Loading conditions…</p></div>
