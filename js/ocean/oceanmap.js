@@ -456,8 +456,8 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
       ? '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · USGS'
       : 'Map: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>';
     // a short line stays visible (the imagery credit is required while Satellite is on); the full list opens
-    const short = ui.base === 'sat' ? 'Imagery: Sentinel-2 cloudless by EOX · ' : '';
-    creditsEl.innerHTML = `<details class="om-cred"><summary>${short}Data: NOAA · NASA JPL · USGS · Natural Earth <span class="om-more">Sources</span></summary>
+    const short = ui.base === 'sat' ? 'Sentinel-2 cloudless by EOX · ' : '';
+    creditsEl.innerHTML = `<details class="om-cred"><summary>${short}NOAA · NASA JPL · USGS · Natural Earth <span class="om-more">Sources</span></summary>
       <span>${base} · Coastline: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · Waves: NOAA GFS-Wave (WAVEWATCH III) · Wind: NOAA GFS · Sea temp: MUR SST (NASA JPL) via NOAA CoastWatch ERDDAP · Buoys: NOAA NDBC · Radar: NOAA/NWS MRMS via <a href="https://nowcoast.noaa.gov" target="_blank" rel="noopener">NOAA nowCOAST</a>. Regional model guidance — not a nearshore surf forecast; map data does not feed Pirate Score.</span></details>`;
   }
 

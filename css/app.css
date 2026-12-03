@@ -1108,11 +1108,14 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 .daylabel .pc-fc{color:var(--accent);font-weight:600}
 .daylabel.is-live{color:var(--text)}
 .pc-live{width:7px;height:7px;border-radius:50%;background:var(--sg);box-shadow:0 0 0 3px rgba(111,207,151,.18)}
-/* Wind map: imagery credit sits on the map (bottom right, above the time chip); nothing below the map, Ocean Metrics follows closely */
-.om-wrap .wm-credits{position:absolute;z-index:2;right:8px;bottom:46px;max-width:calc(100% - 16px);text-align:right;margin:0;padding:2px 7px;border-radius:6px;background:rgba(9,17,28,.6);color:#c3ccd4;font-size:9.5px;line-height:1.35;pointer-events:auto}
-.om-wrap .wm-credits a{color:#e6ebef}
-.om-wrap .wm-credits[hidden]{display:none}
-#oceanPanel[data-mapview=wind]+#metricsPanel{margin-top:10px;padding-top:0;border-top:0}
+/* Map credits (both views): one tiny line under the map, never on it; Ocean Metrics follows closely */
+#oceanPanel .om-credits,#oceanPanel .wm-credits{margin:3px 2px 0;font-size:8.5px;line-height:1.3;color:#59636c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#oceanPanel .om-credits .om-cred[open]{white-space:normal}
+#oceanPanel .om-credits .om-cred[open]>span{white-space:normal}
+#oceanPanel .wm-credits a,#oceanPanel .om-credits a{color:#6d7880}
+#oceanPanel .wm-credits[hidden],#oceanPanel .om-credits[hidden]{display:none}
+#oceanPanel .om-cred summary{opacity:1}
+#oceanPanel+#metricsPanel{margin-top:4px;padding-top:0;border-top:0}
 
 /* ===== interface refinement (Dec 2026): fewer boxes, typography for hierarchy ===== */
 /* sport control under the beaches (iOS-style segmented control, each rating at the selected time) */
