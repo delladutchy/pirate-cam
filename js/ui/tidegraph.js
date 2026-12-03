@@ -10,8 +10,9 @@
 // - Drag the chart sideways to move time (finger-locked, no easing; vertical swipes still scroll
 //   the page via `touch-action: pan-y`). Drags elsewhere (PirateCast, dock) move it instantly too;
 //   discrete changes (Weekly Outlook, Now, taps) glide there with easing, unless reduced motion.
-// - Tap the chart to show the selected time, height, rising/falling and the highs and lows;
-//   tap again, or anywhere outside, to hide them. Keyboard: ← → 1 h, Shift 15 min.
+// - Highs and lows are always marked on the curve (height and time). The selected height and
+//   rising/falling are in the line above the chart; while dragging, the time and height also show
+//   under the marker. Keyboard: ← → 1 h, Shift 15 min.
 import { short, time } from './format.js';
 
 const HOUR = 3600e3;
@@ -63,16 +64,16 @@ export function createTideGraph(el, { onPick }) {
       if (h === 0) s += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${top}" y2="${base}" class="tg-mid"/>`;
       s += `<text x="${X(t).toFixed(1)}" y="${H - 5}" class="tg-tick${h === 0 ? ' tg-day' : ''}" text-anchor="middle">${lbl}</text>`;
     }
-    // highs and lows: only shown while the chart is opened (tap); labelled inside the curve's band
+    // highs and lows: always marked, labelled inside the curve's band
     // (under a crest, over a trough) so they never clip at the edges
     s += '<g class="tg-hl">';
     for (const e of curve.events) {
       const t = e.t.getTime(); if (t < start || t > end) continue;
       const y = Y(curve.at(t)?.height ?? e.v), x = X(t);
-      s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6"/><text x="${x.toFixed(1)}" y="${(e.type === 'H' ? y + 15 : y - 8).toFixed(1)}" text-anchor="middle">${e.type === 'H' ? 'High' : 'Low'} ${e.v.toFixed(1)} · ${short(e.t)}</text>`;
+      s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6"/><text x="${x.toFixed(1)}" y="${(e.type === 'H' ? y + 14 : y - 7).toFixed(1)}" text-anchor="middle"><tspan class="tg-hk">${e.type}</tspan> ${e.v.toFixed(1)}′ ${short(e.t)}</text>`;
     }
     s += '</g>';
-    el.innerHTML = `<div class="tg-view" style="height:${H}px" role="slider" tabindex="0" aria-label="Tide chart — drag sideways or use the arrow keys to change the time; tap for highs and lows" aria-valuetext="">
+    el.innerHTML = `<div class="tg-view" style="height:${H}px" role="slider" tabindex="0" aria-label="Tide chart — drag sideways or use the arrow keys to change the time" aria-valuetext="">
       <svg class="tg-strip" width="${SW}" height="${H}" viewBox="0 0 ${SW} ${H}" aria-hidden="true">${s}</svg>
       <div class="tg-center" style="height:${base}px" aria-hidden="true"><i class="tg-dot"></i></div>
       <div class="tg-card" style="height:${axis}px" aria-hidden="true"></div>
@@ -81,6 +82,9 @@ export function createTideGraph(el, { onPick }) {
     g = { cond, curve, W, H, base, pxMs, start, end, Y, strip: el.querySelector('.tg-strip'), dot: el.querySelector('.tg-dot'), card: el.querySelector('.tg-card'), view: el.querySelector('.tg-view'),
       minT: Math.max(start + 1, cond.now.getTime()), maxT: Math.min(end, tlEnd) };
     el.classList.toggle('tg-open', open);
+    // high/low labels: each one fades while the time marker passes over it, so the marker, its dot and
+    // a label never overlap (the marker's own height is in the line above the chart)
+    g.hl = [...el.querySelectorAll('.tg-hl text')].map(t => ({ el: t, x: +t.getAttribute('x'), near: false }));
     cancelAnimationFrame(anim); anim = 0; shownT = 0;
   }
 
@@ -107,6 +111,7 @@ export function createTideGraph(el, { onPick }) {
     shownT = t;
     const x = g.W / 2 - (t - g.start) * g.pxMs;
     g.strip.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+    for (const h of g.hl) { const sx = h.x + x, near = Math.abs(sx - g.W / 2) < 42 || sx < 36 || sx > g.W - 36; /* under the marker, or cut by an edge */ if (near !== h.near) { h.near = near; h.el.classList.toggle('tg-near', near); } }
     const s = g.curve.at(t);
     if (!s) { g.dot.style.opacity = '0'; return; }
     g.dot.style.opacity = '';
@@ -154,12 +159,9 @@ export function createTideGraph(el, { onPick }) {
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { const was = drag.active; drag = null; el.classList.remove('tg-drag'); if (was) onPick(new Date(targetT), { dragging: false, end: true }); } });
   let suppress = false;
-  el.addEventListener('click', e => { if (!g || suppress || !e.target.closest('.tg-view')) return; setOpen(!open); });
-  document.addEventListener('pointerdown', e => { if (open && !el.contains(e.target)) setOpen(false); }, true);
 
   el.addEventListener('keydown', e => {
     if (!g) return;
-    if (e.key === 'Escape' && open) { setOpen(false); return; }
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault();
     const step = (e.shiftKey ? 0.25 : 1) * HOUR * (e.key === 'ArrowRight' ? 1 : -1);

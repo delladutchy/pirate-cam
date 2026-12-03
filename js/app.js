@@ -20,8 +20,8 @@ import { forecastDays } from './engine/days.js';
 import { windRelation } from './engine/score.js';
 import { skimRangeFor, snapToSkim } from './engine/skim.js';
 import { spotOutlook, spotDayBest } from './engine/week.js';
-import { createDayCards } from './ui/week.js';
-import { renderSel, renderDir, renderSports, renderStability } from './ui/forecastbar.js';
+import { createDayCards, windowText } from './ui/week.js';
+import { renderSel, renderDir, renderSportSel, renderStability } from './ui/forecastbar.js';
 import { createOceanPanel } from './ui/oceanmetrics.js';
 import { resolveSelection } from './engine/timeline.js';
 import { recommendFor } from './engine/recommend.js';
@@ -53,7 +53,7 @@ enableResilience();
 // the next day's best time so PirateCast, the dock and the score card all show the same day.
 // hidden calibration panel (?calibrate) — loaded only on request, never for normal visitors
 const calib = new URLSearchParams(location.search).has('calibrate') ? import('./ui/calibrate.js').then(m => m.mountCalibrate(document.querySelector('#score'))) : null;
-const state = { wxOpen: false, spotId: null, cam: null, results: {}, selT: null, explicitNow: false, view: 'forecast',
+const state = { sport: ['skim', 'body', 'surf'].includes(prefs.sport) ? prefs.sport : 'skim', spotId: null, cam: null, results: {}, selT: null, explicitNow: false, view: 'forecast',
   graph: { mode: prefs.pirateCast.mode === 'score' ? 'score' : 'waves', range: prefs.pirateCast.range === 'day' ? 'day' : '5d' }, r5: 0 }; // results[spotId] = conditions | 'error'
 
 // ---------- routing ----------
@@ -145,7 +145,7 @@ $('#angles').addEventListener('click', e => { const b = e.target.closest('[data-
 // Now → current scores; a forecast time → each beach's score at that time. The small label at the
 // start of the row says which ("Now" / "Wed 10:15 AM"); tapping it returns to Now.
 function chipHTML(s) {
-  const r = state.results[s.id];
+  const r = viewOf(state.results[s.id]);
   let val = `<span class="sv muted">${r === undefined ? '' : '–'}</span>`;
   if (r && r !== 'error' && r.score.reason !== 'not-configured') {
     const x = sampleAt(r.timeline, state.selT), nt = x.skimmable === false; // night: the score, muted, with a moon
@@ -210,7 +210,38 @@ async function loadSpot(spotId) {
 // state.selT is the exact selected time (null = now). Weather/score come from the nearest
 // real forecast sample (15-min steps from hourly NWS values — nothing is interpolated);
 // the tide, which is a continuous NOAA-predicted curve, follows the exact time.
-function current() { const r = state.results[state.spotId]; return r && r !== 'error' ? r : null; }
+function current() { const r = state.results[state.spotId]; return r && r !== 'error' ? viewOf(r) : null; }
+
+// ---------- sport view: Skim (the Pirate Score) · Body · Surf ----------
+// Display only. Every timeline sample already carries all three ratings (engine/sports.js); choosing
+// Body or Surf shows that sport's EXISTING score wherever the Pirate Score is shown (PirateCast,
+// day cards, beach chips, maps, dock). Nothing is recomputed by a scoring engine; the skim result
+// and everything else (tide, wind, waves, Ocean Metrics) is the same object underneath.
+const views = { body: new WeakMap(), surf: new WeakMap() };
+function viewOf(r) {
+  const k = state.sport;
+  if (!r || r === 'error' || k === 'skim') return r;
+  let v = views[k].get(r);
+  if (v) return v;
+  const pick = x => { const q = x.sports?.[k]; return { ...x, score: q?.score ?? null, label: q?.label ?? null, tone: q?.tone ?? null, confidence: q?.confidence ?? null, reasons: q?.reasons || [], factors: null, weights: null }; };
+  v = Object.create(r);
+  v.timeline = r.timeline.map(pick);
+  const rated = r.score.reason !== 'not-configured' && r.timeline.some(x => x.sports?.[k]);
+  v.score = { ...r.score, ...pick(r.timeline[0]), reason: rated ? r.score.reason : 'not-configured' };
+  v._days = null; v.dayWindows = null; v.sport = k;
+  views[k].set(r, v);
+  return v;
+}
+const viewResults = () => Object.fromEntries(Object.entries(state.results).map(([id, r]) => [id, viewOf(r)]));
+function renderSportBar() {
+  const r = state.results[state.spotId], ok = r && r !== 'error';
+  renderSportSel($('#sportSel'), ok ? sampleAt(r.timeline, state.selT) : null, state.sport);
+}
+$('#sportSel').addEventListener('click', e => {
+  const b = e.target.closest('[data-sport]'); if (!b || b.dataset.sport === state.sport) return;
+  state.sport = prefs.sport = b.dataset.sport;
+  lastDayKey = ''; renderSpotNav(); renderConditions();
+});
 
 /** Days + each day's skim window and DAY'S BEST, computed once per loaded result. The same
  *  spotDayBest feeds the weekly outlook, so a weekly tap lands exactly on PirateCast's BEST.
@@ -260,8 +291,7 @@ function graphRange(r, day) {
 }
 function syncPcControls() {
   for (const b of document.querySelectorAll('[data-pc]')) { const [k, v] = b.dataset.pc.split(':'); b.setAttribute('aria-pressed', state.graph[k] === v); }
-  $('#piratecastPanel').classList.toggle('wx-open', state.wxOpen);
-  $('#pcMore').hidden = !state.wxOpen;
+  $('#piratecastPanel').classList.add('wx-open');   // the hourly weather row is always shown
   $('.wv-legend').hidden = state.graph.mode !== 'waves';
   $('.dg-legend').hidden = state.graph.mode === 'waves';
 }
@@ -272,16 +302,17 @@ document.querySelector('.pc-ctl').addEventListener('click', e => {
   state.graph[k] = v; prefs.pirateCast = state.graph;
   syncPcControls(); lastDayKey = ''; setTime(state.selT, { from: 'view' });
 });
-// the hourly weather row + legend open from the selected-conditions line (collapsed by default)
 $('#pcNow').addEventListener('click', () => setTime(null, { from: 'now' }));
+// the viewed day's best session (the day cards no longer print it): tap to go there
 $('#pcSel').addEventListener('click', e => {
-  const b = e.target.closest('.ps-wx'); if (!b) return;
-  state.wxOpen = !state.wxOpen; syncPcControls(); b.setAttribute('aria-expanded', state.wxOpen);
+  if (!e.target.closest('.ps-best')) return;
+  const r = current(); if (!r) return;
+  const w = r.dayWindows[viewDay(r, state.selT).index]; if (w?.bestT) setTime(w.bestT, { from: 'week' });
 });
 // tide Details: next high and low, phase, source
 $('.tide-more').addEventListener('click', e => {
   const open = $('#tideSummary').hidden; $('#tideSummary').hidden = !open; e.currentTarget.setAttribute('aria-expanded', open);
-  e.currentTarget.textContent = open ? 'Less' : 'Details';
+  e.currentTarget.textContent = open ? 'Hide tide info' : 'Tide info';
 });
 syncPcControls();
 
@@ -307,13 +338,14 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   const tideNow = tideEng && tc ? { ...tideEng, height: tc.height, rising: tc.rising, rateFtHr: tc.rateFtHr } : tideEng;
   const shown = { ...s, tide: tideNow };
   const relation = windRelation(r.spot.profile.shoreFacingDeg, s.wind);
-  const rec = recommendFor(r, raw, t, r.dayWindows[dayNow.index]);
+  const rec = state.sport === 'skim' ? recommendFor(r, raw, t, r.dayWindows[dayNow.index]) : null; // Go/Wait advice is skim's
   updateScore($('#score'), r, shown, { label, isNow: !t, relation, rec, onBackToNow: () => setTime(null, { from: 'back' }) });
   if (calib) calib.then(c => c.update(r, r.timeline[0])); // an observation is of NOW: it stores the forecast for now
   timeDock.show(dockView(r, shown, t, relation));
   renderTideSummary($('#tideNow'), $('#tideSummary'), r, { t: t || r.now, tide: tideNow }, label);
-  renderSel($('#pcSel'), r, shown, { label, mode: state.graph.mode, open: state.wxOpen });
-  renderSports($('#pcSports'), r, shown);
+  const bw = r.dayWindows[dayNow.index];
+  renderSel($('#pcSel'), r, shown, { label, mode: state.graph.mode, best: bw && bw.start && bw.end ? { text: windowText(bw.start, bw.end), score: bw.bestScore, t: bw.bestT } : null });
+  renderSportBar();
   renderStability($('#pcStab'), r, shown);
   renderDir($('#pcDir'), r, shown, relation);
   // the tide chart is one continuous multi-day curve under a fixed centre marker: drags follow
@@ -322,7 +354,7 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   // PirateCast + dock: rebuilt only when what they span changes (day, 5-day window, mode, data) —
   // never while a 5-day drag crosses midnight; otherwise only the marker moves
   const day = dayNow, range = graphRange(r, day);
-  oceanPanel.render(r, raw, t, { isNow: !t, label, range, dragging });   // Ocean Metrics, under the map: same beach, same time, same span
+  oceanPanel.render(state.results[state.spotId], sampleAt(state.results[state.spotId].timeline, t), t, { isNow: !t, label, range, dragging });   // Ocean Metrics, under the map: same beach, same time, same span
   const key = [r.spot.id, state.graph.range === '5d' ? '5d' : day.index, +range.start, +range.end, state.graph.mode, +r.now].join('|');
   if (key !== lastDayKey) { lastDayKey = key; dayGraph.render(r, day, t, range, { mode: state.graph.mode, days: dayInfo(r) }); timeDock.render(r, day, t, range); }
   else { dayGraph.place(t, dragging, day); timeDock.place(t, dragging, day); }
@@ -403,7 +435,7 @@ const timeDock = createTimeDock($('#timedock'), {
 
 function updateMap() {
   const r = current();
-  const data = { spots, results: state.results, spotId: state.spotId, t: state.selT, label: r ? timeLabel(state.selT, r) : 'Now' };
+  const data = { spots, results: viewResults(), spotId: state.spotId, t: state.selT, label: r ? timeLabel(state.selT, r) : 'Now' };
   oceanMap.update(data);
   windMap.update(data);
 }
@@ -416,14 +448,14 @@ function fadeIn(...els) {
 }
 
 function renderConditions(spotSwitch = false) {
-  const r = state.results[state.spotId];
+  const r = viewOf(state.results[state.spotId]);
   const spot = spotById(state.spotId);
   document.body.dataset.state = r === undefined ? 'loading' : r === 'error' ? 'error' : 'ready';
   syncFavorite();
   if (r === undefined || r === 'error') {
     $('#score').className = 'score';
     $('#score').innerHTML = r === 'error' ? '<p class="na">Conditions temporarily unavailable</p>' : '<p class="na loading">Loading conditions…</p>';
-    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcSports', '#pcDir', '#tideNow']) $(id).innerHTML = ''; $('#pcStab').hidden = true; oceanPanel.reset();
+    for (const id of ['#tideSummary', '#tideGraph', '#dayGraph', '#pcSel', '#pcDir', '#tideNow']) $(id).innerHTML = ''; renderSportBar(); $('#pcStab').hidden = true; oceanPanel.reset();
     tideGraph.reset();
     timeDock.refresh();
     return;

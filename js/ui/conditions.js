@@ -54,7 +54,7 @@ export function mountScore(el, cond) {
       <div class="f"><span class="fk">Tide</span><span class="fv"><span data-f="tide">–</span></span></div>
       <div class="f"><span class="fk">Air</span><span class="fv"><span data-f="air">–</span></span></div>
     </div>
-    <details class="why"><summary>Details</summary>
+    <details class="why"><summary>Score details</summary>
       <p class="rec"><b class="rec-h"></b> <span class="rec-s"></span></p>
       <dl class="more"></dl>
       ${notCfg ? '' : '<div class="factors"></div><p class="why-h">Why this score</p><ul></ul>'}
@@ -150,18 +150,14 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
   if (hasDir) rotateTo(arrow, s.wind.fromDeg + 180); // arrow shows where the wind blows
 }
 
-// ---------- tide: one compact line + Details (follows the selection) ----------
-/** head: "Tide · 3.3 ft ↓"; details: the next high and low (times, heights), the phase and rate,
- *  and where the prediction comes from. */
+// ---------- tide: one line above the chart + Details (follows the selection) ----------
+/** head: "Tide 3.3 ft ↓ Falling" — the selected height and direction (the chart marks the highs and
+ *  lows, so they aren't repeated here); details: the technical part — rate, source, datum. */
 export function renderTideSummary(head, details, cond, s, label) {
   if (!cond.tide || !s.tide) { head.innerHTML = '<span class="muted">Tide unavailable</span>'; details.innerHTML = ''; return; }
-  head.innerHTML = `Tide <i>·</i> <b>${s.tide.height.toFixed(1)} ft ${s.tide.rising ? '↑' : '↓'}</b>`;
-  const nh = cond.tide.nextHigh(s.t), nl = cond.tide.nextLow(s.t);
-  const ev = (k, e) => (e ? `<div><div class="k">Next ${k}</div><div class="v">${time(e.t)}</div><div class="s">${ft(e.v)}</div></div>` : '');
-  const order = nh && nl && nl.t < nh.t ? [['low', nl], ['high', nh]] : [['high', nh], ['low', nl]];
-  const rate = Number.isFinite(s.tide.rateFtHr) ? ` · ${Math.abs(s.tide.rateFtHr).toFixed(1)} ft/hr` : '';
-  details.innerHTML = `<div><div class="k">${label && label !== 'Now' ? esc(label) : 'Now'}</div><div class="v">${s.tide.height.toFixed(1)} ft</div><div class="s">${s.tide.rising ? 'Rising' : 'Falling'}${rate}</div></div>${order.map(([k, e]) => ev(k, e)).join('')}`
-    + `<p class="tide-src">NOAA tide predictions · ${esc(cond.spot.sources?.tideName || 'NOAA CO-OPS')} · heights above MLLW</p>`;
+  head.innerHTML = `<span class="th-k">Tide</span> <b>${s.tide.height.toFixed(1)} ft</b> <span class="th-d">${s.tide.rising ? '↑ Rising' : '↓ Falling'}</span>`;
+  const rate = Number.isFinite(s.tide.rateFtHr) ? `${s.tide.rising ? 'Rising' : 'Falling'} ${Math.abs(s.tide.rateFtHr).toFixed(1)} ft/hr${label && label !== 'Now' ? ` at ${esc(label)}` : ''} · ` : '';
+  details.innerHTML = `<p class="tide-src">${rate}NOAA tide predictions · ${esc(cond.spot.sources?.tideName || 'NOAA CO-OPS')} · heights above MLLW (mean lower low water)</p>`;
 }
 
 // ---------- details (current observations; secondary) ----------

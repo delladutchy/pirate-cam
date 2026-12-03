@@ -17,6 +17,9 @@ export const prefs = {
   /** PirateCast view: { mode: 'score'|'waves', range: 'day'|'5d' } */
   get pirateCast() { try { return JSON.parse(get('pirateCast') || '{}') || {}; } catch { return {}; } },
   set pirateCast(o) { set('pirateCast', JSON.stringify(o)); },
+  /** Which rating the page shows: 'skim' (the Pirate Score, default) | 'body' | 'surf' */
+  get sport() { const v = get('sport'); return v === 'body' || v === 'surf' ? v : 'skim'; },
+  set sport(v) { set('sport', v === 'body' || v === 'surf' ? v : null); },
   get mapMode() { return get('mapMode'); },
   set mapMode(m) { set('mapMode', m); },
   /** Which map shares the map area: 'ocean' (the advanced Ocean map — the default) | 'wind' */

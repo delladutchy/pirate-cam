@@ -1,9 +1,10 @@
 // PirateCast's compact readouts for the shared selected time, directly under the graph:
 //  · the selected-conditions line — "8.7 · Very Good · Fri 12 PM" (PirateCast) or
-//    "Clean · 2.4 ft · Fri 12 PM" (Waves), colour-coded, a moon at night, and the hour's
-//    weather (icon + temperature), which also opens the hourly weather row;
-//  · a small compass: the beach's shoreline (land shaded), where the wind and the waves come
-//    from, with the two readings beside it.
+//    "Clean · 2.4 ft · Fri 12 PM" (Waves), colour-coded, a moon at night (the hourly weather
+//    row under the graph is always shown);
+//  · Conditions: a small compass (the beach's shoreline, land shaded; where the wind and the
+//    waves come from) with the wind and wave readings — the environment, not the score;
+//  · the sport control above the camera: Skim · Body · Surf with each rating at the selected time.
 // Display only: everything comes from the app's selected sample. Missing values stay missing.
 import { compass, esc, MOON } from './format.js';
 import { conditionText } from '../engine/weather.js';
@@ -14,10 +15,10 @@ import { sizeWords } from '../engine/surf.js';
 import { stabilityLine } from './stability.js';
 
 const title = w => (w || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-const CHEV = '<svg class="ps-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-/** s: the selected sample (with .night); label: "Now" / "Fri 12 PM"; mode: 'score' | 'waves'; open: hourly row shown */
-export function renderSel(el, cond, s, { label, mode, open }) {
+/** s: the selected sample (with .night); label: "Now" / "Fri 12 PM"; mode: 'score' | 'waves';
+ *  best: the viewed day's best session { text: "10a–2p", score } or null — a button that jumps to it */
+export function renderSel(el, cond, s, { label, mode, best = null }) {
   let main;
   if (mode === 'waves') {
     const q = surfaceQuality(cond.spot.profile?.shoreFacingDeg ?? null, s.wind, s.waves);
@@ -26,13 +27,9 @@ export function renderSel(el, cond, s, { label, mode, open }) {
   } else if (cond.score.reason === 'not-configured') main = '<span class="ps-na">Not rated yet</span>';
   else if (s.score == null) main = `<span class="ps-na">${s.missing?.includes('waves') ? 'No wave data' : 'No data'}</span>`;
   else main = `<b class="ps-v tone-${s.tone}${s.confidence === 'low' ? ' low' : ''}">${s.score.toFixed(1)}</b><i>·</i><span class="tone-${s.tone} ps-l">${esc(title(s.label))}</span>`;
-  const cond0 = conditionText(s.sky, s.wx), night = s.daylight === false;
-  const wx = cond0 || Number.isFinite(s.airF)
-    ? `${wxIcon(night && cond0 ? cond0.replace(/Sunny/, 'Clear') : cond0, night)}<b>${Number.isFinite(s.airF) ? Math.round(s.airF) + '°' : '–'}</b>`
-    : '<span class="ps-na">Weather</span>';
   el.className = `pc-sel${s.night ? ' night' : ''}`;
   el.innerHTML = `<span class="ps-main">${main}<i>·</i><span class="ps-t">${esc(label)}</span>${s.night ? `<span class="ps-moon">${MOON}</span>` : ''}</span>`
-    + `<button type="button" class="ps-wx" aria-expanded="${open}" aria-controls="pcMore" aria-label="Hourly weather and legend">${wx}${CHEV}</button>`;
+    + (best ? `<button type="button" class="ps-best" aria-label="Best session ${esc(best.text)}, ${best.score.toFixed(1)} — show it"><span>Best</span> ${esc(best.text)}</button>` : '');
 }
 
 const REL = { offshore: 'offshore', 'cross-shore': 'cross-shore', onshore: 'onshore', calm: 'calm' };
@@ -50,11 +47,16 @@ export function renderDir(el, cond, s, relation) {
     <circle class="cp-ring" cx="${C}" cy="${C}" r="${R}"/>${land}<text class="cp-n" x="${C}" y="8.5" text-anchor="middle">N</text>
     ${hasV ? arrow(v.fromDeg, 'cp-wave', 2 * R - 8) : ''}${hasW ? arrow(w.fromDeg, `cp-wind rel-${relation || 'none'}`, 2 * R - 4) : ''}</svg>`;
   const windTxt = w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${compass(w.fromDeg)} ${Math.round(w.mph)} mph`) : '–';
-  const waveTxt = v && Number.isFinite(v.ft) ? `${Number.isFinite(v.fromDeg) ? compass(v.fromDeg) + ' ' : ''}${v.ft.toFixed(1)} ft${v.periodS ? ` @ ${Math.round(v.periodS)}s` : ''}` : '–';
   const words = v && v.kind === 'breaking' && Number.isFinite(v.ft) ? sizeWords(v.ft) : '';
-  el.innerHTML = `${svg}<div class="pc-dirtx">
-    <div class="pd-w"><i class="pd-sw wind rel-${relation || 'none'}"></i><b>${windTxt}</b>${relation && relation !== 'calm' && hasW ? `<span class="pd-rel rel-${relation}">${REL[relation]}</span>` : ''}</div>
-    <div class="pd-v"><i class="pd-sw wave"></i><b>${waveTxt}</b>${words ? `<span class="pd-size">${esc(words)}</span>` : ''}</div></div>`;
+  // the environment at the selected time — wind (with its direction to this beach) and waves (height,
+  // period, direction). Display only: these readings feed the ratings exactly as before.
+  const gust = w && Number.isFinite(w.gustMph) && Number.isFinite(w.mph) && w.gustMph >= w.mph + 3 ? `gusts ${Math.round(w.gustMph)}` : '';
+  const wsub = [relation && relation !== 'calm' && hasW ? REL[relation] : '', gust].filter(Boolean).join(' · ');
+  const vh = v && Number.isFinite(v.ft) ? `${v.ft.toFixed(1)} ft` : '–', vp = v && v.periodS ? `${Math.round(v.periodS)} s` : '';
+  const vsub = [hasV ? compass(v.fromDeg) : '', words].filter(Boolean).join(' · ');
+  el.innerHTML = `${svg}<dl class="pc-env">
+    <div class="pe pe-w"><dt><i class="pd-sw wind rel-${relation || 'none'}"></i>Wind</dt><dd><b>${windTxt}</b>${wsub ? `<span class="pe-s rel-${relation}">${esc(wsub)}</span>` : ''}</dd></div>
+    <div class="pe pe-v"><dt><i class="pd-sw wave"></i>Waves</dt><dd><b>${vh}</b>${vp ? `<span class="pe-p">${vp}</span>` : ''}${vsub ? `<span class="pe-s">${esc(vsub)}</span>` : ''}</dd></div></dl>`;
 }
 
 /** The three ratings for the selected time — Skim (the Pirate Score) · Body · Surf — with the best
@@ -79,4 +81,16 @@ export function renderStability(el, cond, s) {
   el.hidden = !line;
   el.className = `pc-stab${line ? ' st-' + line.cls : ''}`;
   el.textContent = line ? line.text : '';
+}
+
+/** The sport control (above the camera): Skim · Body · Surf, each with its rating at the selected
+ *  time (s: the selected raw sample with .sports, or null while loading). Choosing one changes which
+ *  existing score the page shows; the best sport right now gets a small dot. */
+export function renderSportSel(el, s, sport) {
+  const r = s?.sports || null;
+  el.innerHTML = SPORTS.map(x => {
+    const q = r?.[x.key], best = r?.best?.sport === x.key;
+    return `<button type="button" data-sport="${x.key}" aria-pressed="${x.key === sport}" aria-label="${x.long}${q ? ' ' + q.score.toFixed(1) : ''}${best ? ', best right now' : ''}">`
+      + `${x.key === 'body' ? 'Bodyboard' : x.name}${q ? `<b class="tone-${q.tone}">${q.score.toFixed(1)}</b>` : ''}${best ? '<i class="sp-best" aria-hidden="true"></i>' : ''}</button>`;
+  }).join('');
 }

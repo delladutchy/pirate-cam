@@ -68,7 +68,7 @@ export function createDayCards(el, { onPick }) {
       return `<button type="button" class="pd-day tone-${b.w.tone}${on}${low ? ' low' : ''}${isTop ? ' top' : ''}" data-wday="${i}" aria-label="${esc(aria)}" aria-pressed="${sel === i}">`
         + `<span class="pd-dn">${label}${i === 0 && live ? '<i class="pd-live" aria-hidden="true"></i>' : ''}${isTop ? '<i class="pd-star" aria-hidden="true">★</i>' : ''}</span>`
         + `<b class="pd-sc">${b.w.bestScore.toFixed(1)}</b>`
-        + `<span class="pd-ln pd-wv">${waves}</span><span class="pd-ln pd-wd">${wind}</span><span class="pd-ln pd-win">${win}</span></button>`;
+        + `<span class="pd-ln pd-wv">${waves}</span><span class="pd-ln pd-wd">${wind}</span></button>`; // the best time is in the label (aria) and the graph
     }).join('');
     mark(sel, live);
   }
