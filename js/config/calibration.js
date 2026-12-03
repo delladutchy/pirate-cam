@@ -12,6 +12,8 @@ export const SHARED_CALIBRATION = {
   // also scaled height by an aimed share. Under the corrected pipeline the same case implies ~0.3
   // with NWPS total height and ~0.55 with NWPS / buoy swell height: UNVALIDATED — calibrate with
   // height observations before trusting absolute surf heights (it scales every beach and sport).
+  // Approach V2 (wave pipeline 2.2.0) feeds K the arriving-swell height it was fitted with: the 11-28 case
+  // itself is unchanged, and over 12-01 → 12-03 the approach ran 0.82 × buoy 44084's onshore swell (median).
   surfHeightK: 0.55,
   // Rain: a continuous deduction by chance of rain (%), every sport (replaces 40 % / 70 % steps).
   rain: [[30, 0], [50, 0.6], [80, 1.5], [100, 1.8]],

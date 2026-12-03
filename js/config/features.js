@@ -30,6 +30,14 @@ export const FEATURE_DEFAULTS = {
   // out of the core score until their predictive value is shown). Always computed in SHADOW: shown,
   // archived per hour (anomalyV2Ft) and used for confidence notes, so its effect on skim can be validated.
   waterLevelV2: { value: false, status: 'shadow', note: 'better water-level forecast (chronological holdout: 55 % less error at leads 1–72 h); effect on skim accuracy not yet shown' },
+  // approach height (wave pipeline 2.2.0): SWAN's HSWELL counts only energy below 0.1 Hz (periods > 10 s; SWAN
+  // user manual, QUANTITY fswell default 0.1 Hz), so arriving 6–10 s swell was missing (archive 11-30T22 → 12-03T12:
+  // HSWELL 0.19–0.36 × buoy 44084 while NWPS total ran 1.07 ×). ON: approach = max(HSWELL, NWPS total ×
+  // √(arriving-swell share of the GFS-Wave energy)) — local, short-period, wind-forced and outgoing fields
+  // excluded; nothing added when the nearshore peak is wind sea (engine/surf.js arrivingSwellFt).
+  // OFF = the 2.1.0 behaviour. Disable with ?ff=-approachV2 (one browser) or value: false here (everyone).
+  // `historical: false` = the value for archived forecasts issued before this flag existed (exact replay).
+  approachV2: { value: true, historical: false, status: 'validated-limited', note: '2026-12-03 audit: 54-h archive replay, approach vs buoy onshore swell; approved conditionally by Jeff 2026-12-03' },
   // session-window stability classes and explanations (never change a score)
   windowStability: { value: true, status: 'experimental', note: 'thresholds are judgement; archived for validation' },
 };
@@ -42,6 +50,12 @@ export function feature(name) {
 }
 export function setFeatureOverrides(o = {}) { overrides = {}; for (const [k, v] of Object.entries(o)) if (k in FEATURE_DEFAULTS) overrides[k] = v; return activeFeatures(); }
 export function activeFeatures() { return Object.fromEntries(Object.keys(FEATURE_DEFAULTS).map(k => [k, feature(k)])); }
+/** The flag set an archived forecast was issued with: its recorded flags; flags added since then take their
+ *  `historical` value (the behaviour before the flag existed), else today's default. For exact replay. */
+export function issuedFeatures(recorded) {
+  const r = recorded && typeof recorded === 'object' ? recorded : {};
+  return Object.fromEntries(Object.entries(FEATURE_DEFAULTS).map(([k, d]) => [k, k in r ? r[k] : 'historical' in d ? d.historical : d.value]));
+}
 /** Parse "?ff=skimSingleEnergy,-windBlend,skimReachMode=index". */
 export function parseFeatureParam(s) {
   const o = {};

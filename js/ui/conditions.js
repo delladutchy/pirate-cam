@@ -160,7 +160,7 @@ export function renderTideSummary(head, details, cond, s, label) {
 }
 
 // ---------- details (current observations; secondary) ----------
-const APPROACH = { swell: 'swell (NOAA NWPS)', estimated: 'swell estimated (NWPS split missing)', total: 'no swell split — total height' };
+const APPROACH = { swell: 'swell (NOAA NWPS)', estimated: 'swell estimated (NWPS split missing)', total: 'no swell split — total height', 'swell+': 'arriving swell incl. 6–10 s (NWPS total × swell share; NWPS SWELL alone counts only > 10 s)' };
 const BUOY_NAME = '44084';
 export function renderDetails(el, cond) {
   const c = cond.current, src = cond.spot.sources;

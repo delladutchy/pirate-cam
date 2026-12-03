@@ -43,7 +43,7 @@ export const STALE_RUN_H = 13;          // PHI runs every 6 h and posts ~4 h lat
 const CYCLES = ['18', '12', '06', '00'];
 const RUN_RE = /^\d{8}(00|06|12|18)$/;
 
-export const VARS = { 3: 'hs', 11: 'tp', 10: 'dp', 8: 'hsw' }; // discipline 10, category 0 (8 = total swell height: Hs minus the local wind sea)
+export const VARS = { 3: 'hs', 11: 'tp', 10: 'dp', 8: 'hsw' }; // discipline 10, category 0 (8 = SWAN HSWELL: height of the energy below 0.1 Hz, i.e. periods > 10 s — a frequency cutoff, NOT a wind-sea split; 6–10 s swell is not in it. See js/engine/surf.js approach V2)
 export const M_TO_FT = 3.28084;
 
 export const runTime = run => Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8), +run.slice(8, 10));

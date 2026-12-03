@@ -118,7 +118,7 @@ export function buildConditions(spot, data, now = new Date()) {
   const modelWaves = t => {
     let w = nw ? nw.at(spot.id, t) : null;
     if (w && correction?.status === 'ok' && t >= now - 15 * MIN) w = applyCorrection(w, correction.factorsFor(node, t));
-    return w ? toBreaking(w, data.swell ? data.swell.at(t) : null, facing) : null;
+    return w ? toBreaking(w, data.swell ? data.swell.at(t) : null, facing, windAt(t)) : null;
   };
   const nwsWaves = f => (f.waveFt != null ? { ft: f.waveFt, periodS: null, fromDeg: null, source: 'fcst' } : null);
   const waveAt = (t, f) => (usesNwps ? modelWaves(t) : nwsWaves(f));

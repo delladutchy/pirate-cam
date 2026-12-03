@@ -27,9 +27,11 @@ const runTime = run => Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.sli
  * Rows give only day-of-month and hour; months/years roll over from the cycle date.
  */
 export function parseBulletin(text, maxFh = MAX_FH) {
-  const cyc = /Cycle\s*:\s*(\d{8})\s+(\d{2})/.exec(text);
+  // NOAA writes the cycle hour unpadded for 00Z and 06Z ("Cycle    : 20261203  0 UTC"); requiring two digits
+  // rejected every 00Z / 06Z bulletin, so the app fell back to the previous day's 12Z / 18Z run (2026-12-03 audit).
+  const cyc = /Cycle\s*:\s*(\d{8})\s+(\d{1,2})\s*UTC/.exec(text);
   if (!cyc) throw new Error('no cycle');
-  const run = cyc[1] + cyc[2], t0 = runTime(run);
+  const run = cyc[1] + cyc[2].padStart(2, '0'), t0 = runTime(run);
   let y = +run.slice(0, 4), m = +run.slice(4, 6) - 1, lastDay = +run.slice(6, 8);
   const hours = [];
   for (const line of text.split('\n')) {

@@ -427,3 +427,12 @@ test('NOAA outage: hanging CO-OPS requests time out and the forecasts (unrecover
   assert.equal(out.status, 'partial');
   const order = Object.keys(out.steps); assert.ok(order.indexOf('forecasts') < order.indexOf('coops') && order.indexOf('forecasts') < order.indexOf('buoyBulk:44084'), 'forecasts run before the observation steps');
 });
+
+test('replay as issued: flags added after a record was issued take their historical value (old scores stay reproducible)', async () => {
+  const { issuedFeatures, FEATURE_DEFAULTS } = await import('../js/config/features.js');
+  const before = Object.fromEntries(Object.entries(FEATURE_DEFAULTS).filter(([k]) => k !== 'approachV2').map(([k, d]) => [k, d.value]));
+  const f = issuedFeatures(before);
+  assert.equal(f.approachV2, false, 'records from before wave pipeline 2.2.0 replay without approach V2');
+  assert.equal(issuedFeatures({ ...before, approachV2: true }).approachV2, true, 'records issued with it replay with it');
+  assert.equal(issuedFeatures({ ...before, skimSingleEnergy: true }).skimSingleEnergy, true, 'recorded values win');
+});

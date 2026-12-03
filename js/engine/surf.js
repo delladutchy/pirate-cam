@@ -14,13 +14,13 @@
 //                      beach) — used for peel, closeout and longshore geometry only, never to scale
 //                      height again.
 // Every value carries what it is: model, derived estimate or empirical proxy.
-import { FT, komarGaughanM, wavePowerKW, energyPeriodFromPeak, angDiff } from './physics.js';
-import { SHARED_CALIBRATION, ENERGY_PERIOD_CALIBRATION as TE } from '../config/calibration.js';
+import { FT, komarGaughanM, wavePowerKW, energyPeriodFromPeak, angDiff, G } from './physics.js';
+import { SHARED_CALIBRATION, ENERGY_PERIOD_CALIBRATION as TE, SPECTRUM_CALIBRATION } from '../config/calibration.js';
 import { feature } from '../config/features.js';
 
 export const SHELF_K = SHARED_CALIBRATION.surfHeightK; // kept name: the one surf-height tuning knob
 /** Wave-input pipeline version (approach height, fallback, buoy correction), stored with observations. */
-export const WAVE_PIPELINE_VERSION = '2.1.0'; // 2.1: hybrid buoy blend, measured / regime-dependent energy period, short-period local sea
+export const WAVE_PIPELINE_VERSION = '2.2.0'; // 2.2: approach V2 (arriving 6–10 s swell, flag approachV2); 2.1: hybrid buoy blend, measured / regime-dependent energy period, short-period local sea
 
 export function breakerHeightM(hsM, periodS, k = SHELF_K) { return k * komarGaughanM(hsM, periodS); }
 
@@ -57,6 +57,40 @@ export function sizeWords(ft) {
     : ft < 4 ? 'waist to chest' : ft < 5.5 ? 'chest to head' : ft < 7 ? 'head high' : 'overhead';
 }
 
+const MPH_MS = 0.44704;
+const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));   // 0 at a, 1 at b (either order)
+/** Wave age ratio x = factor · U · cos(wind vs waves) / c_p: x ≥ 1 is locally forced wind sea
+ *  (SPECTRUM_CALIBRATION, Hanson & Phillips); null without wind. */
+export function windSeaRatio(periodS, fromDeg, wind, cfg = SPECTRUM_CALIBRATION) {
+  if (!wind || !Number.isFinite(wind.mph) || !Number.isFinite(wind.fromDeg) || !Number.isFinite(periodS) || !Number.isFinite(fromDeg) || !(periodS > 0)) return null;
+  const cp = G * periodS / (2 * Math.PI), uc = wind.mph * MPH_MS * Math.cos(angDiff(wind.fromDeg, fromDeg) * Math.PI / 180);
+  return cfg.windSeaFactor * uc / cp;
+}
+/** Swell weight of a wave system, 0…1. Never above the app's existing hard rules — 0 wherever they say
+ *  "not arriving swell" — and smooth on the swell side so no input causes a step in the approach height:
+ *  wave age (0 at x ≥ 1, 1 at x ≤ 0.7), period (0 at ≤ minSwellPeriodS, 1 at 1.5 s above), direction
+ *  (0 at ≥ 90° off the shore normal, 1 within 60°: oblique swell also loses height to refraction). */
+export function swellWeight(periodS, fromDeg, wind, facing, cfg = SPECTRUM_CALIBRATION) {
+  const x = windSeaRatio(periodS, fromDeg, wind, cfg), wAge = x == null ? 1 : ramp(x, 1, 0.7);
+  const minT = feature('localSeaPeriodRule') && Number.isFinite(cfg.minSwellPeriodS) ? cfg.minSwellPeriodS : 0;
+  const wT = minT > 0 ? ramp(periodS, minT, minT + 1.5) : 1;
+  const wDir = Number.isFinite(facing) ? ramp(angDiff(fromDeg, facing), 90, 60) : 1;
+  // the weight applies to ENERGY; squared ramps make the height (∝ √energy) change linearly across each edge
+  return (wAge * wT * wDir) ** 2;
+}
+/** Approach V2: NWPS total × √(swell-weighted share of the offshore GFS-Wave energy) — see toBreaking.
+ *  Hs² adds over wave fields (Hm0 = 4√m0), so an energy share s is √s of the height.
+ *  → { ft, nodeWeight } or null. nodeWeight = swell weight of the NWPS nearshore peak itself (onshore
+ *  chop / storms → 0: nothing is added). GFS-Wave '*' (locally generated) fields count 0. */
+export function arrivingSwell(waves, parts, facing, wind = null, cfg = SPECTRUM_CALIBRATION) {
+  if (!parts || !parts.length || !Number.isFinite(waves.ft) || !Number.isFinite(facing)) return null;
+  const E = parts.reduce((a, q) => a + q.hsM * q.hsM, 0);
+  if (!(E > 0)) return null;
+  const sw = parts.reduce((a, q) => a + (q.local ? 0 : swellWeight(q.periodS, q.fromDeg, wind, facing, cfg)) * q.hsM * q.hsM, 0);
+  const xn = windSeaRatio(waves.periodS, waves.fromDeg, wind, cfg);
+  return { ft: waves.ft * Math.sqrt(sw / E), share: sw / E, nodeWeight: xn == null ? 1 : ramp(xn, 1, 0.7) };  // nodeWeight blends heights: linear
+}
+
 /**
  * waves: the NWPS sample { ft (Hs), swellFt?, periodS (Tp), fromDeg, source: 'model', ... }.
  * parts: GFS-Wave fields for that hour ([{ hsM, periodS, fromDeg }]) or null; facing: beach normal.
@@ -64,7 +98,7 @@ export function sizeWords(ft) {
  *   approachKind ('swell' | 'total'), te, teApprox, powerKW (deep-water approx), geometry.
  * Non-model samples (the NWS surf-zone height for unrated beaches) are returned unchanged.
  */
-export function toBreaking(waves, parts, facing) {
+export function toBreaking(waves, parts, facing, wind = null) {
   if (!waves || waves.source !== 'model' || !Number.isFinite(waves.ft)) return waves;
   // Approach height, in order of preference (every value says which it is):
   //  'swell'     NWPS SWELL at the node (model)
@@ -77,6 +111,17 @@ export function toBreaking(waves, parts, facing) {
   if (!swell && parts && parts.length) {
     const E = parts.reduce((a, q) => a + q.hsM * q.hsM, 0), nl = parts.filter(q => !q.local).reduce((a, q) => a + q.hsM * q.hsM, 0);
     if (E > 0) { approachFt = waves.ft * Math.sqrt(nl / E); approachKind = 'estimated'; }
+  } else if (swell && feature('approachV2') && parts && parts.length && Number.isFinite(facing)) {
+    // HSWELL is SWAN's < 0.1 Hz energy only (periods > 10 s): it misses 6–10 s swell. Approach V2 adds the
+    // part of the model total that is arriving swell: total × √(energy share), because Hs² is additive over
+    // wave fields (Hm0 = 4√m0). A field counts as swell only where the app's existing rules allow — not
+    // flagged locally generated by GFS-Wave ('*'), not short-period local sea (≤ minSwellPeriodS), not wind
+    // sea by the wave-age criterion with the beach's own wind (1.5·U·cosΔθ ≥ c_p, as for the buoy), heading
+    // toward the beach — with smooth weights on the swell side (swellWeight), so nothing steps. When the
+    // nearshore peak itself is wind-forced (onshore chop, storms) nothing is added (nodeWeight 0).
+    // HSWELL is kept as the floor: never below the old value, never above the NWPS total, no double counting.
+    const a = arrivingSwell(waves, parts, facing, wind);
+    if (a && a.ft > approachFt && a.nodeWeight > 0) { approachFt += (a.ft - approachFt) * a.nodeWeight; approachKind = 'swell+'; }
   }
   const approachHsM = approachFt / FT;
   const T = waves.periodS;

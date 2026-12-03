@@ -145,3 +145,70 @@ test('/api/swell finds the newest posted bulletin (today, then yesterday; never 
   const none = await latestBulletin(Date.UTC(2026, 10, 28, 13, 30), async () => ({ ok: false }));
   assert.equal(none, null);
 });
+
+// 2026-12-03 audit: NOAA pads the cycle hour with a space for 00Z / 06Z ("Cycle    : 20261203  0 UTC");
+// the parser used to require two digits, so every 00Z and 06Z run was skipped (production served 18Z of the
+// day before until ~17:30Z). Header and rows below are the real 2026-12-03 00Z / 06Z bulletin lines for 44009.
+test('GFS-Wave bulletins with an unpadded 00Z / 06Z cycle hour are parsed (not skipped)', async () => {
+  const { parseBulletin, latestBulletin } = await import('../api/swell.js');
+  const b00 = '  Location : 44009      (38.46N  74.70W)\n  Model    : spectral resolution for points\n  Cycle    : 20261203  0 UTC\n |  3  0 | 0.40  1   |   0.37  6.4 326 |                 |\n';
+  const b06 = '  Location : 44009      (38.46N  74.70W)\n  Cycle    : 20261203  6 UTC\n |  3  6 | 0.37  2   |   0.27  6.1 331 |   0.24  7.5 303 |\n';
+  const a = parseBulletin(b00), b = parseBulletin(b06);
+  assert.equal(a.run, '2026120300'); assert.equal(a.runTime, '2026-12-03T00:00:00.000Z'); assert.equal(a.hours[0][0], 0);
+  assert.equal(b.run, '2026120306'); assert.equal(b.hours[0][1].length, 2);
+  // the newest posted run wins: at 10:51Z on 12-03 the 06Z run is not posted yet, 00Z is → 00Z (was: 12-02 18Z)
+  const posted = { '2026120300': b00 };
+  const f = async u => { const m = /gfs\.(\d{8})\/(\d{2})\//.exec(u); const t = posted[m[1] + m[2]]; return t ? new Response(t) : new Response('', { status: 404 }); };
+  const got = await latestBulletin(Date.parse('2026-12-03T10:51:00Z'), f);
+  assert.equal(got.run, '2026120300');
+});
+
+// 2026-12-03 audit — approach V2 (flag approachV2, ON by default since wave pipeline 2.2.0): SWAN HSWELL is
+// the < 0.1 Hz energy only, so 6–10 s swell was missing from the approach height. 2026-12-03 11Z Dewey: NWPS
+// total 1.0 ft, HSWELL 0.23 ft, buoy 44084 measured 0.37 m of onshore swell, GFS-Wave one 0.35 m 6.5 s field
+// from 149° (not flagged local), wind 2.7 mph.
+test('approach V2: max(HSWELL, total × √arriving-swell share); flag can be switched off', async () => {
+  const { setFeatureOverrides } = await import('../js/config/features.js');
+  const w = { ft: 1.0, swellFt: 0.23, periodS: 7.2, fromDeg: 145, source: 'model' }, calm = { mph: 2.7, fromDeg: 192 };
+  const parts = [{ hsM: 0.35, periodS: 6.5, fromDeg: 149, local: false }];
+  const on = toBreaking(w, parts, 100, calm);
+  assert.equal(on.approachKind, 'swell+'); assert.ok(Math.abs(on.approachHsM - 1.0 / FT) < 1e-9, 'all offshore energy is arriving swell');
+  setFeatureOverrides({ approachV2: false });
+  try { const off = toBreaking(w, parts, 100, calm); assert.equal(off.approachKind, 'swell'); assert.ok(Math.abs(off.approachHsM - 0.23 / FT) < 1e-9, 'off = the 2.1.0 behaviour'); }
+  finally { setFeatureOverrides({}); }
+  // energy → height: Hs² adds over fields, so a share s of the energy is √s of the height (not s)
+  const half = toBreaking(w, [{ hsM: 0.3, periodS: 8, fromDeg: 110, local: false }, { hsM: 0.3, periodS: 6, fromDeg: 280, local: false }], 100, calm);
+  assert.ok(Math.abs(half.approachHsM - (1.0 / FT) * Math.SQRT1_2) < 1e-9, 'half the energy heading in → 0.707 × the height');
+  // excluded: GFS '*' local fields, short-period (< 5 s) fields, fields heading out to sea
+  const mixed = toBreaking(w, [{ hsM: 0.3, periodS: 6.5, fromDeg: 149, local: false }, { hsM: 0.3, periodS: 6, fromDeg: 120, local: true }, { hsM: 0.3, periodS: 4, fromDeg: 120, local: false }, { hsM: 0.3, periodS: 7, fromDeg: 280, local: false }], 100, calm);
+  assert.ok(Math.abs(mixed.approachHsM - (1.0 / FT) * 0.5) < 1e-9);
+  // never above the model total, never below HSWELL (no double counting: max, not sum)
+  for (const p of [parts, [{ hsM: 2, periodS: 12, fromDeg: 100, local: false }]]) { const b = toBreaking(w, p, 100, calm); assert.ok(b.approachHsM <= 1.0 / FT + 1e-12 && b.approachHsM >= 0.23 / FT - 1e-12); }
+  // 11-28 Bethany (K's calibration case): HSWELL above the estimate → unchanged
+  const nov28 = toBreaking({ ft: 0.70 * FT, swellFt: 0.35 * FT, periodS: 9.9, fromDeg: 151, source: 'model' },
+    [{ hsM: 1.07, periodS: 4.4, fromDeg: 282, local: true }, { hsM: 0.88, periodS: 7.7, fromDeg: 200, local: false }, { hsM: 0.44, periodS: 9.5, fromDeg: 98, local: false }], 100, { mph: 11.9, fromDeg: 270 });
+  assert.equal(nov28.approachKind, 'swell'); assert.ok(Math.abs(nov28.approachHsM - 0.35) < 1e-9);
+});
+
+test('approach V2 never turns wind chop into swell: onshore wind sea and storms add nothing', () => {
+  // nearshore peak wind-forced (c_p(6 s) = 9.4 m/s < 1.5 · 20 mph onshore = 13.4 m/s): keep HSWELL
+  const chop = toBreaking({ ft: 3.0, swellFt: 0.4, periodS: 6, fromDeg: 95, source: 'model' }, [{ hsM: 0.9, periodS: 6, fromDeg: 100, local: false }], 100, { mph: 20, fromDeg: 95 });
+  assert.equal(chop.approachKind, 'swell');
+  // nor-easter: 25 mph onshore, 9 s peak (c_p 14 m/s < 16.8) — HSWELL only (the 2.1.0 value)
+  const storm = toBreaking({ ft: 9.0, swellFt: 3.0, periodS: 9, fromDeg: 70, source: 'model' }, [{ hsM: 2.6, periodS: 9, fromDeg: 60, local: false }, { hsM: 1.0, periodS: 12, fromDeg: 100, local: false }], 100, { mph: 25, fromDeg: 50 });
+  assert.equal(storm.approachKind, 'swell'); assert.ok(Math.abs(storm.approachHsM - 3.0 / FT) < 1e-9);
+  // a partition the beach wind is forcing is excluded even if GFS-Wave (offshore) did not flag it
+  // 16 mph from 150°: the 6.5 s field from 150° is wind-forced (x = 1.5·7.2/10.1 = 1.06 ≥ 1), the 9 s field from
+  // 100° is not (x = 1.5·7.2·cos50°/14.0 = 0.49) and neither is the nearshore 9 s peak → only the 9 s field counts
+  const seaBreeze = toBreaking({ ft: 2.0, swellFt: 0.2, periodS: 9, fromDeg: 100, source: 'model' }, [{ hsM: 0.4, periodS: 6.5, fromDeg: 150, local: false }, { hsM: 0.4, periodS: 9, fromDeg: 100, local: false }], 100, { mph: 16, fromDeg: 150 });
+  assert.ok(Math.abs(seaBreeze.approachHsM - (2.0 / FT) * Math.SQRT1_2) < 1e-9, 'the field forced by the beach wind is local sea, even unflagged offshore');
+});
+
+test('approach V2 is continuous: no step in period, direction or wind (the classification edges are ramps)', () => {
+  const at = o => toBreaking({ ft: 2.5, swellFt: 0.5, periodS: o.tp ?? 9, fromDeg: o.dir ?? 100, source: 'model' }, [{ hsM: 0.76, periodS: o.tp ?? 9, fromDeg: o.dir ?? 100, local: false }], 100, { mph: o.mph ?? 4, fromDeg: o.wdir ?? 280 }).approachHsM;
+  const worst = (k, a, b, st) => { let m = 0, prev = null; for (let x = a; x <= b; x += st) { const v = at({ [k]: x }); if (prev != null) m = Math.max(m, Math.abs(v - prev)); prev = v; } return m; };
+  // the approach can rise from HSWELL (0.15 m) to the total (0.76 m) across an edge: ≤ 3 cm per step (no jump)
+  assert.ok(worst('tp', 4, 12, 0.05) < 0.03, 'period');            // per 0.05 s
+  assert.ok(worst('dir', 0, 359, 1) < 0.03, 'swell direction');    // per degree
+  assert.ok(worst('mph', 0, 40, 0.2) < 0.03 && worst('wdir', 0, 359, 1) < 0.03, 'wind');
+});

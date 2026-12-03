@@ -60,7 +60,7 @@ export function rescoreObservation(o, { features = null } = {}) {
   const spot = spotById(o.spotId), i = o.inputs;
   if (!spot || !i || !i.waves || !i.tide || !i.wind) return null;
   const parts = i.waves.partitions?.length ? i.waves.partitions : null;
-  const waves = toBreaking({ ft: i.waves.hsFt, swellFt: i.waves.swellFt ?? undefined, periodS: i.waves.periodS, fromDeg: i.waves.fromDeg, source: i.waves.source || 'model' }, parts, spot.profile?.shoreFacingDeg);
+  const waves = toBreaking({ ft: i.waves.hsFt, swellFt: i.waves.swellFt ?? undefined, periodS: i.waves.periodS, fromDeg: i.waves.fromDeg, source: i.waves.source || 'model' }, parts, spot.profile?.shoreFacingDeg, { mph: i.wind.mph, fromDeg: i.wind.fromDeg });
   const s = { t: new Date(o.forecastT), waves, tide: { height: i.tide.heightFt, rising: i.tide.rising, rateFtHr: i.tide.rateFtHr, phase: i.tide.phase },
     anomalyFt: i.anomalyFt || 0, wind: { mph: i.wind.mph, fromDeg: i.wind.fromDeg, gustMph: i.wind.gustMph }, pop: i.pop, thunder: i.thunder, daylight: true };
   s.tideNorm = normalizedTide(s.tide.height + s.anomalyFt, i.tide.mhhwFt);
