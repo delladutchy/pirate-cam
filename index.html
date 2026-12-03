@@ -52,18 +52,13 @@
     </section>
   </div>
 
-  <section class="panel weekpanel" id="weekPanel" aria-label="Weekly Outlook — the selected beach's best daylight skim time each day">
-    <div class="wk-head"><h3>Weekly Outlook</h3><div class="wk-top"></div></div>
-    <div class="wk-row"></div>
-    <p class="wk-key" hidden></p>
-  </section>
-
   <section class="panel forecast" id="piratecastPanel" aria-label="PirateCast forecast">
     <div class="pchead"><h3>PirateCast</h3><span class="pc-when"><span id="dayLabel" class="daylabel"></span><button type="button" id="pcNow" class="pc-now" hidden>Now</button></span></div>
     <div class="pc-ctl">
       <div class="seg" role="group" aria-label="Graph"><button type="button" data-pc="mode:score" aria-pressed="true">PirateCast</button><button type="button" data-pc="mode:waves" aria-pressed="false">Waves</button></div>
-      <div class="seg" role="group" aria-label="Range"><button type="button" data-pc="range:day" aria-pressed="true">Day</button><button type="button" data-pc="range:5d" aria-pressed="false">5 Days</button></div>
+      <div class="seg" role="group" aria-label="Range"><button type="button" data-pc="range:day" aria-pressed="true" id="pcDayBtn">Today</button><button type="button" data-pc="range:5d" aria-pressed="false">Week</button></div>
     </div>
+    <div class="pd-row" id="pcDays" aria-label="Forecast days — the best time each day; tap to view that day"></div>
     <div id="dayGraph" class="daygraph-wrap"></div>
     <div class="pc-more" id="pcMore" hidden>
       <p class="legend wv-legend" hidden><span class="sw sf-c"></span>Clean <span class="sw sf-f"></span>Fair <span class="sw sf-x"></span>Choppy <span class="lg-note">estimated from wind and wave period; not part of Pirate Score · heights: NOAA NWPS</span></p>

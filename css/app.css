@@ -252,50 +252,8 @@ html.pseudo-fs-on,html.pseudo-fs-on body{overflow:hidden}
 .wxc.on .wxi{color:var(--text)}
 
 /* WEEKLY SKIM OUTLOOK: one quiet row of compact cards — best rated spot & time per day */
-.weekpanel{margin-top:18px;padding-top:12px}
-.wk-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
-.wk-head h3{margin:0}
-.wk-mode{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px;margin-right:auto}
-.wk-mode button{appearance:none;border:0;background:none;color:var(--muted);font-size:11.5px;font-weight:600;padding:0 10px;height:24px;border-radius:999px;cursor:pointer;white-space:nowrap}
-.wk-mode button[aria-pressed=true]{background:var(--panel2);color:var(--text)}
-.wk-k{color:var(--muted);font-weight:500}
-@media(max-width:650px){.wk-top{flex-basis:100%}}
-.wk-best{appearance:none;border:0;background:none;padding:2px 0;cursor:pointer;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:left}
-.wk-best .k{text-transform:uppercase;letter-spacing:.8px;font-size:10px;color:var(--firing);margin-right:4px}
-.wk-best b{color:var(--text);font-weight:650}
-.wk-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(120px,1fr);align-items:start;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
-.wk-row::-webkit-scrollbar{display:none}
 /* two rows per card: day · weather / score · beach + time */
-.wk-day{appearance:none;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:10px;padding:7px 10px 8px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:16px 28px 16px;column-gap:6px;align-items:center;min-width:0;scroll-snap-align:start;transition:border-color var(--t),background var(--t);--wxbg:var(--panel)}
-.wk-day:hover{background:var(--panel2);--wxbg:var(--panel2)}
-.wk-day.on{border-color:var(--accent);background:var(--panel2);--wxbg:var(--panel2)}
-.wk-day.top{border-color:rgba(143,227,198,.55);box-shadow:inset 0 0 0 1px rgba(143,227,198,.25)}
-.wk-day.top.on{border-color:var(--accent)}
-.wk-day:disabled{cursor:default;opacity:.55}
-.wk-dn{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);line-height:16px;white-space:nowrap;display:flex;align-items:center;gap:5px}
-.wk-day.low .wk-sc b,.wk-lowsw{text-decoration:underline dotted;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-color:rgba(220,229,235,.45)}
-.wk-key{margin:6px 0 0;font-size:10.5px;color:var(--faint)}
-.wk-key[hidden]{display:none}
-.wk-lowsw{color:var(--muted);font-weight:600;margin-right:3px}
-.wk-day.on .wk-dn{color:var(--text)}
-.wk-sc{grid-column:1/-1;display:flex;align-items:center;gap:6px;white-space:nowrap}
-.wk-sc b{font-size:22px;font-weight:650;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:26px;color:var(--text)}
 /* the score itself carries the rating colour (same tone mapping as the score card); the word stays in aria-label */
-.wk-day.tone-firing .wk-sc b{color:var(--firing)}.wk-day.tone-great .wk-sc b{color:var(--great)}.wk-day.tone-good .wk-sc b{color:var(--good)}
-.wk-day.tone-ok .wk-sc b{color:var(--ok)}.wk-day.tone-maybe .wk-sc b{color:var(--maybe)}.wk-day.tone-poor .wk-sc b{color:var(--poor)}
-.wk-sp{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--text);line-height:16px;min-width:0;white-space:nowrap;display:flex;gap:5px}
-.wk-spn{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.wk-t{flex:0 0 auto;font-weight:500;color:var(--accent);font-variant-numeric:tabular-nums}
-.wk-wx{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:11.5px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;min-width:0}
-.wk-wx .wxg{width:14px;height:14px;flex:0 0 14px;color:var(--accent)}
-.wk-wx .wxi-gap{stroke:var(--wxbg)}
-.wk-temp{color:var(--text)}
-.wk-pop{color:#9cc0da;font-size:11px}
-.wk-cond{color:var(--muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis}
-.wk-sc b.wk-na{color:var(--faint);font-weight:500;font-size:18px}
-.wk-na2{color:var(--faint);font-weight:500;font-size:11px}
-.weekpanel .na{margin:4px 0}
-@media(max-width:650px){.wk-row{grid-auto-columns:126px;margin-right:-14px;padding-right:14px}}
 
 /* bottom time dock — one line (time · score · wind · waves · tide · Now) and the slider */
 .timedock{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translate(-50%,24px);z-index:1100;width:min(560px,calc(100% - 16px));
@@ -783,8 +741,6 @@ header.top{margin-bottom:8px}
 .fav[aria-pressed=true]{color:var(--accent)}
 .fav[aria-pressed=true] svg{fill:var(--accent)}
 .fav+.camonly-btn{margin-left:4px}
-.weekpanel{margin-top:6px;padding-top:10px}
-.wk-head{margin-bottom:4px;align-items:center}
 /* the card that used to sit above the camera now lives in PirateCast as its Details */
 /* (scoped by id: the score code rewrites this element's classes) */
 #piratecastPanel #score{background:none;border:0;border-radius:0;padding:0;margin-top:2px}
@@ -1124,3 +1080,31 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 .omx-wx small{font-size:10.5px;color:var(--o-3)}
 @media (max-width:359px){.omx-inset{transform:scale(.85);transform-origin:left center;margin-right:-22px}}
 .omx-light .omx-t.sf-fair .omx-tv{color:#8a7424}.omx-light .omx-t.sf-choppy .omx-tv,.omx-light .omx-t.sf-rough .omx-tv{color:#a8661a}
+/* ---------- PirateCast day cards (Today / Week): the weekly outlook inside PirateCast ---------- */
+.pd-row{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:14px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:2px -14px 12px;padding:2px 14px}
+.pd-row::-webkit-scrollbar{display:none}
+.pd-day{appearance:none;flex:0 0 auto;min-width:92px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid transparent;background:var(--panel);color:var(--text);border-radius:12px;padding:8px 10px 9px;cursor:pointer;font:inherit;transition:background var(--t),border-color var(--t);-webkit-tap-highlight-color:transparent;touch-action:pan-x}
+.pd-day:active{transform:scale(.98)}
+.pd-day.on{border-color:var(--accent);background:var(--panel2)}
+.pd-day:disabled{cursor:default;opacity:.5}
+.pd-dn{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.pd-day.on .pd-dn{color:var(--text)}
+.pd-live{width:6px;height:6px;border-radius:50%;background:var(--sg);box-shadow:0 0 0 3px rgba(111,207,151,.18)}
+.pd-live[hidden]{display:none}
+.pd-star{font-style:normal;font-size:10px;color:var(--firing);letter-spacing:0}
+.pd-sc{font-size:26px;font-weight:650;letter-spacing:-.6px;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--text);margin:1px 0 2px}
+.pd-day.tone-firing .pd-sc{color:var(--firing)}.pd-day.tone-great .pd-sc{color:var(--great)}.pd-day.tone-good .pd-sc{color:var(--good)}
+.pd-day.tone-ok .pd-sc{color:var(--ok)}.pd-day.tone-maybe .pd-sc{color:var(--maybe)}.pd-day.tone-poor .pd-sc{color:var(--poor)}
+.pd-day.low .pd-sc{text-decoration:underline dotted;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-color:rgba(220,229,235,.45)}
+.pd-ln{display:flex;align-items:center;gap:3px;font-size:12.5px;line-height:16px;color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pd-ln i{font-style:normal;color:var(--muted);font-size:11px}
+.pd-wv i{margin-left:1px}
+.pd-ar{width:12px;height:12px;color:var(--accent);flex:none}
+.pd-win{color:var(--accent);font-weight:600}
+.pd-na{color:var(--faint);font-size:11px}
+.pd-msg{margin:0 0 10px}
+@media (min-width:700px){.pd-row{margin:2px 0 12px;padding:2px 0}.pd-day{flex:1 0 auto;min-width:104px}}
+.daylabel{display:inline-flex;align-items:center;gap:6px}
+.daylabel .pc-fc{color:var(--accent);font-weight:600}
+.daylabel.is-live{color:var(--text)}
+.pc-live{width:7px;height:7px;border-radius:50%;background:var(--sg);box-shadow:0 0 0 3px rgba(111,207,151,.18)}

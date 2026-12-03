@@ -197,13 +197,14 @@ test('weather row wording comes from NWS sky cover / weather codes, missing stay
 
 // ---------- removed UI stays removed ----------
 import { readFileSync, existsSync } from 'node:fs';
-test('hourly score carousel and the controller\'s day row are gone; weekly outlook replaces the Best Next Window card', () => {
+test('hourly score carousel and the controller\'s day row are gone; the weekly outlook lives in PirateCast as day cards', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const dock = readFileSync(new URL('../js/ui/timedock.js', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(!existsSync(new URL('../js/ui/piratecast.js', import.meta.url)));
   assert.doesNotMatch(html, /id="piratecast"|id="window"/);
-  assert.match(html, /id="weekPanel"/);
+  assert.doesNotMatch(html, /id="weekPanel"/, 'no separate weekly section');
+  assert.match(html.slice(html.indexOf('id="piratecastPanel"')), /^[\s\S]*?id="pcDays"[\s\S]*?id="dayGraph"/, 'day cards inside PirateCast, above the graph');
   assert.doesNotMatch(dock, /td-days|data-day|onDay/);
   assert.match(dock, /td-now/); assert.match(dock, /td-bubble/);
   assert.doesNotMatch(app, /renderWindow|createPirateCast/);
@@ -293,4 +294,13 @@ test('weather symbols follow the NWS condition; the words stay as the accessible
   assert.equal(weatherLine(s), '58° · Rain · rain 94%');
   assert.equal(weatherHTML({ airF: null, sky: null, wx: null, pop: null }), '', 'nothing known → nothing shown');
   assert.doesNotMatch(weatherHTML({ airF: 50, sky: 10, wx: null, pop: 5 }), /%/, 'rain chance under 20% is not shown');
+});
+
+import { windowText } from '../js/ui/week.js';
+test('day cards: compact session window text', () => {
+  const at = h => new Date(Date.UTC(2026, 11, 3, h + 5));   // New York (EST) hours
+  assert.equal(windowText(at(7), at(10)), '7–10a');
+  assert.equal(windowText(at(11), at(14)), '11a–2p');
+  assert.equal(windowText(at(13), at(16)), '1–4p');
+  assert.equal(windowText(new Date(+at(10) + 8 * 60e3), new Date(+at(16) + 45 * 60e3)), '10a–5p', 'to whole hours');
 });

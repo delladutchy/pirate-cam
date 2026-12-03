@@ -19,8 +19,8 @@ import { createTimeDock } from './ui/timedock.js';
 import { forecastDays } from './engine/days.js';
 import { windRelation } from './engine/score.js';
 import { skimRangeFor, snapToSkim } from './engine/skim.js';
-import { weekOutlook, spotOutlook, spotDayBest } from './engine/week.js';
-import { createWeek } from './ui/week.js';
+import { spotOutlook, spotDayBest } from './engine/week.js';
+import { createDayCards } from './ui/week.js';
 import { renderSel, renderDir, renderSports, renderStability } from './ui/forecastbar.js';
 import { createOceanPanel } from './ui/oceanmetrics.js';
 import { resolveSelection } from './engine/timeline.js';
@@ -53,7 +53,7 @@ enableResilience();
 // the next day's best time so PirateCast, the dock and the score card all show the same day.
 // hidden calibration panel (?calibrate) — loaded only on request, never for normal visitors
 const calib = new URLSearchParams(location.search).has('calibrate') ? import('./ui/calibrate.js').then(m => m.mountCalibrate(document.querySelector('#score'))) : null;
-const state = { wxOpen: false, spotId: null, cam: null, results: {}, selT: null, explicitNow: false, view: 'forecast', weekMode: 'spot',
+const state = { wxOpen: false, spotId: null, cam: null, results: {}, selT: null, explicitNow: false, view: 'forecast',
   graph: { mode: prefs.pirateCast.mode === 'score' ? 'score' : 'waves', range: prefs.pirateCast.range === 'day' ? 'day' : '5d' }, r5: 0 }; // results[spotId] = conditions | 'error'
 
 // ---------- routing ----------
@@ -326,7 +326,10 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   const key = [r.spot.id, state.graph.range === '5d' ? '5d' : day.index, +range.start, +range.end, state.graph.mode, +r.now].join('|');
   if (key !== lastDayKey) { lastDayKey = key; dayGraph.render(r, day, t, range, { mode: state.graph.mode, days: dayInfo(r) }); timeDock.render(r, day, t, range); }
   else { dayGraph.place(t, dragging, day); timeDock.place(t, dragging, day); }
-  $('#dayLabel').textContent = `${day.long} · ${day.sub}`;
+  const dl = $('#dayLabel');
+  dl.innerHTML = t ? `<span class="pc-fc">Forecast</span> · ${esc(label)}` : '<i class="pc-live" aria-hidden="true"></i>Live now';
+  dl.classList.toggle('is-live', !t);
+  $('#pcDayBtn').textContent = day.label;
   syncChips();
   $('#pcNow').hidden = !t;
   if (!dragging) { updateMap(); markWeek(); }
@@ -351,37 +354,25 @@ function dockView(r, s, t, relation) {
   };
 }
 
-// ---------- weekly skim outlook ----------
-const week = createWeek($('#weekPanel'), { onPick: pickWeekDay });
-let outlook = null, regional = null;
+// ---------- PirateCast day cards (the weekly outlook, inside PirateCast) ----------
+// One card per forecast day for the beach being viewed: its best score, waves and wind at that time,
+// and the best session window. A card selects that day's best time; Today returns to live Now.
+const dayCards = createDayCards($('#pcDays'), { onPick: pickWeekDay });
+let outlook = null;
 function renderWeek() {
-  const pending = spots.some(s => state.results[s.id] === undefined);
   const r = current();
-  outlook = state.weekMode === 'spot' ? (r ? spotOutlook(r) : null) : weekOutlook(state.results, spots);
-  regional = pending ? null : weekOutlook(state.results, spots); // "Best this week" across all beaches
-  week.render(outlook, { pending: state.weekMode === 'spot' ? !r : pending, sel: weekSel(), mode: state.weekMode, spot: spotById(state.spotId), regional: regional?.top || null });
+  outlook = r ? spotOutlook(r) : null;
+  dayCards.render(outlook, { pending: !r && state.results[state.spotId] === undefined, sel: weekSel()?.dayIndex ?? null, live: !state.selT });
 }
 function weekSel() {
   const r = current();
   return r ? { dayIndex: viewDay(r, state.selT).index, spotId: state.spotId } : null;
 }
-function markWeek() { // highlight the day being looked at, without rebuilding the row
-  const sel = weekSel();
-  for (const b of document.querySelectorAll('#weekPanel .wk-day')) b.classList.toggle('on', !!sel && +b.dataset.wday === sel.dayIndex);
-}
-/** A weekly day. All spots: switch to that day's best rated spot and select its best time (a
- *  different spot shows that spot's live camera). This spot: only the date and time change. */
+function markWeek() { dayCards.mark(weekSel()?.dayIndex ?? null, !state.selT); } // highlight the day being looked at, no rebuild
 function pickWeekDay(i) {
-  if (i === 'all' || i === 'spot') { state.weekMode = i; return renderWeek(); }
-  if (i === 'top') { // the regional best: that beach and its best time
-    const t = regional?.top; if (!t) return;
-    if (t.spot.id === state.spotId) return setTime(t.w.bestT, { from: 'week' });
-    state.selT = t.w.bestT; state.explicitNow = false; return select(t.spot.id);
-  }
+  if (i === 0) return setTime(null, { from: 'now' });          // Today: back to live conditions
   const b = outlook?.days[i]?.best; if (!b) return;
-  if (state.weekMode === 'spot' || b.spot.id === state.spotId) return setTime(b.w.bestT, { from: 'week' });
-  state.selT = b.w.bestT; // renderConditions() syncs everything to it after the switch
-  select(b.spot.id);
+  setTime(b.w.bestT, { from: 'week' });
 }
 
 // Ocean Metrics: no time control of its own — chart taps report to the shared time like the other graphs

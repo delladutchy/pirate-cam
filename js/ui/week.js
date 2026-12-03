@@ -1,9 +1,6 @@
-// WEEKLY OUTLOOK row: TODAY | MON | TUE … — per day, the selected beach's best daylight Pirate
-// Score and its time, with the weather then; plus one line with the best of the week across ALL
-// beaches ("Best this week: Sun · Bethany · 9.3"), which selects that beach and time. Only the
-// days the forecast covers are shown; a day without a complete forecast says so (–), never guessed.
-// Logic lives in engine/week.js; this only draws it and reports taps.
-import { esc, time, short } from './format.js';
+// PirateCast's day cards. Only the days the forecast covers are shown; a day without a complete
+// forecast says so (–), never guessed. Logic lives in engine/week.js; this only draws it and reports taps.
+import { esc, time, short, compass } from './format.js';
 import { conditionText } from '../engine/weather.js';
 import { wxGlyph } from './wxicons.js';
 
@@ -33,49 +30,54 @@ export function weatherHTML(s) {
   return `${g || (c ? `<span class="wk-cond">${esc(c)}</span>` : '')}${t}${pop}`;
 }
 
-export function createWeek(el, { onPick }) {
-  el.addEventListener('click', e => { const b = e.target.closest('[data-wday]'); if (b && !b.disabled) onPick(/^\d+$/.test(b.dataset.wday) ? +b.dataset.wday : b.dataset.wday); });
+// ---------------- PirateCast day cards (Today / Week) ----------------
+// One swipeable card per forecast day for the beach being viewed — the Weekly Outlook folded into
+// PirateCast. Per day: its best Pirate Score (same tones as everywhere), the wave height and the wind
+// at that best time, and the best session window. Tapping a card selects that day's best time, which
+// moves PirateCast, the tide, the wind map and Ocean Metrics with it (app.js setTime).
+const ARW = deg => `<svg class="pd-ar" viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(${Math.round(deg)}deg)"><path d="M8 1.5 12.5 13 8 10.4 3.5 13Z" fill="currentColor"/></svg>`;
+const cmp = compass;
+/** "7–10a", "11a–2p" — the session window, compact, to whole hours (start down, end up). */
+export function windowText(a, b) {
+  const H = 3600e3, a0 = new Date(Math.floor(+a / H) * H), b0 = new Date(Math.ceil(+b / H) * H);
+  const p = d => { const s = short(d); return { h: s.slice(0, -1), m: s.slice(-1) }; };
+  const x = p(a0), y = p(b0);
+  return x.m === y.m ? `${x.h}–${y.h}${y.m}` : `${x.h}${x.m}–${y.h}${y.m}`;
+}
 
-  /** outlook: weekOutlook() / spotOutlook() or null; pending: still loading; sel: { dayIndex, spotId };
-   *  mode: 'all' (best rated beach each day) | 'spot' (the beach being viewed) */
-  function render(outlook, { pending = false, sel = null, mode = 'all', spot = null, regional = null } = {}) {
-    const row = el.querySelector('.wk-row'), topEl = el.querySelector('.wk-top');
-    for (const b of el.querySelectorAll('.wk-mode [data-wday]')) b.setAttribute('aria-pressed', b.dataset.wday === mode);
-    el.querySelector('.wk-key').hidden = true;
-    const one = mode === 'spot';
-    const bestLine = b => (b ? `<button type="button" data-wday="${one ? 'top' : b.dayIndex}" class="wk-best tone-${b.w.tone}" aria-label="Best this week: ${esc(b.spot.fullName)}, ${esc(b.dayIndex === 0 ? 'today' : DOW(b.w.bestT))} ${time(b.w.bestT)}, ${b.w.bestScore.toFixed(1)} — show it"><span class="k">Best this week</span> ${b.dayIndex === 0 ? 'Today' : DOW(b.w.bestT)} · ${esc(b.spot.name)} · <b>${b.w.bestScore.toFixed(1)}</b></button>` : '');
-    if (!outlook) { row.innerHTML = `<p class="na">${pending ? 'Loading the week…' : mode === 'spot' ? `${esc(spot?.name || 'This beach')} isn't rated yet.` : 'No rated spots available right now.'}</p>`; topEl.innerHTML = one ? bestLine(regional) : ''; return; }
-    const top = outlook.top;
-    // the forecast horizon, honestly: the row ends with the last day that has a complete forecast
+export function createDayCards(el, { onPick }) {
+  el.addEventListener('click', e => { const b = e.target.closest('[data-wday]'); if (b && !b.disabled) onPick(+b.dataset.wday); });
+  /** outlook: spotOutlook() or null; sel: selected day index; live: Now is selected */
+  function render(outlook, { pending = false, sel = null, live = false } = {}) {
+    if (!outlook) { el.innerHTML = `<p class="na pd-msg">${pending ? 'Loading the week…' : 'No forecast for this beach right now.'}</p>`; return; }
     let last = outlook.days.length - 1;
     while (last > 0 && !outlook.days[last].best) last--;
-    // once today's skim window is over, Today is simply left out (no empty card)
-    // compact cards: day + weather on top, score + beach + time below; the week's best is tagged
-    row.innerHTML = outlook.days.map((d, i) => (i > last || (i === 0 && outlook.todayOver && !d.best) ? '' : (() => {
-      const b = d.best, label = i === 0 ? 'Today' : DOW(d.day.start).toUpperCase();
-      const on = sel && sel.dayIndex === i ? ' on' : '';
-      if (!b) {
-        const why = pending ? 'Loading…' : i === 0 ? 'No skim hours left' : 'No complete forecast yet';
-        // same rows as a scored card so every card in the week is the same height
-        return `<button type="button" class="wk-day none${on}" data-wday="${i}" disabled aria-label="${esc(d.day.long)}: ${why}"><span class="wk-dn">${label}</span><span class="wk-wx" aria-hidden="true"></span><span class="wk-sc"><b class="wk-na">${pending ? '…' : i === 0 ? 'Done' : '–'}</b></span><span class="wk-sp wk-na2" aria-hidden="true">${pending || i === 0 ? '&nbsp;' : 'No forecast yet'}</span></button>`;
-      }
-      const low = b.sample?.confidence === 'low';
-      const isTop = top && top.dayIndex === i;
-      const wx = weatherLine(b.sample), wxh = weatherHTML(b.sample);
-      const aria = `${d.day.long}: best ${b.w.bestScore.toFixed(1)} ${b.w.label} at ${b.spot.name}, ${time(b.w.bestT)}${wx ? ', ' + wx : ''}${low ? ', low confidence' : ''}${isTop ? ', best day this week' : ''}`;
-      return `<button type="button" class="wk-day tone-${b.w.tone}${on}${isTop ? ' top' : ''}${low ? ' low' : ''}" data-wday="${i}" aria-label="${esc(aria)}">
-        <span class="wk-dn">${label}</span>
-        <span class="wk-wx" title="${esc(wx)}">${wxh}</span>
-        <span class="wk-sc"><b${low ? ' title="Lower confidence — more than 2 days out, or the wave model run is late"' : ''}>${b.w.bestScore.toFixed(1)}</b></span>
-        <span class="wk-sp">${one ? '' : `<span class="wk-spn">${esc(b.spot.name)}</span>`}<span class="wk-t">${short(b.w.bestT)}</span></span>
-      </button>`;
-    })())).join('');
-    // one quiet key for the dotted underline, only when some day is lower confidence
-    // (the dotted underline for lower confidence is explained in PirateCast's legend / Details)
-    topEl.innerHTML = bestLine(one ? regional : top);
-    const onEl = row.querySelector('.on');
-    if (onEl) { const l = onEl.offsetLeft, r = l + onEl.offsetWidth; if (l < row.scrollLeft) row.scrollLeft = l - 8; else if (r > row.scrollLeft + row.clientWidth) row.scrollLeft = r - row.clientWidth + 8; }
+    const top = outlook.top;
+    el.innerHTML = outlook.days.map((d, i) => {
+      if (i > last || (i === 0 && outlook.todayOver && !d.best)) return '';
+      const label = i === 0 ? 'Today' : DOW(d.day.start);
+      const on = sel === i ? ' on' : '';
+      const b = d.best;
+      if (!b) return `<button type="button" class="pd-day none${on}" data-wday="${i}" disabled aria-label="${esc(d.day.long)}: ${pending ? 'loading' : 'no complete forecast yet'}"><span class="pd-dn">${label}</span><b class="pd-sc">${pending ? '…' : '–'}</b><span class="pd-ln pd-na">${pending ? '' : 'No forecast yet'}</span></button>`;
+      const s = b.sample || {}, w = s.wind, wv = s.waves;
+      const low = s.confidence === 'low', isTop = top && top.dayIndex === i;
+      const waves = wv && Number.isFinite(wv.ft) ? `${wv.ft.toFixed(1)}<i>ft</i>` : '–';
+      const wind = w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${ARW(w.fromDeg + 180)}${Math.round(w.mph)} <i>${cmp(w.fromDeg)}</i>`) : '–';
+      const win = b.w.start && b.w.end ? windowText(b.w.start, b.w.end) : short(b.w.bestT);
+      const aria = `${d.day.long}: best ${b.w.bestScore.toFixed(1)} ${b.w.label}, ${win}; waves ${wv?.ft?.toFixed(1) ?? 'unknown'} feet; wind ${w ? `${Math.round(w.mph)} miles per hour from ${cmp(w.fromDeg)}` : 'unknown'}${low ? '; lower confidence' : ''}${isTop ? '; best day this week' : ''}`;
+      return `<button type="button" class="pd-day tone-${b.w.tone}${on}${low ? ' low' : ''}${isTop ? ' top' : ''}" data-wday="${i}" aria-label="${esc(aria)}" aria-pressed="${sel === i}">`
+        + `<span class="pd-dn">${label}${i === 0 && live ? '<i class="pd-live" aria-hidden="true"></i>' : ''}${isTop ? '<i class="pd-star" aria-hidden="true">★</i>' : ''}</span>`
+        + `<b class="pd-sc">${b.w.bestScore.toFixed(1)}</b>`
+        + `<span class="pd-ln pd-wv">${waves}</span><span class="pd-ln pd-wd">${wind}</span><span class="pd-ln pd-win">${win}</span></button>`;
+    }).join('');
+    mark(sel, live);
   }
-
-  return { render };
+  /** highlight the selected day (and keep it in view) without rebuilding */
+  function mark(sel, live) {
+    for (const b of el.querySelectorAll('.pd-day')) { const on = +b.dataset.wday === sel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    const lv = el.querySelector('.pd-day[data-wday="0"] .pd-live'); if (lv) lv.hidden = !live;
+    const onEl = el.querySelector('.pd-day.on');
+    if (onEl) { const l = onEl.offsetLeft - el.offsetLeft, r = l + onEl.offsetWidth; if (l < el.scrollLeft) el.scrollTo({ left: l - 12, behavior: 'smooth' }); else if (r > el.scrollLeft + el.clientWidth) el.scrollTo({ left: r - el.clientWidth + 12, behavior: 'smooth' }); }
+  }
+  return { render, mark };
 }
