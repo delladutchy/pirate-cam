@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { rescoreObservation } from '../../js/engine/rescore.js';
 import { parseFeatureParam } from '../../js/config/features.js';
+import { isMain } from './is-main.mjs';
 
 export function replay(records, features = null) {
   const rows = records.map(o => {
@@ -17,7 +18,7 @@ export function replay(records, features = null) {
   return { rows, summary: { skim: err('skim'), surf: err('surf'), bodyboard: err('bodyboard') } };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const data = JSON.parse(readFileSync(process.argv[2], 'utf8'));
   const out = replay(Array.isArray(data) ? data : data.observations || [], process.argv[3] ? parseFeatureParam(process.argv[3]) : null);
   console.log(JSON.stringify(out.summary, null, 1));

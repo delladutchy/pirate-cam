@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { supabase, sha256 } from '../../api/_archive/core.js';
 import { validateObservation } from '../../js/engine/observations.js';
+import { isMain } from '../tools/is-main.mjs';
 
 export async function importObservations(records, db, now = new Date()) {
   const ok = [], rejected = [];
@@ -16,7 +17,7 @@ export async function importObservations(records, db, now = new Date()) {
   return { submitted: records.length, inserted: rows.length, rejected };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: key } = process.env;
   if (!url || !key || !process.argv[2]) { console.error('usage: SUPABASE_URL=… SUPABASE_SERVICE_KEY=… node archive/import-observations.mjs <export.json>'); process.exit(1); }
   const data = JSON.parse(readFileSync(process.argv[2], 'utf8'));

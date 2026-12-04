@@ -12,6 +12,7 @@
 import { inputsFor } from './bundles.mjs';
 import { appForecasts, forecastHours, canonical } from '../../api/_archive/core.js';
 import { setFeatureOverrides, parseFeatureParam, issuedFeatures } from '../../js/config/features.js';
+import { isMain } from './is-main.mjs';
 
 export async function replayHour(dir, hour, { features = null, spotIds = null, mode = 'as-issued' } = {}) {
   const { header, inputs, missing, forecasts } = inputsFor(dir, hour);
@@ -43,7 +44,7 @@ export async function replayHour(dir, hour, { features = null, spotIds = null, m
   return { hour, now: header.collectedAt, missingBodies: missing, notRecorded: [...new Set(notRecorded)], spots };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [dir, hour, ff] = process.argv.slice(2);
   if (!dir || !hour) { console.error('usage: node archive/tools/replay-inputs.mjs <archive dir> <YYYY-MM-DDTHH> [current | flags]'); process.exit(1); }
   const mode = ff === 'current' ? 'current' : 'as-issued';

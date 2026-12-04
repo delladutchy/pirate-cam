@@ -14,6 +14,7 @@
 //   • pressure: after a "falling quickly" note, how often the nowcast wind changed within the horizon.
 import { listBundles, readBundle } from './bundles.mjs';
 import { STABILITY_CALIBRATION as C } from '../../js/config/calibration.js';
+import { isMain } from './is-main.mjs';
 
 const H = 3600e3, FT = 3.28084;
 const SPORTS = [['skim', 'stabSkim'], ['body', 'stabBody'], ['surf', 'stabSurf']];
@@ -95,7 +96,7 @@ export function validate(dir, cfg = C) {
     pressure: { ...pressure, rateAfterFall: pressure.notes ? +(pressure.followedByChange / pressure.notes).toFixed(2) : null, rateOtherwise: pressure.quiet ? +(pressure.quietChange / pressure.quiet).toFixed(2) : null } };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const dir = process.argv[2];
   if (!dir) { console.error('usage: node archive/tools/validate-stability.mjs <archive dir>'); process.exit(1); }
   console.log(JSON.stringify(validate(dir), null, 1));

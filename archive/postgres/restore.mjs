@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { TABLES } from './export.mjs';
 import { sha256 } from '../../api/_archive/core.js';
+import { isMain } from '../tools/is-main.mjs';
 
 const HASHED = { nwps_runs: r => JSON.parse(r.data), buoy_spectra: r => JSON.parse(r.bands), nws_grid: r => JSON.parse(r.data) };
 const enc = v => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
@@ -29,7 +30,7 @@ export async function restore({ client, dir, tables = Object.keys(TABLES) }) {
   return report;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   if (!process.env.DATABASE_URL) { console.error('set DATABASE_URL (target database with schema.sql applied)'); process.exit(1); }
   const { default: pg } = await import('pg');
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL }); await client.connect();

@@ -13,6 +13,7 @@ import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { validateObservation } from '../../js/engine/observations.js';
 import { canonical } from '../../api/_archive/core.js';
+import { isMain } from './is-main.mjs';
 
 const SPOTS = new Set(['dewey', 'bethany', 'southside', 'northside', 'conquest', 'oc-downtown', 'oc-midtown']);
 const SPORTS = new Set(['skim', 'body', 'surf']);
@@ -49,7 +50,7 @@ export function prepare(records, now = new Date()) {
   return { ok, rejected };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, file, out = './journal-out', bucket = 'pirate-view-archive'] = process.argv.slice(2);
   if (cmd !== 'prepare' || !file) { console.error('usage: node archive/tools/journal.mjs prepare <export.json> [outdir] [bucket]'); process.exit(1); }
   const data = JSON.parse(readFileSync(file, 'utf8'));

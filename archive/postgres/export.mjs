@@ -6,6 +6,7 @@
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { createGzip } from 'node:zlib';
 import { sha256 } from '../../api/_archive/core.js';
+import { isMain } from '../tools/is-main.mjs';
 
 export const TABLES = { collections: 'id', nwps_runs: 'run', buoy_spectra: 'station,t', buoy_bulk: 'station,t', buoy_raw: 'station,file,t', inputs: 'issued_at,url', collection_cursors: 'id', coops_obs: 'station,product,t', forecasts: 'spot_id,issued_at', observations: 'id', nws_grid: 'grid_id,slot', tide_predictions: 'station,day', reforecasts: 'spot_id,issued_at,versions_hash', admin_audit: 'id' };
 const HASHED = { nwps_runs: r => JSON.parse(r.data), buoy_spectra: r => JSON.parse(r.bands), nws_grid: r => JSON.parse(r.data) };
@@ -31,7 +32,7 @@ export async function exportAll({ url, key, dir, fetchImpl = fetch }) {
   return summary;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: key } = process.env;
   if (!url || !key) { console.error('set SUPABASE_URL and SUPABASE_SERVICE_KEY'); process.exit(1); }
   console.log(JSON.stringify(await exportAll({ url, key, dir: process.argv[2] || './archive-export' }), null, 1));

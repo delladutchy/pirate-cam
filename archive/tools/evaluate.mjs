@@ -20,6 +20,7 @@ import { listBundles, readBundle } from './bundles.mjs';
 import { realizedClass } from './validate-stability.mjs';
 import { spots as SPOTS } from '../../js/config/spots.js';
 import { WATER_LEVEL_CALIBRATION as WL } from '../../js/config/calibration.js';
+import { isMain } from './is-main.mjs';
 
 const H = 3600e3, M_FT = 3.28084, KN_MPH = 1.15078;
 const KEEP = ['skim', 'body', 'surf', 'skimmable', 'hsFt', 'modelFt', 'tp', 'windMph', 'windFrom', 'anomalyFt', 'anomalyV2Ft'];
@@ -242,7 +243,7 @@ export function reports(dir, { days = [7, 14, 30, 60, 90], end = null } = {}) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2), dir = args[0];
   if (!dir) { console.error('usage: node archive/tools/evaluate.mjs <archive dir> [--out dir] [--days 7,14,30,60,90] [--end YYYY-MM-DDTHH]'); process.exit(1); }
   const opt = k => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : null; };
