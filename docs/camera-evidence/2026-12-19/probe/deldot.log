@@ -1,0 +1,241 @@
+06:24:02 SCAM098 master=200 0.206825 ch=chunklist_w135781080.m3u8 chunk=200 0.110360 seq=39160 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:24:04 SCAM169 master=200 0.107604 ch=chunklist_w2040001533.m3u8 chunk=200 0.108049 seq=34698 disc=121 td=29 nseg=3 durs=[8.267 8.266 12.734] firstch=200
+06:24:10 SCAM098 master=200 0.116662 ch=chunklist_w1062135240.m3u8 chunk=200 0.102575 seq=39160 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:24:12 SCAM169 master=200 0.099256 ch=chunklist_w795284001.m3u8 chunk=200 0.126050 seq=34699 disc=121 td=29 nseg=3 durs=[8.266 12.734 8.266] firstch=200
+06:24:17 SCAM098 master=200 0.089682 ch=chunklist_w1594012551.m3u8 chunk=200 0.103247 seq=39160 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:24:18 SCAM169 master=200 0.089875 ch=chunklist_w356578008.m3u8 chunk=200 0.100445 seq=34700 disc=121 td=29 nseg=3 durs=[12.734 8.266 9.2] firstch=200
+06:24:23 SCAM098 master=200 0.118194 ch=chunklist_w1503848998.m3u8 chunk=200 0.098711 seq=39161 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:24:25 SCAM169 master=200 0.096714 ch=chunklist_w606872204.m3u8 chunk=200 0.101920 seq=34700 disc=121 td=29 nseg=3 durs=[12.734 8.266 9.2] firstch=200
+06:24:35 SCAM098 master=200 0.082647 ch=chunklist_w687428647.m3u8 chunk=200 0.096433 seq=39163 disc=0 td=13 nseg=3 durs=[8.27 12.405 2.867] firstch=200
+06:24:36 SCAM169 master=200 0.083521 ch=chunklist_w760646318.m3u8 chunk=200 0.094369 seq=34703 disc=121 td=29 nseg=1 durs=[4.533] firstch=200
+06:24:41 SCAM098 master=200 0.119217 ch=chunklist_w1042928373.m3u8 chunk=200 0.139121 seq=39163 disc=0 td=13 nseg=3 durs=[8.27 12.405 2.867] firstch=200
+06:24:42 SCAM169 master=200 0.100020 ch=chunklist_w1925994448.m3u8 chunk=200 0.089063 seq=34703 disc=121 td=29 nseg=2 durs=[4.533 9.4] firstch=200
+06:24:48 SCAM098 master=200 0.116074 ch=chunklist_w77410930.m3u8 chunk=200 3.910633 seq=39166 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:24:53 SCAM169 master=200 0.097313 ch=chunklist_w1906617547.m3u8 chunk=200 0.083037 seq=34703 disc=121 td=29 nseg=3 durs=[4.533 9.4 10.8] firstch=200
+06:24:58 SCAM098 master=200 0.232725 ch=chunklist_w543142333.m3u8 chunk=200 0.116813 seq=39166 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:24:59 SCAM169 master=200 0.110999 ch=chunklist_w384789824.m3u8 chunk=200 0.099406 seq=34704 disc=121 td=29 nseg=3 durs=[9.4 10.8 9.133] firstch=200
+06:25:05 SCAM098 master=200 0.124631 ch=chunklist_w1732046539.m3u8 chunk=200 0.103957 seq=39166 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=403
+06:25:06 SCAM169 master=200 0.105549 ch=chunklist_w158175151.m3u8 chunk=200 0.120042 seq=34704 disc=121 td=29 nseg=3 durs=[9.4 10.8 9.133] firstch=403
+06:25:12 SCAM098 master=200 0.134264 ch=chunklist_w966812168.m3u8 chunk=200 0.090152 seq=39166 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=200
+06:25:13 SCAM169 master=200 0.101525 ch=chunklist_w515915529.m3u8 chunk=200 0.095243 seq=34705 disc=121 td=29 nseg=3 durs=[10.8 9.133 12.4] firstch=200
+06:25:18 SCAM098 master=200 0.096631 ch=chunklist_w161399031.m3u8 chunk=200 0.103576 seq=39166 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=200
+06:25:19 SCAM169 master=200 0.106608 ch=chunklist_w1168279871.m3u8 chunk=200 0.095011 seq=34706 disc=121 td=29 nseg=3 durs=[9.133 12.4 7.267] firstch=200
+06:25:25 SCAM098 master=200 0.105181 ch=chunklist_w346569704.m3u8 chunk=200 0.107509 seq=39167 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:25:26 SCAM169 master=200 0.109933 ch=chunklist_w1708547181.m3u8 chunk=200 0.092853 seq=34706 disc=121 td=29 nseg=3 durs=[9.133 12.4 7.267] firstch=200
+06:25:31 SCAM098 master=200 0.107040 ch=chunklist_w1047426382.m3u8 chunk=200 0.089410 seq=39168 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:25:32 SCAM169 master=200 0.102149 ch=chunklist_w1166958126.m3u8 chunk=200 6.977342 seq=34709 disc=121 td=29 nseg=1 durs=[12.4] firstch=200
+06:25:46 SCAM098 master=200 0.105166 ch=chunklist_w1280937430.m3u8 chunk=200 3.409272 seq=39172 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:25:51 SCAM169 master=200 0.122355 ch=chunklist_w167568584.m3u8 chunk=200 0.107888 seq=34709 disc=121 td=29 nseg=2 durs=[12.4 8.267] firstch=200
+06:25:56 SCAM098 master=200 0.090153 ch=chunklist_w898135995.m3u8 chunk=200 0.090011 seq=39172 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:25:57 SCAM169 master=200 0.085810 ch=chunklist_w140662413.m3u8 chunk=200 0.091764 seq=34709 disc=121 td=29 nseg=2 durs=[12.4 8.267] firstch=200
+06:26:02 SCAM098 master=200 0.125535 ch=chunklist_w328816717.m3u8 chunk=200 0.091717 seq=39172 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:26:03 SCAM169 master=200 0.122623 ch=chunklist_w1912968583.m3u8 chunk=200 0.113027 seq=34709 disc=121 td=29 nseg=3 durs=[12.4 8.267 8.667] firstch=200
+06:26:08 SCAM098 master=200 0.090693 ch=chunklist_w604864975.m3u8 chunk=200 0.106803 seq=39172 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:26:09 SCAM169 master=200 0.106855 ch=chunklist_w1604986434.m3u8 chunk=200 0.112143 seq=34709 disc=121 td=29 nseg=3 durs=[12.4 8.267 8.667] firstch=200
+06:26:15 SCAM098 master=200 0.107769 ch=chunklist_w1378728661.m3u8 chunk=200 0.109201 seq=39172 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=403
+06:26:16 SCAM169 master=200 0.089638 ch=chunklist_w3901224.m3u8 chunk=200 0.125275 seq=34710 disc=121 td=29 nseg=3 durs=[8.267 8.667 12.4] firstch=403
+06:26:21 SCAM098 master=200 0.173009 ch=chunklist_w683629703.m3u8 chunk=200 0.238036 seq=39173 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:26:22 SCAM169 master=200 0.174891 ch=chunklist_w1630060256.m3u8 chunk=200 0.104784 seq=34711 disc=121 td=29 nseg=3 durs=[8.667 12.4 8.533] firstch=200
+06:26:27 SCAM098 master=200 0.096893 ch=chunklist_w1727671525.m3u8 chunk=200 0.100574 seq=39173 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:26:28 SCAM169 master=200 0.100531 ch=chunklist_w1523059834.m3u8 chunk=404 8.260042 seq= disc= td= nseg=0 durs=[] firstch=200
+06:26:45 SCAM098 master=200 0.103159 ch=chunklist_w2034778534.m3u8 chunk=200 6.514929 seq=39178 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:26:53 SCAM169 master=200 0.091339 ch=chunklist_w609130832.m3u8 chunk=200 0.095409 seq=34714 disc=121 td=29 nseg=2 durs=[12.4 8.267] firstch=200
+06:26:58 SCAM098 master=200 0.117556 ch=chunklist_w940895851.m3u8 chunk=200 0.101128 seq=39178 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:26:59 SCAM169 master=200 0.104314 ch=chunklist_w753058395.m3u8 chunk=200 0.100203 seq=34714 disc=121 td=29 nseg=2 durs=[12.4 8.267] firstch=200
+06:27:05 SCAM098 master=200 0.095836 ch=chunklist_w733189645.m3u8 chunk=200 0.102000 seq=39178 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:27:09 SCAM169 master=200 0.121769 ch=chunklist_w386700615.m3u8 chunk=200 0.101232 seq=34714 disc=121 td=29 nseg=3 durs=[12.4 8.267 12.8] firstch=200
+06:27:14 SCAM098 master=200 0.142518 ch=chunklist_w452931706.m3u8 chunk=200 0.101360 seq=39178 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=200
+06:27:16 SCAM169 master=200 0.101384 ch=chunklist_w35640348.m3u8 chunk=200 0.107791 seq=34715 disc=121 td=29 nseg=3 durs=[8.267 12.8 8.267] firstch=200
+06:27:21 SCAM098 master=200 0.115540 ch=chunklist_w1743115670.m3u8 chunk=200 0.093691 seq=39179 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:27:22 SCAM169 master=200 0.098617 ch=chunklist_w2051017786.m3u8 chunk=200 0.101605 seq=34717 disc=121 td=29 nseg=3 durs=[8.267 8.266 2.0] firstch=403
+06:27:28 SCAM098 master=200 0.092677 ch=chunklist_w1313514985.m3u8 chunk=200 0.096177 seq=39179 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=403
+06:27:29 SCAM169 master=200 0.090390 ch=chunklist_w1122903309.m3u8 chunk=404 8.267763 seq= disc= td= nseg=0 durs=[] firstch=404
+06:27:51 SCAM098 master=200 0.094171 ch=chunklist_w472401988.m3u8 chunk=200 0.106089 seq=39184 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:27:52 SCAM169 master=200 0.099498 ch=chunklist_w983083590.m3u8 chunk=200 5.175489 seq=34720 disc=121 td=29 nseg=1 durs=[25.933] firstch=200
+06:28:03 SCAM098 master=200 0.106045 ch=chunklist_w958595902.m3u8 chunk=200 0.103126 seq=39184 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:28:04 SCAM169 master=200 0.088283 ch=chunklist_w594778884.m3u8 chunk=200 0.113804 seq=34720 disc=121 td=29 nseg=2 durs=[25.933 4.267] firstch=200
+06:28:09 SCAM098 master=200 0.081434 ch=chunklist_w18199287.m3u8 chunk=200 0.112069 seq=39184 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:28:10 SCAM169 master=200 0.104877 ch=chunklist_w238528680.m3u8 chunk=200 0.111171 seq=34720 disc=121 td=29 nseg=3 durs=[25.933 4.267 8.466] firstch=200
+06:28:16 SCAM098 master=200 0.106973 ch=chunklist_w619469204.m3u8 chunk=200 0.111252 seq=39184 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:28:17 SCAM169 master=200 0.109146 ch=chunklist_w1702312118.m3u8 chunk=200 0.104739 seq=34720 disc=121 td=29 nseg=3 durs=[25.933 4.267 8.466] firstch=200
+06:28:23 SCAM098 master=200 0.104448 ch=chunklist_w399220161.m3u8 chunk=200 0.107826 seq=39185 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:28:24 SCAM169 master=200 0.090653 ch=chunklist_w1017069662.m3u8 chunk=200 0.108460 seq=34722 disc=121 td=29 nseg=3 durs=[8.466 8.267 3.267] firstch=200
+06:28:29 SCAM098 master=200 0.084129 ch=chunklist_w927227657.m3u8 chunk=200 0.109996 seq=39185 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:28:30 SCAM169 master=200 0.126118 ch=chunklist_w1630775365.m3u8 chunk=200 0.089554 seq=34722 disc=121 td=29 nseg=3 durs=[8.466 8.267 3.267] firstch=403
+06:28:43 SCAM098 master=200 0.113872 ch=chunklist_w1470492961.m3u8 chunk=200 0.097053 seq=39187 disc=0 td=13 nseg=3 durs=[8.27 12.405 3.402] firstch=200
+06:28:52 SCAM169 master=200 0.108144 ch=chunklist_w2106892183.m3u8 chunk=200 0.096653 seq=34725 disc=121 td=29 nseg=2 durs=[8.267 12.4] firstch=200
+06:28:57 SCAM098 master=200 0.112164 ch=chunklist_w896541872.m3u8 chunk=200 0.110340 seq=39190 disc=0 td=13 nseg=1 durs=[8.27] firstch=403
+06:28:59 SCAM169 master=200 0.107016 ch=chunklist_w1640515408.m3u8 chunk=200 0.099032 seq=34725 disc=121 td=29 nseg=2 durs=[8.267 12.4] firstch=200
+06:29:04 SCAM098 master=200 0.095718 ch=chunklist_w452069167.m3u8 chunk=200 0.112864 seq=39190 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:29:05 SCAM169 master=200 0.091143 ch=chunklist_w1184308274.m3u8 chunk=200 0.097372 seq=34725 disc=121 td=29 nseg=3 durs=[8.267 12.4 8.533] firstch=200
+06:29:11 SCAM098 master=200 0.111076 ch=chunklist_w2070508347.m3u8 chunk=200 0.092918 seq=39190 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=200
+06:29:12 SCAM169 master=200 0.103304 ch=chunklist_w657231104.m3u8 chunk=200 0.102498 seq=34726 disc=121 td=29 nseg=3 durs=[12.4 8.533 8.267] firstch=200
+06:29:17 SCAM098 master=200 0.113965 ch=chunklist_w531507875.m3u8 chunk=200 0.095513 seq=39190 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=200
+06:29:19 SCAM169 master=200 0.114712 ch=chunklist_w829102621.m3u8 chunk=200 0.100019 seq=34726 disc=121 td=29 nseg=3 durs=[12.4 8.533 8.267] firstch=200
+06:29:24 SCAM098 master=200 0.109625 ch=chunklist_w1946066653.m3u8 chunk=200 0.076870 seq=39191 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:29:25 SCAM169 master=200 0.090594 ch=chunklist_w1593299217.m3u8 chunk=200 0.106678 seq=34728 disc=121 td=29 nseg=3 durs=[8.267 13.933 0.067] firstch=200
+06:29:30 SCAM098 master=200 0.105323 ch=chunklist_w1743799205.m3u8 chunk=200 0.110517 seq=39192 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:29:32 SCAM169 master=200 0.111757 ch=chunklist_w1875475968.m3u8 chunk=200 7.797720 seq=34731 disc=121 td=29 nseg=1 durs=[8.266] firstch=200
+06:29:45 SCAM098 master=200 0.107830 ch=chunklist_w492825452.m3u8 chunk=200 4.929834 seq=39196 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:29:51 SCAM169 master=200 0.097420 ch=chunklist_w1050230440.m3u8 chunk=200 0.103706 seq=34731 disc=121 td=29 nseg=1 durs=[8.266] firstch=200
+06:29:56 SCAM098 master=200 0.106313 ch=chunklist_w1895232943.m3u8 chunk=200 0.108670 seq=39196 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:29:58 SCAM169 master=200 0.108520 ch=chunklist_w54736949.m3u8 chunk=200 0.109029 seq=34731 disc=121 td=29 nseg=2 durs=[8.266 12.4] firstch=403
+06:30:03 SCAM098 master=200 0.128918 ch=chunklist_w1811591219.m3u8 chunk=200 0.104543 seq=39196 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:30:04 SCAM169 master=200 0.104767 ch=chunklist_w163285952.m3u8 chunk=200 0.108127 seq=34731 disc=121 td=29 nseg=3 durs=[8.266 12.4 8.734] firstch=200
+06:30:09 SCAM098 master=200 0.170147 ch=chunklist_w584507572.m3u8 chunk=200 0.122078 seq=39196 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=403
+06:30:11 SCAM169 master=200 0.156900 ch=chunklist_w1974450148.m3u8 chunk=200 0.096797 seq=34732 disc=121 td=29 nseg=3 durs=[12.4 8.734 8.266] firstch=200
+06:30:16 SCAM098 master=200 0.105736 ch=chunklist_w1823423746.m3u8 chunk=200 0.090530 seq=39196 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:30:17 SCAM169 master=200 0.106048 ch=chunklist_w762006991.m3u8 chunk=200 0.087859 seq=34732 disc=121 td=29 nseg=3 durs=[12.4 8.734 8.266] firstch=200
+06:30:23 SCAM098 master=200 0.099721 ch=chunklist_w66392810.m3u8 chunk=200 0.108224 seq=39197 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:30:24 SCAM169 master=200 0.227772 ch=chunklist_w1575104969.m3u8 chunk=200 0.137049 seq=34734 disc=121 td=29 nseg=3 durs=[8.266 12.4 2.2] firstch=200
+06:30:29 SCAM098 master=200 0.107564 ch=chunklist_w1050263181.m3u8 chunk=200 0.099300 seq=39197 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:30:31 SCAM169 master=200 0.101344 ch=chunklist_w1465537610.m3u8 chunk=404 8.231359 seq= disc= td= nseg=0 durs=[] firstch=404
+06:30:52 SCAM098 master=200 0.093870 ch=chunklist_w953947131.m3u8 chunk=200 0.125503 seq=39202 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:30:53 SCAM169 master=200 0.092599 ch=chunklist_w1421414653.m3u8 chunk=200 4.690566 seq=34737 disc=121 td=29 nseg=1 durs=[21.2] firstch=200
+06:31:03 SCAM098 master=200 0.092612 ch=chunklist_w1020386519.m3u8 chunk=200 0.084227 seq=39202 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:31:04 SCAM169 master=200 0.108576 ch=chunklist_w1883320432.m3u8 chunk=200 0.107349 seq=34737 disc=121 td=29 nseg=2 durs=[21.2 4.267] firstch=200
+06:31:09 SCAM098 master=200 0.099828 ch=chunklist_w568101506.m3u8 chunk=200 0.099781 seq=39202 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=200
+06:31:10 SCAM169 master=200 0.094156 ch=chunklist_w1939239794.m3u8 chunk=200 0.098127 seq=34737 disc=121 td=29 nseg=3 durs=[21.2 4.267 8.533] firstch=403
+06:31:15 SCAM098 master=200 0.089876 ch=chunklist_w1549746000.m3u8 chunk=200 0.095138 seq=39202 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=200
+06:31:16 SCAM169 master=200 0.096161 ch=chunklist_w1503995239.m3u8 chunk=200 0.099836 seq=34737 disc=121 td=29 nseg=3 durs=[21.2 4.267 8.533] firstch=200
+06:31:21 SCAM098 master=200 0.088453 ch=chunklist_w1135826768.m3u8 chunk=200 0.097630 seq=39203 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=403
+06:31:23 SCAM169 master=200 0.106748 ch=chunklist_w674144280.m3u8 chunk=200 0.101004 seq=34738 disc=121 td=29 nseg=3 durs=[4.267 8.533 8.267] firstch=200
+06:31:28 SCAM098 master=200 0.094006 ch=chunklist_w547161207.m3u8 chunk=200 0.098921 seq=39203 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:31:29 SCAM169 master=200 0.095183 ch=chunklist_w1304979779.m3u8 chunk=200 0.092758 seq=34739 disc=121 td=29 nseg=3 durs=[8.533 8.267 5.733] firstch=200
+06:31:34 SCAM098 master=200 0.091489 ch=chunklist_w1933131731.m3u8 chunk=200 0.100151 seq=39204 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:31:35 SCAM169 master=200 0.093457 ch=chunklist_w1094418465.m3u8 chunk=200 5.183954 seq=34742 disc=121 td=29 nseg=1 durs=[8.534] firstch=200
+06:31:45 SCAM098 master=200 0.085860 ch=chunklist_w2117214238.m3u8 chunk=200 4.457633 seq=39208 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:31:51 SCAM169 master=200 0.110064 ch=chunklist_w190188279.m3u8 chunk=200 0.103942 seq=34742 disc=121 td=29 nseg=2 durs=[8.534 8.266] firstch=200
+06:31:56 SCAM098 master=200 0.105756 ch=chunklist_w533876015.m3u8 chunk=200 0.094778 seq=39208 disc=0 td=13 nseg=1 durs=[8.27] firstch=200
+06:31:57 SCAM169 master=200 0.105902 ch=chunklist_w904007233.m3u8 chunk=200 0.098342 seq=34742 disc=121 td=29 nseg=2 durs=[8.534 8.266] firstch=200
+06:32:02 SCAM098 master=200 0.086009 ch=chunklist_w1069497411.m3u8 chunk=200 0.109836 seq=39208 disc=0 td=13 nseg=2 durs=[8.27 12.405] firstch=200
+06:32:03 SCAM169 master=200 0.097230 ch=chunklist_w1560949558.m3u8 chunk=200 0.228696 seq=34742 disc=121 td=29 nseg=3 durs=[8.534 8.266 12.934] firstch=200
+06:32:08 SCAM098 master=200 0.091880 ch=chunklist_w846200473.m3u8 chunk=200 0.087922 seq=39208 disc=0 td=13 nseg=2 durs=[8.27 12.405] firstch=200
+06:32:09 SCAM169 master=200 0.109929 ch=chunklist_w739138864.m3u8 chunk=200 0.120094 seq=34742 disc=121 td=29 nseg=3 durs=[8.534 8.266 12.934] firstch=200
+06:32:15 SCAM098 master=200 0.076962 ch=chunklist_w1657750385.m3u8 chunk=200 0.113011 seq=39208 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:32:16 SCAM169 master=200 0.096094 ch=chunklist_w2056573294.m3u8 chunk=200 0.087726 seq=34742 disc=121 td=29 nseg=3 durs=[8.534 8.266 12.934] firstch=200
+06:32:21 SCAM098 master=200 0.107949 ch=chunklist_w1738180965.m3u8 chunk=200 0.104328 seq=39209 disc=0 td=13 nseg=3 durs=[12.405 8.27 8.27] firstch=200
+06:32:22 SCAM169 master=200 0.093723 ch=chunklist_w102394841.m3u8 chunk=200 0.098936 seq=34743 disc=121 td=29 nseg=3 durs=[8.266 12.934 17.8] firstch=403
+06:32:27 SCAM098 master=200 0.106650 ch=chunklist_w1104001203.m3u8 chunk=200 0.093247 seq=39209 disc=0 td=13 nseg=3 durs=[12.405 8.27 8.27] firstch=200
+06:32:28 SCAM169 master=200 0.103149 ch=chunklist_w1524024235.m3u8 chunk=200 0.108530 seq=34744 disc=121 td=29 nseg=3 durs=[12.934 17.8 6.133] firstch=200
+06:32:33 SCAM098 master=200 0.135879 ch=chunklist_w1061274395.m3u8 chunk=200 0.088046 seq=39210 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=403
+06:32:34 SCAM169 master=200 0.103305 ch=chunklist_w1106628836.m3u8 chunk=200 5.631207 seq=34747 disc=121 td=29 nseg=1 durs=[4.267] firstch=200
+06:32:45 SCAM098 master=200 0.101630 ch=chunklist_w477476701.m3u8 chunk=200 2.376022 seq=39214 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:32:52 SCAM169 master=200 0.096069 ch=chunklist_w508517095.m3u8 chunk=200 0.148590 seq=34747 disc=121 td=29 nseg=2 durs=[4.267 8.266] firstch=200
+06:32:57 SCAM098 master=200 0.106946 ch=chunklist_w2043120869.m3u8 chunk=200 0.104652 seq=39214 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:32:58 SCAM169 master=200 0.093238 ch=chunklist_w537617441.m3u8 chunk=200 0.094567 seq=34747 disc=121 td=29 nseg=2 durs=[4.267 8.266] firstch=200
+06:33:03 SCAM098 master=200 0.100979 ch=chunklist_w450579203.m3u8 chunk=200 0.096587 seq=39214 disc=0 td=13 nseg=2 durs=[4.135 12.405] firstch=200
+06:33:04 SCAM169 master=200 0.094587 ch=chunklist_w1840058693.m3u8 chunk=200 0.115341 seq=34747 disc=121 td=29 nseg=3 durs=[4.267 8.266 12.867] firstch=200
+06:33:09 SCAM098 master=200 0.112762 ch=chunklist_w1411571305.m3u8 chunk=200 0.104096 seq=39214 disc=0 td=13 nseg=3 durs=[4.135 12.405 8.27] firstch=200
+06:33:10 SCAM169 master=200 0.112646 ch=chunklist_w77855192.m3u8 chunk=200 0.104136 seq=34748 disc=121 td=29 nseg=3 durs=[8.266 12.867 8.266] firstch=200
+06:33:15 SCAM098 master=200 4.025488 ch=chunklist_w1085878716.m3u8 chunk=200 0.090844 seq=39214 disc=0 td=13 nseg=3 durs=[4.135 12.405 8.27] firstch=200
+06:33:20 SCAM169 master=200 0.096720 ch=chunklist_w1585223573.m3u8 chunk=200 0.093035 seq=34749 disc=121 td=29 nseg=3 durs=[12.867 8.266 8.267] firstch=200
+06:33:25 SCAM098 master=200 0.091552 ch=chunklist_w837791176.m3u8 chunk=200 0.098445 seq=39215 disc=0 td=13 nseg=3 durs=[12.405 8.27 12.405] firstch=200
+06:33:27 SCAM169 master=200 0.104948 ch=chunklist_w864944844.m3u8 chunk=200 0.101444 seq=34750 disc=121 td=29 nseg=3 durs=[8.266 8.267 9.133] firstch=200
+06:33:32 SCAM098 master=200 0.106765 ch=chunklist_w2088033882.m3u8 chunk=200 0.090805 seq=39216 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:33:33 SCAM169 master=200 0.093860 ch=chunklist_w23755408.m3u8 chunk=200 0.095600 seq=34750 disc=121 td=29 nseg=3 durs=[8.266 8.267 9.133] firstch=403
+06:33:38 SCAM098 master=200 0.107642 ch=chunklist_w482771410.m3u8 chunk=200 0.099827 seq=39217 disc=0 td=13 nseg=3 durs=[12.405 8.27 5.669] firstch=200
+06:33:39 SCAM169 master=200 0.102011 ch=chunklist_w1920639470.m3u8 chunk=200 6.974844 seq=34753 disc=121 td=29 nseg=1 durs=[10.067] firstch=200
+06:33:51 SCAM098 master=200 0.091711 ch=chunklist_w1575374944.m3u8 chunk=200 0.175927 seq=39220 disc=0 td=13 nseg=1 durs=[8.27] firstch=403
+06:33:55 SCAM169 master=200 0.103289 ch=chunklist_w1248708149.m3u8 chunk=200 0.138726 seq=34753 disc=121 td=29 nseg=1 durs=[10.067] firstch=200
+06:34:01 SCAM098 master=200 0.096107 ch=chunklist_w1546960726.m3u8 chunk=200 0.089379 seq=39220 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:34:02 SCAM169 master=200 0.089398 ch=chunklist_w1332249043.m3u8 chunk=200 0.096810 seq=34753 disc=121 td=29 nseg=2 durs=[10.067 12.467] firstch=200
+06:34:07 SCAM098 master=200 0.128859 ch=chunklist_w842484047.m3u8 chunk=200 0.086250 seq=39220 disc=0 td=13 nseg=2 durs=[8.27 8.27] firstch=200
+06:34:08 SCAM169 master=200 0.095908 ch=chunklist_w2008255596.m3u8 chunk=200 0.105647 seq=34753 disc=121 td=29 nseg=3 durs=[10.067 12.467 8.333] firstch=200
+06:34:13 SCAM098 master=200 0.094043 ch=chunklist_w1828784141.m3u8 chunk=200 0.104218 seq=39220 disc=0 td=13 nseg=3 durs=[8.27 8.27 12.405] firstch=200
+06:34:14 SCAM169 master=200 0.088898 ch=chunklist_w536911366.m3u8 chunk=200 0.118594 seq=34753 disc=121 td=29 nseg=3 durs=[10.067 12.467 8.333] firstch=200
+06:34:19 SCAM098 master=200 0.084836 ch=chunklist_w2134268605.m3u8 chunk=200 0.098423 seq=39221 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:34:20 SCAM169 master=200 0.096808 ch=chunklist_w57587093.m3u8 chunk=200 0.103892 seq=34754 disc=121 td=29 nseg=3 durs=[12.467 8.333 12.4] firstch=200
+06:34:25 SCAM098 master=200 0.112336 ch=chunklist_w571056067.m3u8 chunk=200 0.204604 seq=39221 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:34:27 SCAM169 master=200 0.094061 ch=chunklist_w1980619027.m3u8 chunk=200 0.092686 seq=34754 disc=121 td=29 nseg=3 durs=[12.467 8.333 12.4] firstch=200
+06:34:32 SCAM098 master=200 0.089850 ch=chunklist_w244432506.m3u8 chunk=200 0.093742 seq=39222 disc=0 td=13 nseg=3 durs=[12.405 8.27 8.27] firstch=200
+06:34:33 SCAM169 master=200 0.101417 ch=chunklist_w970678560.m3u8 chunk=200 0.097926 seq=34755 disc=121 td=29 nseg=3 durs=[8.333 12.4 7.933] firstch=200
+06:34:38 SCAM098 master=200 0.097871 ch=chunklist_w861646851.m3u8 chunk=200 0.099550 seq=39223 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.003] firstch=200
+06:34:39 SCAM169 master=200 0.108065 ch=chunklist_w997872344.m3u8 chunk=404 8.218911 seq= disc= td= nseg=0 durs=[] firstch=403
+06:34:52 SCAM098 master=200 0.089536 ch=chunklist_w1613496832.m3u8 chunk=200 0.085900 seq=39226 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:34:53 SCAM169 master=200 0.091646 ch=chunklist_w1424488738.m3u8 chunk=200 0.089369 seq=34758 disc=121 td=29 nseg=1 durs=[12.4] firstch=200
+06:34:58 SCAM098 master=200 0.087684 ch=chunklist_w505444435.m3u8 chunk=200 0.092158 seq=39226 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:35:00 SCAM169 master=200 0.098168 ch=chunklist_w1420816023.m3u8 chunk=200 0.100810 seq=34758 disc=121 td=29 nseg=2 durs=[12.4 8.266] firstch=200
+06:35:05 SCAM098 master=200 0.103513 ch=chunklist_w998956238.m3u8 chunk=200 0.093114 seq=39226 disc=0 td=13 nseg=2 durs=[4.135 12.405] firstch=403
+06:35:06 SCAM169 master=200 0.100913 ch=chunklist_w1699681207.m3u8 chunk=200 0.096289 seq=34758 disc=121 td=29 nseg=2 durs=[12.4 8.266] firstch=200
+06:35:11 SCAM098 master=200 0.093680 ch=chunklist_w1856655246.m3u8 chunk=200 0.137662 seq=39226 disc=0 td=13 nseg=3 durs=[4.135 12.405 8.27] firstch=200
+06:35:12 SCAM169 master=200 0.086321 ch=chunklist_w794442689.m3u8 chunk=200 0.104468 seq=34758 disc=121 td=29 nseg=3 durs=[12.4 8.266 9.467] firstch=200
+06:35:17 SCAM098 master=200 0.102309 ch=chunklist_w642685934.m3u8 chunk=200 0.094943 seq=39226 disc=0 td=13 nseg=3 durs=[4.135 12.405 8.27] firstch=200
+06:35:18 SCAM169 master=200 0.086159 ch=chunklist_w2044675113.m3u8 chunk=200 0.091614 seq=34758 disc=121 td=29 nseg=3 durs=[12.4 8.266 9.467] firstch=200
+06:35:23 SCAM098 master=200 0.133950 ch=chunklist_w7044773.m3u8 chunk=200 0.094197 seq=39227 disc=0 td=13 nseg=3 durs=[12.405 8.27 12.405] firstch=200
+06:35:24 SCAM169 master=200 0.094942 ch=chunklist_w1317120712.m3u8 chunk=200 0.096960 seq=34758 disc=121 td=29 nseg=3 durs=[12.4 8.266 9.467] firstch=200
+06:35:30 SCAM098 master=200 0.099548 ch=chunklist_w1625586193.m3u8 chunk=200 0.094880 seq=39228 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:35:31 SCAM169 master=200 0.096740 ch=chunklist_w197535188.m3u8 chunk=200 0.100413 seq=34760 disc=121 td=29 nseg=3 durs=[9.467 20.533 1.534] firstch=200
+06:35:36 SCAM098 master=200 0.114786 ch=chunklist_w1380543898.m3u8 chunk=200 0.089306 seq=39229 disc=0 td=13 nseg=3 durs=[12.405 8.27 5.936] firstch=200
+06:35:37 SCAM169 master=200 0.102638 ch=chunklist_w124688758.m3u8 chunk=200 3.117044 seq=34763 disc=121 td=29 nseg=1 durs=[4.333] firstch=200
+06:35:45 SCAM098 master=200 0.085042 ch=chunklist_w1204114483.m3u8 chunk=200 4.433240 seq=39232 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:35:50 SCAM169 master=200 0.123268 ch=chunklist_w1763749723.m3u8 chunk=200 0.098100 seq=34763 disc=121 td=29 nseg=2 durs=[4.333 8.266] firstch=200
+06:35:56 SCAM098 master=200 0.203670 ch=chunklist_w597494205.m3u8 chunk=200 0.105022 seq=39232 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:35:57 SCAM169 master=200 0.093347 ch=chunklist_w628811620.m3u8 chunk=200 0.082961 seq=34763 disc=121 td=29 nseg=2 durs=[4.333 8.266] firstch=403
+06:36:02 SCAM098 master=200 0.097858 ch=chunklist_w1200276179.m3u8 chunk=200 0.096396 seq=39232 disc=0 td=13 nseg=2 durs=[4.135 8.27] firstch=200
+06:36:03 SCAM169 master=200 0.108255 ch=chunklist_w1664308096.m3u8 chunk=200 0.100446 seq=34763 disc=121 td=29 nseg=3 durs=[4.333 8.266 12.867] firstch=200
+06:36:08 SCAM098 master=200 0.092828 ch=chunklist_w1693860214.m3u8 chunk=200 0.098814 seq=39232 disc=0 td=13 nseg=2 durs=[4.135 8.27] firstch=200
+06:36:09 SCAM169 master=200 3.115927 ch=chunklist_w1799323672.m3u8 chunk=200 0.111342 seq=34764 disc=121 td=29 nseg=3 durs=[8.266 12.867 8.267] firstch=200
+06:36:17 SCAM098 master=200 0.098770 ch=chunklist_w757698916.m3u8 chunk=200 0.100560 seq=39232 disc=0 td=13 nseg=3 durs=[4.135 8.27 12.405] firstch=403
+06:36:18 SCAM169 master=200 0.100490 ch=chunklist_w1421178957.m3u8 chunk=200 0.107561 seq=34765 disc=121 td=29 nseg=3 durs=[12.867 8.267 8.266] firstch=200
+06:36:24 SCAM098 master=200 0.126820 ch=chunklist_w895191089.m3u8 chunk=200 0.108488 seq=39233 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:36:25 SCAM169 master=200 0.092492 ch=chunklist_w849315683.m3u8 chunk=200 0.091783 seq=34765 disc=121 td=29 nseg=3 durs=[12.867 8.267 8.266] firstch=200
+06:36:30 SCAM098 master=200 0.121201 ch=chunklist_w1002415774.m3u8 chunk=200 0.094868 seq=39234 disc=0 td=13 nseg=3 durs=[12.405 8.27 8.27] firstch=200
+06:36:31 SCAM169 master=200 0.086258 ch=chunklist_w728362002.m3u8 chunk=200 0.073965 seq=34766 disc=121 td=29 nseg=3 durs=[8.267 8.266 12.134] firstch=200
+06:36:36 SCAM098 master=200 0.106919 ch=chunklist_w1771857983.m3u8 chunk=200 0.096102 seq=39235 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.204] firstch=200
+06:36:37 SCAM169 master=200 0.098301 ch=chunklist_w1920162964.m3u8 chunk=404 8.228221 seq= disc= td= nseg=0 durs=[] firstch=200
+06:36:53 SCAM098 master=200 0.096425 ch=chunklist_w937794078.m3u8 chunk=200 0.101575 seq=39238 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:36:54 SCAM169 master=200 0.125242 ch=chunklist_w110873468.m3u8 chunk=200 0.100783 seq=34769 disc=121 td=29 nseg=1 durs=[11.867] firstch=200
+06:36:59 SCAM098 master=200 0.104956 ch=chunklist_w1263990515.m3u8 chunk=200 0.104919 seq=39238 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:37:00 SCAM169 master=200 0.091913 ch=chunklist_w196512469.m3u8 chunk=200 0.106940 seq=34769 disc=121 td=29 nseg=2 durs=[11.867 9.533] firstch=200
+06:37:05 SCAM098 master=200 0.108233 ch=chunklist_w1911283967.m3u8 chunk=200 0.093422 seq=39238 disc=0 td=13 nseg=2 durs=[4.135 12.405] firstch=200
+06:37:09 SCAM169 master=200 0.125053 ch=chunklist_w204613056.m3u8 chunk=200 3.137149 seq=34769 disc=121 td=29 nseg=3 durs=[11.867 9.533 12.4] firstch=403
+06:37:18 SCAM098 master=200 0.125501 ch=chunklist_w900098868.m3u8 chunk=200 0.097991 seq=39238 disc=0 td=13 nseg=3 durs=[4.135 12.405 8.27] firstch=200
+06:37:19 SCAM169 master=200 0.113525 ch=chunklist_w508726080.m3u8 chunk=200 0.104255 seq=34770 disc=121 td=29 nseg=3 durs=[9.533 12.4 8.267] firstch=200
+06:37:25 SCAM098 master=200 0.093980 ch=chunklist_w895531914.m3u8 chunk=200 0.106477 seq=39239 disc=0 td=13 nseg=3 durs=[12.405 8.27 12.405] firstch=403
+06:37:26 SCAM169 master=200 0.105095 ch=chunklist_w1232183269.m3u8 chunk=200 0.099193 seq=34770 disc=121 td=29 nseg=3 durs=[9.533 12.4 8.267] firstch=200
+06:37:31 SCAM098 master=200 0.096725 ch=chunklist_w176197278.m3u8 chunk=200 0.108371 seq=39240 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:37:32 SCAM169 master=200 0.095727 ch=chunklist_w738298106.m3u8 chunk=200 0.099197 seq=34772 disc=121 td=29 nseg=3 durs=[8.267 8.266 3.934] firstch=200
+06:37:37 SCAM098 master=200 0.104665 ch=chunklist_w1727975880.m3u8 chunk=200 0.101304 seq=39241 disc=0 td=13 nseg=3 durs=[12.405 8.27 6.27] firstch=200
+06:37:39 SCAM169 master=200 0.084994 ch=chunklist_w1880027688.m3u8 chunk=200 0.082977 seq=34772 disc=121 td=29 nseg=3 durs=[8.267 8.266 3.934] firstch=404
+06:37:52 SCAM098 master=200 0.113133 ch=chunklist_w935790968.m3u8 chunk=200 0.087444 seq=39244 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:37:53 SCAM169 master=200 0.088714 ch=chunklist_w837730195.m3u8 chunk=200 0.091866 seq=34775 disc=121 td=29 nseg=1 durs=[8.267] firstch=200
+06:37:58 SCAM098 master=200 0.102051 ch=chunklist_w1320656423.m3u8 chunk=200 0.087585 seq=39244 disc=0 td=13 nseg=2 durs=[4.135 8.27] firstch=200
+06:37:59 SCAM169 master=200 0.097782 ch=chunklist_w469429034.m3u8 chunk=200 0.084644 seq=34775 disc=121 td=29 nseg=1 durs=[8.267] firstch=200
+06:38:05 SCAM098 master=200 0.101293 ch=chunklist_w1958883561.m3u8 chunk=200 0.103684 seq=39244 disc=0 td=13 nseg=2 durs=[4.135 8.27] firstch=200
+06:38:06 SCAM169 master=200 0.089168 ch=chunklist_w364025686.m3u8 chunk=200 0.098027 seq=34775 disc=121 td=29 nseg=2 durs=[8.267 12.8] firstch=200
+06:38:11 SCAM098 master=200 0.093965 ch=chunklist_w107395862.m3u8 chunk=200 0.099597 seq=39244 disc=0 td=13 nseg=3 durs=[4.135 8.27 12.406] firstch=200
+06:38:12 SCAM169 master=200 0.101948 ch=chunklist_w744748045.m3u8 chunk=200 0.094654 seq=34775 disc=121 td=29 nseg=3 durs=[8.267 12.8 8.267] firstch=200
+06:38:18 SCAM098 master=200 0.097089 ch=chunklist_w710626882.m3u8 chunk=200 0.110834 seq=39244 disc=0 td=13 nseg=3 durs=[4.135 8.27 12.406] firstch=200
+06:38:19 SCAM169 master=200 0.128431 ch=chunklist_w410523738.m3u8 chunk=200 0.093301 seq=34776 disc=121 td=29 nseg=3 durs=[12.8 8.267 9.6] firstch=200
+06:38:24 SCAM098 master=200 0.096790 ch=chunklist_w677965432.m3u8 chunk=200 0.079586 seq=39245 disc=0 td=13 nseg=3 durs=[8.27 12.406 8.27] firstch=200
+06:38:25 SCAM169 master=200 0.092279 ch=chunklist_w969385490.m3u8 chunk=200 0.116580 seq=34776 disc=121 td=29 nseg=3 durs=[12.8 8.267 9.6] firstch=403
+06:38:30 SCAM098 master=200 0.085904 ch=chunklist_w1400823742.m3u8 chunk=200 0.099874 seq=39246 disc=0 td=13 nseg=3 durs=[12.406 8.27 8.27] firstch=200
+06:38:31 SCAM169 master=200 0.089044 ch=chunklist_w768787797.m3u8 chunk=200 0.097912 seq=34778 disc=121 td=29 nseg=3 durs=[9.6 10.399 2.134] firstch=200
+06:38:36 SCAM098 master=200 0.106116 ch=chunklist_w1570861600.m3u8 chunk=200 0.100546 seq=39247 disc=0 td=13 nseg=3 durs=[8.27 8.27 8.27] firstch=403
+06:38:38 SCAM169 master=200 0.089604 ch=chunklist_w66150349.m3u8 chunk=200 0.101608 seq=34778 disc=121 td=29 nseg=3 durs=[9.6 10.399 2.134] firstch=200
+06:38:43 SCAM098 master=200 0.086020 ch=chunklist_w2026143209.m3u8 chunk=200 4.436835 seq=39250 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:38:48 SCAM169 master=200 0.105540 ch=chunklist_w106626742.m3u8 chunk=200 1.387466 seq=34781 disc=121 td=29 nseg=1 durs=[8.267] firstch=200
+06:38:55 SCAM098 master=200 0.109202 ch=chunklist_w38984314.m3u8 chunk=200 0.096028 seq=39250 disc=0 td=13 nseg=1 durs=[4.135] firstch=200
+06:38:56 SCAM169 master=200 0.089862 ch=chunklist_w346132756.m3u8 chunk=200 0.103208 seq=34781 disc=121 td=29 nseg=1 durs=[8.267] firstch=200
+06:39:01 SCAM098 master=200 0.108149 ch=chunklist_w661503616.m3u8 chunk=200 0.096182 seq=39250 disc=0 td=13 nseg=2 durs=[4.135 12.405] firstch=200
+06:39:02 SCAM169 master=200 0.098923 ch=chunklist_w1521132081.m3u8 chunk=200 0.092901 seq=34781 disc=121 td=29 nseg=2 durs=[8.267 8.533] firstch=200
+06:39:07 SCAM098 master=200 0.102249 ch=chunklist_w229276394.m3u8 chunk=200 0.105509 seq=39250 disc=0 td=13 nseg=2 durs=[4.135 12.405] firstch=200
+06:39:08 SCAM169 master=200 0.090486 ch=chunklist_w1287211210.m3u8 chunk=200 0.108399 seq=34781 disc=121 td=29 nseg=3 durs=[8.267 8.533 8.467] firstch=200
+06:39:16 SCAM098 master=200 0.104871 ch=chunklist_w1758797552.m3u8 chunk=200 0.089815 seq=39250 disc=0 td=13 nseg=3 durs=[4.135 12.405 8.27] firstch=200
+06:39:18 SCAM169 master=200 0.104549 ch=chunklist_w52615655.m3u8 chunk=200 0.106700 seq=34781 disc=121 td=29 nseg=3 durs=[8.267 8.533 8.467] firstch=200
+06:39:23 SCAM098 master=200 0.087461 ch=chunklist_w497178661.m3u8 chunk=200 0.093770 seq=39251 disc=0 td=13 nseg=3 durs=[12.405 8.27 12.405] firstch=200
+06:39:24 SCAM169 master=200 0.098480 ch=chunklist_w876676792.m3u8 chunk=200 0.100391 seq=34782 disc=121 td=29 nseg=3 durs=[8.533 8.467 12.4] firstch=200
+06:39:29 SCAM098 master=200 0.101566 ch=chunklist_w1723724753.m3u8 chunk=200 0.089264 seq=39252 disc=0 td=13 nseg=3 durs=[8.27 12.405 8.27] firstch=200
+06:39:30 SCAM169 master=200 0.087786 ch=chunklist_w1366969835.m3u8 chunk=200 0.087368 seq=34783 disc=121 td=29 nseg=3 durs=[8.467 12.4 8.267] firstch=200
+06:39:35 SCAM098 master=200 0.129602 ch=chunklist_w387597889.m3u8 chunk=200 0.092924 seq=39253 disc=0 td=13 nseg=3 durs=[12.405 8.27 6.602] firstch=200
+06:39:37 SCAM169 master=200 0.087194 ch=chunklist_w931312821.m3u8 chunk=200 0.092690 seq=34784 disc=121 td=29 nseg=3 durs=[12.4 8.267 4.866] firstch=403
+06:39:42 SCAM098 master=200 0.088997 ch=chunklist_w1877787519.m3u8 chunk=200 0.110766 seq=39253 disc=0 td=13 nseg=3 durs=[12.405 8.27 6.602] firstch=200
+06:39:43 SCAM169 master=200 0.100570 ch=chunklist_w1301779812.m3u8 chunk=404 8.333588 seq= disc= td= nseg=0 durs=[] firstch=200
+06:40:02 SCAM098 master=200 0.222549 ch=chunklist_w1425994504.m3u8 chunk=200 0.092273 seq=39256 disc=0 td=13 nseg=2 durs=[4.135 8.27] firstch=403
+06:40:03 SCAM169 master=200 0.102015 ch=chunklist_w148770642.m3u8 chunk=200 0.079874 seq=34787 disc=121 td=29 nseg=1 durs=[13.134] firstch=200
+06:40:08 SCAM098 master=200 0.097414 ch=chunklist_w1438304442.m3u8 chunk=200 0.083694 seq=39256 disc=0 td=13 nseg=2 durs=[4.135 8.27] firstch=200
+06:40:09 SCAM169 master=200 0.104379 ch=chunklist_w579768753.m3u8 chunk=200 0.088321 seq=34787 disc=121 td=29 nseg=1 durs=[13.134] firstch=200
+06:40:14 SCAM098 master=200 0.078223 ch=chunklist_w1683661720.m3u8 chunk=200 0.096520 seq=39256 disc=0 td=13 nseg=3 durs=[4.135 8.27 12.405] firstch=200
+06:40:15 SCAM169 master=200 0.103068 ch=chunklist_w1101955864.m3u8 chunk=200 0.097795 seq=34787 disc=121 td=29 nseg=2 durs=[13.134 12.733] firstch=200
+DONE

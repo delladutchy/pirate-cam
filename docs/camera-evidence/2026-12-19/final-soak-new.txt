@@ -1,0 +1,1 @@
+soak {"cycles":20,"recovered":20,"maxRecoveryMs":19332,"medianRecoveryMs":868,"failedCycles":[],"heapStartMB":2.3,"heapEndMB":3.5,"videosInDom":1,"logEvents":98,"secs":1077}

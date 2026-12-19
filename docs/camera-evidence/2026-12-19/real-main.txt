@@ -1,0 +1,5 @@
+inlet-north {"startupMs":744,"watchedS":300,"playingS":286,"frozenS":14,"failPanelS":0,"events":[],"offlineStatus":null,"offlineFailPanel":false,"recoveredAfterOnlineMs":865}
+inlet-overview {"startupMs":1458,"watchedS":300,"playingS":250,"frozenS":50,"failPanelS":0,"events":[],"offlineStatus":null,"offlineFailPanel":false,"recoveredAfterOnlineMs":875}
+angelcam {"loaded":{"kind":"iframe","camState":null,"t":null,"fail":false,"status":null,"videos":0,"iframes":1,"iframeSrc":"https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"},"logAtLoad":[],"offline":{"kind":"iframe","camState":null,"t":null,"fail":false,"status":null,"videos":0,"iframes":1,"iframeSrc":"https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"},"afterOnline":{"kind":"iframe","camState":null,"t":null,"fail":false,"status":null,"videos":0,"iframes":1,"iframeSrc":"https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"},"events":[]}
+switching {"switches":24,"maxVideos":1,"maxIframes":1,"kinds":8,"hlsPlaysAfter":true,"final":{"kind":"hls","camState":null,"t":0.4391,"fail":false,"status":null,"videos":1,"iframes":0,"iframeSrc":null}}
+pageErrors []

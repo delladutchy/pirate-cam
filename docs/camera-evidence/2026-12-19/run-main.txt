@@ -1,0 +1,35 @@
+startup {"firstPlayMs":[647,625,650,449,435],"secs":5}
+  before         frozen×1 → play×4
+  down           frozen×1 → play×5 → FAIL×24
+  restored       FAIL×60
+outage {"recovered":false,"end":{"kind":"hls","video":true,"t":24.7309,"rs":2,"paused":false,"buffered":24.81,"fail":"Live camera temporarily unavailableTry again","status":null,"videos":1,"iframes":0,"camState":null},"secs":97}
+  before         frozen×1 → play×4
+  frozen-src     frozen×1 → play×19 → frozen×40
+  resumed        frozen×5 → play×55
+freeze {"recovered":true,"secs":128}
+  before         frozen×1 → play×4
+  new-session    frozen×1 → play×5 → FAIL×54
+session {"recovered":false,"secs":68}
+  before         frozen×1 → play×4
+  hang           frozen×1 → play×19 → frozen×13 → FAIL×7
+  answering      FAIL×60
+hang {"recovered":false,"secs":107}
+  down-at-open   frozen×2 → FAIL×18
+  up             FAIL×60
+startdown {"recovered":false,"secs":81}
+  before         frozen×1 → play×4
+  offline        frozen×1 → play×19 → frozen×10
+  online         frozen×60
+offline {"recovered":false,"secs":97}
+switching {"heapBeforeMB":2.3,"heapAfterMB":3.2,"liveHlsInstances":1,"videosInDom":1,"iframesInDom":0,"playsAfter":true,"secs":65}
+  hlsjs-blocked  frozen×1 → play×5
+  hlsjs-ok       frozen×1 → play×29
+hlsjsfail {"recovered":true,"secs":37}
+  before         frozen×1 → play×4
+  visible-again  frozen×1 → play×19
+visibility {"requestsWhileHiddenLast15s":4,"playingAgainMs":20527,"recovered":true,"secs":146}
+  before         frozen×1 → play×4
+  resumed-page   frozen×1 → play×39
+freezepage {"recovered":true,"events":[],"secs":226}
+soak {"cycles":20,"recovered":0,"maxRecoveryMs":null,"failedCycles":[{"k":0,"kind":"down","downS":20,"recoveredMs":null},{"k":1,"kind":"session","downS":30,"recoveredMs":null},{"k":2,"kind":"hang","downS":40,"recoveredMs":null},{"k":3,"kind":"freeze","downS":20,"recoveredMs":null},{"k":4,"kind":"offline","downS":30,"recoveredMs":null},{"k":5,"kind":"down","downS":40,"recoveredMs":null},{"k":6,"kind":"session","downS":20,"recoveredMs":null},{"k":7,"kind":"hang","downS":30,"recoveredMs":null},{"k":8,"kind":"freeze","downS":40,"recoveredMs":null},{"k":9,"kind":"offline","downS":20,"recoveredMs":null},{"k":10,"kind":"down","downS":30,"recoveredMs":null},{"k":11,"kind":"session","downS":40,"recoveredMs":null},{"k":12,"kind":"hang","downS":20,"recoveredMs":null},{"k":13,"kind":"freeze","downS":30,"recoveredMs":null},{"k":14,"kind":"offline","downS":40,"recoveredMs":null},{"k":15,"kind":"down","downS":20,"recoveredMs":null},{"k":16,"kind":"session","downS":30,"recoveredMs":null},{"k":17,"kind":"hang","downS":40,"recoveredMs":null},{"k":18,"kind":"freeze","downS":20,"recoveredMs":null},{"k":19,"kind":"offline","downS":30,"recoveredMs":null}],"heapStartMB":2.3,"heapEndMB":2.2,"videosInDom":1,"logEvents":0,"secs":992}
+longplay {"samples":[{"min":0,"heapMB":2.3,"bufferedSecs":25,"t":0},{"min":1,"heapMB":2.7,"bufferedSecs":83,"t":60},{"min":2,"heapMB":2.8,"bufferedSecs":141,"t":120},{"min":3,"heapMB":2.8,"bufferedSecs":198,"t":180},{"min":4,"heapMB":2.9,"bufferedSecs":265,"t":240},{"min":5,"heapMB":2.7,"bufferedSecs":323,"t":300},{"min":6,"heapMB":2.7,"bufferedSecs":380,"t":360},{"min":7,"heapMB":2.8,"bufferedSecs":438,"t":420},{"min":8,"heapMB":2.8,"bufferedSecs":504,"t":481},{"min":9,"heapMB":2.8,"bufferedSecs":562,"t":541},{"min":10,"heapMB":2.8,"bufferedSecs":620,"t":601},{"min":11,"heapMB":2.8,"bufferedSecs":678,"t":661},{"min":12,"heapMB":2.8,"bufferedSecs":744,"t":721},{"min":13,"heapMB":2.9,"bufferedSecs":802,"t":781},{"min":14,"heapMB":2.9,"bufferedSecs":860,"t":841},{"min":15,"heapMB":2.9,"bufferedSecs":918,"t":901}],"secs":901}

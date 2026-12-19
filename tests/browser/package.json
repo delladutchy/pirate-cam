@@ -1,0 +1,7 @@
+{
+  "name": "pirate-view-camera-harness",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the camera players (not part of npm test; see README.md)",
+  "dependencies": { "playwright-core": "1.66.1" }
+}

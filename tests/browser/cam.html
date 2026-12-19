@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>camera harness</title>
+<link rel="stylesheet" href="/css/app.css">
+<style>body{background:#111;color:#eee;margin:0}#media{width:640px}</style></head>
+<body><div class="viewer"><div class="cam-frame"><div id="media"></div></div></div>
+<script type="module">
+import * as cam from '/js/ui/camera.js';
+window.__camModule = cam;
+window.__logs = [];
+for (const k of ['log', 'info', 'warn', 'error']) { const o = console[k]; console[k] = (...a) => { window.__logs.push({ k, t: Date.now(), m: a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ') }); o.apply(console, a); }; }
+window.__render = c => cam.renderMedia(document.querySelector('#media'), c);
+window.__state = () => {
+  const m = document.querySelector('#media'), v = m.querySelector('video'), f = m.querySelector('.cam-fail');
+  return { kind: m.dataset.kind, video: !!v, t: v ? v.currentTime : null, rs: v ? v.readyState : null, paused: v ? v.paused : null,
+    buffered: v && v.buffered.length ? v.buffered.end(v.buffered.length - 1) : null, fail: f ? f.textContent.trim() : null,
+    status: m.querySelector('.cam-status')?.textContent.trim() || null, videos: document.querySelectorAll('video').length, iframes: document.querySelectorAll('iframe').length,
+    camState: m.dataset.camState || null };
+};
+window.__ready = true;
+</script></body></html>
