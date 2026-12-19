@@ -98,7 +98,15 @@ html.pseudo-fs-on,html.pseudo-fs-on body{overflow:hidden}
 .pv-bug svg{width:var(--h);height:var(--h);flex:0 0 auto}
 .pv-bug span{font-family:'Pirata One',Georgia,serif;color:#f4f1e8;font-size:calc(var(--h) * .68);letter-spacing:.04em;white-space:nowrap;line-height:1}
 .cam-fail{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#050607;color:var(--muted);font-size:14px;z-index:30}
-.cam-fail p{margin:0}.cam-fail button{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:8px;padding:10px 14px;font-size:13px;cursor:pointer}
+.cam-fail p{margin:0}.cam-fail .cam-fail-sub{font-size:12px;color:var(--faint,#7c8590);margin-top:-6px}
+/* camera status over the last picture: fades in late, so a fast start never flashes it; never blocks the player's controls */
+.cam-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:29;max-width:86%;padding:7px 13px 7px 30px;border-radius:999px;background:rgba(8,10,12,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#f4f1e8;font-size:12.5px;line-height:1.3;text-align:center;pointer-events:none;animation:cam-status-in .25s ease-out .9s both}
+.cam-status::before{content:"";position:absolute;left:11px;top:50%;width:11px;height:11px;margin-top:-6.5px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:cam-spin .9s linear infinite}
+.cam-status[data-state=offline]::before{border-color:rgba(255,255,255,.55);animation:none}
+@keyframes cam-status-in{from{opacity:0}to{opacity:1}}
+@keyframes cam-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cam-status{animation-duration:.01s}.cam-status::before{animation:none}}
+.cam-fail button{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:8px;padding:10px 14px;font-size:13px;cursor:pointer}
 
 /* rail: score card — compact: score + rating + time, one line of advice, four readings */
 .spothead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
