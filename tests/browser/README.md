@@ -13,12 +13,17 @@ PORT=8787 node server.mjs         # in another terminal: the app + a simulated l
 node scenarios.mjs all --json out.json   # or one scenario: startup, outage, freeze, session, hang, …
 node realfeeds.mjs 5              # the whole app against the real public feeds, 5 min per Inlet cam
 node sleepwake.mjs                # a 20 min clock jump (simulated sleep) while a camera plays
+node compat.mjs out/compat        # what this browser / profile offers, which playback path the page takes, screenshots
+node flash.mjs                    # black-screen time and "old picture shown as live" time through each kind of reconnect
 ```
 
 `BASE=http://localhost:<port>` points the scripts at a server; `ROOT=<checkout>` makes the server serve another
 checkout (e.g. a `git worktree` of `main`, to compare old and new code). `BROWSER=edge` (default) |
 `chrome` | `chromium` | `firefox` | `webkit` picks the browser (the last three are Playwright's builds:
-`npx playwright install firefox`).
+`npx playwright-core install firefox webkit`). `PROFILE` emulates a device on top of it (see `browser.mjs`):
+`android` (Pixel 7 screen, user agent, touch), `iphone` (iPhone 15 screen, user agent), `nomse` (no MediaSource,
+as on iPhones before iOS 17.1, so the page takes the native-HLS path), `mms` (only Apple's ManagedMediaSource, as
+on iPhones since iOS 17.1, stood in for by the browser's MediaSource).
 
 ## What it simulates
 
@@ -32,6 +37,9 @@ failure panel) — and a JSON summary per scenario.
 
 ## Limits
 
-These are simulated browser tests. They are not tests on phones or with physical camera hardware. Headless
+These are simulated browser tests. A device profile changes what the page sees (screen, user agent, which media
+APIs exist), not the media engine: `iphone`, `nomse` and `mms` still decode with the host browser, not Safari's
+AVFoundation. Playwright's WebKit on Windows has neither MediaSource nor native HLS, so it cannot play these streams
+at all and tells nothing about Safari's video. They are not tests on phones or with physical camera hardware. Headless
 browsers do not reproduce real device sleep, iOS background suspension, Low Power Mode or the cellular network.
 The `freezepage` scenario is not meaningful in headless Edge (a "frozen" page keeps running its timers).

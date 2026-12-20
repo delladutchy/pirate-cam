@@ -1,15 +1,15 @@
 // Device sleep as the page's timers see it: the clock jumps 20 min with no timer running in between
 // (Playwright's fake clock), while real hls.js plays a stream from the fault server.
-import { launch } from './browser.mjs';
+import { launch, newPage } from './browser.mjs';
 const BASE = process.env.BASE || 'http://localhost:8789';
 const b = await launch();
-const ctx = await b.newContext(); const p = await ctx.newPage();
+const { ctx, page: p } = await newPage(b);
 await p.clock.install();
 await p.goto(`${BASE}/__harness/cam.html`); await p.waitForFunction(() => window.__ready);
 await p.evaluate(src => window.__render({ kind: 'hls', name: 'Test', src }), `${BASE}/fake/live/playlist.m3u8`);
 const t = () => p.evaluate(() => window.__state());
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let s; for (let i = 0; i < 40; i++) { await wait(500); s = await t(); if (s.camState === 'playing') break; }
+let s; for (let i = 0; i < 40; i++) { await wait(500); s = await t(); if (s.camState === 'playing' || s.camState === 'stalled') break; } // stalled: it has played (DelDOT's live edge pauses)
 console.log('before', JSON.stringify(s));
 await p.clock.pauseAt(new Date(Date.now()));          // stop page time …
 await wait(3000);

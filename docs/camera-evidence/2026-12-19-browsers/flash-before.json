@@ -1,0 +1,128 @@
+{
+ "open": {
+  "firstPictureMs": 302,
+  "blackEpisodes": 1,
+  "blackTotalS": 0.2,
+  "longestBlackS": 0.2,
+  "heldS": 0,
+  "panelS": 0,
+  "pictureS": 3.8,
+  "statusWhileBlack": [
+   "connecting"
+  ],
+  "luminance": {
+   "picture": [
+    99,
+    103,
+    103,
+    103
+   ],
+   "black": [],
+   "held": [],
+   "panel": []
+  }
+ },
+ "outage": {
+  "firstPictureMs": 101,
+  "blackEpisodes": 1,
+  "blackTotalS": 4,
+  "longestBlackS": 4,
+  "heldS": 0,
+  "panelS": 13.4,
+  "pictureS": 32.6,
+  "statusWhileBlack": [
+   "reconnecting"
+  ],
+  "luminance": {
+   "picture": [
+    91,
+    91,
+    91,
+    91
+   ],
+   "black": [
+    44,
+    44,
+    44,
+    44
+   ],
+   "held": [],
+   "panel": [
+    7,
+    7,
+    7,
+    7
+   ]
+  }
+ },
+ "freeze": {
+  "firstPictureMs": 311,
+  "blackEpisodes": 0,
+  "blackTotalS": 0,
+  "longestBlackS": 0,
+  "heldS": 0,
+  "panelS": 0,
+  "pictureS": 75.1,
+  "statusWhileBlack": [],
+  "luminance": {
+   "picture": [
+    91,
+    91,
+    91,
+    91
+   ],
+   "black": [],
+   "held": [],
+   "panel": []
+  }
+ },
+ "hidden": {
+  "firstPictureMs": 208,
+  "blackEpisodes": 1,
+  "blackTotalS": 5,
+  "longestBlackS": 5,
+  "heldS": 0,
+  "panelS": 0,
+  "pictureS": 38,
+  "statusWhileBlack": [
+   null
+  ],
+  "luminance": {
+   "picture": [
+    91,
+    91,
+    91,
+    91
+   ],
+   "black": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "held": [],
+   "panel": []
+  }
+ },
+ "offline": {
+  "firstPictureMs": 207,
+  "blackEpisodes": 0,
+  "blackTotalS": 0,
+  "longestBlackS": 0,
+  "heldS": 0,
+  "panelS": 0,
+  "pictureS": 50.1,
+  "statusWhileBlack": [],
+  "luminance": {
+   "picture": [
+    91,
+    89,
+    89,
+    90
+   ],
+   "black": [],
+   "held": [],
+   "panel": []
+  }
+ }
+}

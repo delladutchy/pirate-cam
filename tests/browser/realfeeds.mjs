@@ -1,13 +1,12 @@
 // The whole Pirate View app, in headless Edge, against the REAL public cameras (DelDOT HLS, Angelcam,
 // YouTube). Not physical-camera testing: the cameras are the providers' live feeds over the internet.
 // usage: BASE=http://localhost:8787 node realfeeds.mjs [watchMinutes]
-import { launch } from './browser.mjs';
+import { launch, newPage } from './browser.mjs';
 const BASE = process.env.BASE || 'http://localhost:8787';
 const WATCH_MIN = +(process.argv[2] || 5);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await launch();
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-const page = await ctx.newPage();
+const { ctx, page } = await newPage(browser, process.env.PROFILE ? {} : { viewport: { width: 1280, height: 900 } });
 const errors = []; page.on('pageerror', e => errors.push(String(e)));
 const state = () => page.evaluate(() => {
   const m = document.querySelector('#media'), v = m.querySelector('video');

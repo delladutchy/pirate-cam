@@ -1,7 +1,7 @@
 // Drives headless Edge through camera fault scenarios against server.mjs and prints a timeline of what
 // a viewer would see: playing (currentTime advancing), frozen, or the failure screen.
 // usage: node scenarios.mjs <scenario|all> [--json out.json]
-import { launch } from './browser.mjs';
+import { launch, newPage } from './browser.mjs';
 import { writeFileSync } from 'node:fs';
 
 const BASE = process.env.BASE || 'http://localhost:8787';
@@ -10,8 +10,7 @@ const ctl = q => fetch(`${BASE}/ctl?${q}`).then(r => r.json());
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function open(browser) {
-  const ctx = await browser.newContext();
-  const page = await ctx.newPage();
+  const { ctx, page } = await newPage(browser);
   await page.goto(`${BASE}/__harness/cam.html`);
   await page.waitForFunction(() => window.__ready);
   return { ctx, page };
@@ -183,8 +182,8 @@ Object.assign(S, {
   },
   async soak(b, rows) { // 20 cycles: stream down 20–40 s / up 40 s, alternating outage kinds; one page all along
     await ctl('mode=ok'); const { ctx, page } = await open(b);
-    const cdp = await ctx.newCDPSession(page);
-    const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize; };
+    const cdp = await ctx.newCDPSession(page).catch(() => null); // Chromium only: heap size is skipped elsewhere
+    const heap = async () => { if (!cdp) return NaN; await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize; };
     await page.evaluate(src => window.__render({ kind: 'hls', name: 'Test', src }), SRC);
     await firstPlay(page);
     const h0 = await heap(); const kinds = ['down', 'session', 'hang', 'freeze', 'offline']; const cycles = [];

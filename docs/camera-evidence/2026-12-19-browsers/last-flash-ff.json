@@ -1,0 +1,141 @@
+{
+ "open": {
+  "firstPictureMs": 897,
+  "blackEpisodes": 1,
+  "blackTotalS": 0.7,
+  "longestBlackS": 0.7,
+  "heldS": 0,
+  "panelS": 0,
+  "pictureS": 3.2,
+  "statusWhileBlack": [
+   "connecting"
+  ],
+  "luminance": {
+   "picture": [
+    91,
+    91,
+    91,
+    92
+   ],
+   "black": [],
+   "held": [],
+   "panel": []
+  },
+  "heldWhilePlaying": 0,
+  "heldUndimmed": 0,
+  "longestFrozenShownAsLiveS": 0
+ },
+ "outage": {
+  "firstPictureMs": 635,
+  "blackEpisodes": 0,
+  "blackTotalS": 0,
+  "longestBlackS": 0,
+  "heldS": 4.1,
+  "panelS": 13.5,
+  "pictureS": 32,
+  "statusWhileBlack": [],
+  "luminance": {
+   "picture": [
+    91,
+    91,
+    91,
+    91
+   ],
+   "black": [],
+   "held": [
+    50,
+    50,
+    50,
+    50
+   ],
+   "panel": [
+    7,
+    7,
+    7,
+    7
+   ]
+  },
+  "heldWhilePlaying": 0,
+  "heldUndimmed": 0,
+  "longestFrozenShownAsLiveS": 0
+ },
+ "freeze": {
+  "firstPictureMs": 532,
+  "blackEpisodes": 0,
+  "blackTotalS": 0,
+  "longestBlackS": 0,
+  "heldS": 0,
+  "panelS": 0,
+  "pictureS": 74.5,
+  "statusWhileBlack": [],
+  "luminance": {
+   "picture": [
+    91,
+    91,
+    91,
+    91
+   ],
+   "black": [],
+   "held": [],
+   "panel": []
+  },
+  "heldWhilePlaying": 0,
+  "heldUndimmed": 0,
+  "longestFrozenShownAsLiveS": 4.2
+ },
+ "hidden": {
+  "firstPictureMs": 532,
+  "blackEpisodes": 0,
+  "blackTotalS": 0,
+  "longestBlackS": 0,
+  "heldS": 5.5,
+  "panelS": 0,
+  "pictureS": 37.2,
+  "statusWhileBlack": [],
+  "luminance": {
+   "picture": [
+    91,
+    91,
+    91,
+    91
+   ],
+   "black": [],
+   "held": [
+    45,
+    45,
+    45,
+    45
+   ],
+   "panel": []
+  },
+  "heldWhilePlaying": 0,
+  "heldUndimmed": 0,
+  "longestFrozenShownAsLiveS": 0
+ },
+ "offline": {
+  "firstPictureMs": 528,
+  "blackEpisodes": 1,
+  "blackTotalS": 0.1,
+  "longestBlackS": 0.1,
+  "heldS": 0,
+  "panelS": 0,
+  "pictureS": 49.6,
+  "statusWhileBlack": [
+   "stalled"
+  ],
+  "luminance": {
+   "picture": [
+    45,
+    45,
+    45,
+    45
+   ],
+   "black": [],
+   "held": [],
+   "panel": []
+  },
+  "heldWhilePlaying": 0,
+  "heldUndimmed": 0,
+  "longestFrozenShownAsLiveS": 0.5
+ }
+}

@@ -1,0 +1,33 @@
+startup {"firstPlayMs":[883,1201,634,659,659],"secs":11}
+  before         frozen×1 → play×4
+  down           frozen×1 → play×10 → frozen×4(Reconnecting…) → FAIL×15
+  restored       FAIL×14 → play×46
+outage {"recovered":true,"end":{"kind":"hls","video":true,"t":47.223471,"rs":4,"paused":false,"buffered":74.39,"fail":null,"status":null,"videos":1,"iframes":0,"camState":"playing"},"secs":98}
+  before         frozen×1 → play×4
+  frozen-src     frozen×1 → play×27 → frozen×32
+  resumed        frozen×7(Reconnecting…) → play×53
+freeze {"recovered":true,"secs":128}
+  before         frozen×1 → play×4
+  new-session    frozen×1 → play×10 → frozen×1(Reconnecting…) → play×48
+session {"recovered":true,"secs":67}
+  before         frozen×1 → play×4
+  hang           frozen×1 → play×19 → frozen×20
+  answering      frozen×14(Reconnecting…) → play×2(Reconnecting…) → frozen×1 → play×43
+hang {"recovered":true,"secs":108}
+  down-at-open   frozen×7(Connecting to camera…) → FAIL×13
+  up             FAIL×16 → play×44
+startdown {"recovered":true,"secs":82}
+  before         frozen×1 → play×4
+  offline        frozen×1(You’re offline — the camera reconnects when the connection is back) → play×19(You’re offline — the camera reconnects when the connection is back) → frozen×10(You’re offline — the camera reconnects when the connection is back)
+  online         frozen×3 → play×57
+offline {"recovered":true,"secs":98}
+  hlsjs-blocked  frozen×4(Connecting to camera…) → FAIL×2
+  hlsjs-ok       FAIL×2 → play×28
+hlsjsfail {"recovered":true,"secs":37}
+  before         frozen×1 → play×4
+  visible-again  frozen×1 → play×19
+visibility {"requestsWhileHiddenLast15s":0,"playingAgainMs":441,"recovered":true,"secs":147}
+soak {"error":"Error: browserContext.newCDPSession: CDP session is only available in Chromium","secs":0}
+  before         frozen×1 → play×4
+  after-blip     frozen×1 → play×19
+blip {"rebuilds":0,"playedThrough":true,"secs":28}
