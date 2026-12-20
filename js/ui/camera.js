@@ -3,8 +3,12 @@
 // <video> played through hls.js (works in Chrome/Firefox/Android/Safari),
 // falling back to native HLS when hls.js isn't supported.
 // hls.js is now loaded only the first time an HLS camera is opened.
+//
+// Reliability (js/ui/camsupervisor.js decides, this file carries it out): a failed, frozen or
+// stale camera is rebuilt or reloaded on its own, with a status line over the picture, and every
+// failure is logged — console "[camera]" lines and window.__pvCamLog (last 200 events). See docs/CAMERAS.md.
+import { createCamSupervisor, hlsConfig, POLICY } from './camsupervisor.js';
 
-let hls = null;
 let hlsLoader = null;
 
 function loadHls() {
@@ -13,71 +17,205 @@ function loadHls() {
     hlsLoader = new Promise(resolve => {
       const s = document.createElement('script');
       s.src = '/vendor/hls.light.min.js';
-      s.onload = () => resolve(window.Hls || null);
-      s.onerror = () => resolve(null); // native playback fallback
+      s.onload = () => { if (!window.Hls) { hlsLoader = null; s.remove(); } resolve(window.Hls || null); }; // e.g. a captive portal's page
+      // a failed download (e.g. offline for a moment) must not decide the rest of the visit: the next
+      // attempt loads it again
+      s.onerror = () => { hlsLoader = null; s.remove(); resolve(null); };
       document.head.appendChild(s);
     });
   }
   return hlsLoader;
 }
 
+// ---------- diagnostics ----------
+const LOG_MAX = 200;
+const WARN = new Set(['fatal', 'stall', 'start-timeout', 'load-timeout', 'retry-scheduled', 'waiting-for-network', 'autoplay-blocked']);
+const noQuery = u => typeof u === 'string' ? u.split('?')[0] : undefined; // never log stream tokens
+function camLog(ev, d) {
+  const entry = { t: new Date().toISOString(), ev, ...d };
+  try { (window.__pvCamLog ||= []).push(entry); if (window.__pvCamLog.length > LOG_MAX) window.__pvCamLog.splice(0, window.__pvCamLog.length - LOG_MAX); } catch { /* no window */ }
+  (WARN.has(ev) ? console.warn : console.info)('[camera]', ev, d);
+}
+
+const STATUS_TEXT = {
+  connecting: 'Connecting to camera…',
+  reconnecting: 'Reconnecting…',
+  stalled: 'Waiting for the camera…',
+  offline: 'You’re offline — the camera reconnects when the connection is back',
+};
+const realClock = { now: () => Date.now(), setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: id => clearTimeout(id) };
+const isAngelcam = c => c.kind === 'iframe' && /(^|\.)angelcam\.com$/.test((() => { try { return new URL(c.src).hostname; } catch { return ''; } })());
+
 // Broadcast-style bug, top-left, sized by CSS to the Angelcam logo underneath
 // (that logo scales with the player height: 7% of it, clamped 15–30 px).
 const SKULL = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#fff" stroke-width="9" stroke-linecap="round"><line x1="16" y1="62" x2="84" y2="94"/><line x1="84" y1="62" x2="16" y2="94"/></g><path fill="#fff" d="M50 8c-19 0-32 13-32 30 0 10 5 17 11 21v10c0 3 2 5 5 5h32c3 0 5-2 5-5V59c6-4 11-11 11-21C82 21 69 8 50 8z"/><circle cx="38" cy="40" r="8" fill="#0a0b0c"/><circle cx="62" cy="40" r="8" fill="#0a0b0c"/><path d="M50 50l-5 9h10z" fill="#0a0b0c"/></svg>';
 const BUG = `${SKULL}<span>PIRATE VIEW</span>`;
 
-function showFailure(media, onRetry) {
-  if (media.querySelector('.cam-fail')) return;
-  const d = document.createElement('div');
-  d.className = 'cam-fail';
-  d.innerHTML = '<p>Live camera temporarily unavailable</p><button type="button">Try again</button>';
-  d.querySelector('button').onclick = onRetry;
-  media.appendChild(d);
+// The "unavailable" panel (after a few failed attempts; retrying continues behind it) and the small
+// status line ("Connecting…", "Reconnecting…", offline) over the last picture.
+function showStatus(media, state, onRetry) {
+  media.dataset.camState = state;
+  if (state === 'playing' || state === 'blocked') releaseHeld(media); // live again, or the play button must show
+  let fail = media.querySelector('.cam-fail'), line = media.querySelector('.cam-status');
+  if (state === 'unavailable') {
+    if (!fail) {
+      fail = document.createElement('div');
+      fail.className = 'cam-fail';
+      fail.innerHTML = '<p>Live camera temporarily unavailable</p><p class="cam-fail-sub">Retrying automatically</p><button type="button">Try again</button>';
+      fail.querySelector('button').onclick = onRetry;
+      media.appendChild(fail);
+    }
+  } else fail?.remove();
+  const text = STATUS_TEXT[state];
+  if (text && state !== 'unavailable') {
+    if (!line) { line = document.createElement('div'); line.className = 'cam-status'; line.setAttribute('role', 'status'); media.appendChild(line); }
+    line.textContent = text; line.dataset.state = state;
+  } else line?.remove();
 }
 
-let renderToken = 0;
+// The last picture of a player being rebuilt (or suspended in the background), held on a canvas so a
+// reconnect is not a black screen. It is shown greyed out and dimmed under the status line (app.css), never
+// as live, and goes as soon as the new player is really playing. Only for <video>: an iframe's picture
+// can't be read. If the browser can't draw the video (some native-HLS players), the canvas stays empty and
+// the reconnect looks as it did before.
+function holdFrame(media, v) {
+  if (!v || v.readyState < 2 || !v.videoWidth) return; // nothing on screen: keep any frame already held
+  try {
+    const cv = media.querySelector('.cam-held') || Object.assign(document.createElement('canvas'), { className: 'cam-held' });
+    cv.setAttribute('aria-hidden', 'true');
+    cv.width = v.videoWidth; cv.height = v.videoHeight;
+    cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+    if (!cv.isConnected) media.appendChild(cv);
+  } catch { /* drawing refused: reconnect without a held picture */ }
+}
+function releaseHeld(media) {
+  const cv = media.querySelector('.cam-held');
+  if (cv) { cv.width = cv.height = 0; cv.remove(); } // frees the bitmap at once
+}
 
-export async function renderMedia(media, c) {
-  const token = ++renderToken;
-  if (hls) { hls.destroy(); hls = null; }
+// One live camera on the page at a time: building another, or the same one again, tears this one down.
+let current = null;
+
+/** A <video> fed by hls.js (or native HLS on Safari without MSE): every (re)build is a fresh element and,
+ *  for hls.js, a fresh instance — so a new Wowza session at the live edge. */
+function hlsPlayer(media, c, sup) {
+  let video = null, hls = null, gen = 0, userPaused = false, tearing = false;
+  const off = new Set();
+  const on = (el, ev, fn) => { el.addEventListener(ev, fn); off.add(() => el.removeEventListener(ev, fn)); };
+  function teardown(hold = true) { // hold: keep the last picture on screen (a rebuild or suspend, not leaving the camera)
+    if (hold) holdFrame(media, video);
+    gen++; tearing = true;
+    off.forEach(f => f()); off.clear();
+    if (hls) { try { hls.destroy(); } catch { /* already gone */ } hls = null; }
+    if (video) { try { video.pause(); video.removeAttribute('src'); video.load(); } catch { /* detached */ } video.remove(); video = null; }
+    tearing = false; userPaused = false;
+  }
+  function play() {
+    const p = video?.play?.();
+    // NotAllowedError → 'blocked', which also drops a held picture so the play button shows. Other refusals
+    // (e.g. NotSupportedError while the source is down) are failures the supervisor rebuilds from: the held
+    // picture stays.
+    if (p && p.catch) p.catch(e => { if (e && e.name === 'NotAllowedError') sup.event('blocked'); });
+  }
+  async function start() {
+    teardown();
+    const my = gen;
+    const e = video = document.createElement('video'); e.controls = true; e.autoplay = true; e.muted = true; e.playsInline = true;
+    media.prepend(e); // under the status line / panel
+    // a viewer's own pause (while the page is visible) is not a stall; pauses the browser makes are
+    on(e, 'pause', () => { if (!tearing && !document.hidden) userPaused = true; });
+    on(e, 'play', () => { userPaused = false; });
+    on(e, 'timeupdate', () => sup.event('progress'));
+    const Hls = await loadHls();
+    if (my !== gen) return; // torn down (another camera, a retry) while hls.js loaded
+    if (Hls && Hls.isSupported()) {
+      const h = hls = new Hls(hlsConfig());
+      h.on(Hls.Events.ERROR, (_, d) => {
+        const info = { type: d.type, details: d.details, code: d.response?.code, url: noQuery(d.url || d.frag?.url || d.context?.url) };
+        if (!d.fatal) { console.debug('[camera] hls non-fatal', c.name, info); return; }
+        sup.event('fatal', info);
+      });
+      h.on(Hls.Events.MANIFEST_PARSED, () => { if (my === gen) play(); });
+      h.loadSource(c.src); h.attachMedia(e);
+    } else if ((Hls || !(window.MediaSource || window.ManagedMediaSource)) && e.canPlayType('application/vnd.apple.mpegurl')) {
+      // native HLS only where hls.js can't run (older iPhones): a failed hls.js download is retried instead
+      on(e, 'error', () => sup.event('fatal', { type: 'networkError', details: 'nativeError', code: e.error?.code }));
+      e.src = c.src; play();
+    } else {
+      sup.event('fatal', { type: 'otherError', details: 'hlsjsUnavailable' }); // hls.js failed to load: retried by the rebuild
+    }
+  }
+  return {
+    start, stop: hold => teardown(hold !== false),
+    recoverMedia: () => { if (hls) { holdFrame(media, video); hls.recoverMediaError(); play(); } else start(); },
+    jumpToLive() {
+      if (!video) return;
+      const live = hls?.liveSyncPosition ?? (video.seekable?.length ? video.seekable.end(video.seekable.length - 1) - 3 : null);
+      if (Number.isFinite(live) && live > video.currentTime + 1) video.currentTime = live;
+      play();
+    },
+    resume: play,
+    reload: start,
+    sample: () => video ? { t: video.currentTime, paused: userPaused } : { t: null, paused: false },
+  };
+}
+
+/** Angelcam (with our badge) and YouTube iframes. The page can't see their picture; it can only reload them. */
+function framePlayer(media, c, sup) {
+  let frame = null;
+  function start() {
+    frame?.remove();
+    const e = frame = document.createElement('iframe'); e.src = c.src;
+    if (c.kind === 'youtube') {
+      // YouTube's own embed player, unmodified (no overlay on its branding). YouTube needs the
+      // referrer to identify the embedding site.
+      e.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; e.allowFullscreen = true;
+      e.referrerPolicy = 'strict-origin-when-cross-origin';
+      e.title = `${c.name} live camera (YouTube)`;
+    } else {
+      e.allow = 'autoplay; fullscreen; picture-in-picture'; e.allowFullscreen = true;
+      e.title = `${c.name} live camera`;
+    }
+    e.addEventListener('load', () => { if (frame === e) sup.event('loaded'); }, { once: true });
+    media.prepend(e);
+    if (c.kind !== 'youtube' && !media.querySelector('.pv-bug')) {
+      const bug = document.createElement('div');
+      bug.className = 'pv-bug';
+      bug.innerHTML = BUG;
+      media.appendChild(bug);
+    }
+  }
+  return { start, reload: start, stop: () => { frame?.remove(); frame = null; }, recoverMedia() {}, jumpToLive() {}, resume() {}, sample: () => null };
+}
+
+export function renderMedia(media, c) {
+  current?.destroy(); current = null;
   media.innerHTML = '';
   media.dataset.kind = c.kind; // which player is showing (decides whether our full-screen button is needed)
-  const retry = () => renderMedia(media, c);
-  let e;
-  if (c.kind === 'hls') {
-    e = document.createElement('video'); e.controls = true; e.autoplay = true; e.muted = true; e.playsInline = true;
-    media.appendChild(e);
-    const Hls = await loadHls();
-    if (token !== renderToken) return; // user switched camera while hls.js loaded
-    if (Hls && Hls.isSupported()) {
-      hls = new Hls({ liveDurationInfinity: true });
-      hls.on(Hls.Events.ERROR, (_, d) => {
-        if (!d.fatal) return;
-        if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
-        showFailure(media, retry);
-      });
-      hls.loadSource(c.src); hls.attachMedia(e);
-    } else {
-      e.addEventListener('error', () => showFailure(media, retry), { once: true });
-      e.src = c.src;
-    }
-  } else if (c.kind === 'youtube') {
-    // YouTube's own embed player, unmodified (no overlay on its branding). YouTube needs the
-    // referrer to identify the embedding site.
-    e = document.createElement('iframe'); e.src = c.src;
-    e.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; e.allowFullscreen = true;
-    e.referrerPolicy = 'strict-origin-when-cross-origin';
-    e.title = `${c.name} live camera (YouTube)`;
-    media.appendChild(e);
-  } else {
-    e = document.createElement('iframe'); e.src = c.src; e.allow = 'autoplay; fullscreen; picture-in-picture'; e.allowFullscreen = true;
-    e.title = `${c.name} live camera`;
-    media.appendChild(e);
-    const bug = document.createElement('div');
-    bug.className = 'pv-bug';
-    bug.innerHTML = BUG;
-    media.appendChild(bug);
-  }
+  const video = c.kind === 'hls';
+  let player = null;
+  const act = {
+    start: () => player.start(), stop: () => player.stop(), recoverMedia: () => player.recoverMedia(),
+    jumpToLive: () => player.jumpToLive(), resume: () => player.resume(), reload: () => player.reload(),
+    sample: () => player.sample(),
+    status: s => showStatus(media, s, () => sup.event('retry')),
+  };
+  const sup = createCamSupervisor({
+    kind: video ? 'hls' : 'iframe', name: c.name, clock: realClock, act, log: camLog,
+    visible: () => !document.hidden, online: () => navigator.onLine !== false,
+    maxAgeMs: isAngelcam(c) ? POLICY.angelcamMaxAgeMs : null,
+  });
+  player = video ? hlsPlayer(media, c, sup) : framePlayer(media, c, sup);
+  const me = current = { sup, destroy() { sup.destroy(); player.stop(false); if (current === me) current = null; } };
+  sup.begin();
+}
+
+// The page's own signals, passed to whichever camera is showing.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => current?.sup.event(document.hidden ? 'hidden' : 'visible'));
+  window.addEventListener('online', () => current?.sup.event('online'));
+  window.addEventListener('offline', () => current?.sup.event('offline'));
+  window.addEventListener('pageshow', e => { if (e.persisted) current?.sup.event('wake'); }); // back/forward cache
 }
 
 // ---------- full screen ----------

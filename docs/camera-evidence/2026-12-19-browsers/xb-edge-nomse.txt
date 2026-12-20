@@ -1,0 +1,32 @@
+startup {"firstPlayMs":[678,458,445,448,421],"secs":5}
+  before         frozen×1 → play×4
+  down           frozen×1 → play×2 → frozen×2(Reconnecting…) → FAIL×25
+  restored       FAIL×2 → play×58
+outage {"recovered":true,"end":{"kind":"hls","video":true,"t":59.347,"rs":4,"paused":false,"buffered":65.726,"fail":null,"status":null,"videos":1,"iframes":0,"camState":"playing"},"secs":97}
+  before         frozen×1 → play×4
+  frozen-src     frozen×1 → play×19 → frozen×40
+  resumed        frozen×2(Reconnecting…) → play×58
+freeze {"recovered":true,"secs":127}
+  before         frozen×1 → play×4
+  new-session    frozen×1 → play×6 → frozen×1 → play×52
+session {"recovered":true,"secs":66}
+  before         frozen×1 → play×4
+  hang           frozen×1 → play×7 → frozen×32
+  answering      frozen×9(Reconnecting…) → play×51
+hang {"recovered":true,"secs":107}
+  down-at-open   frozen×4(Connecting to camera…) → FAIL×16
+  up             FAIL×11 → play×49
+startdown {"recovered":true,"secs":81}
+  before         frozen×1 → play×4
+  offline        frozen×1(You’re offline — the camera reconnects when the connection is back) → play×2(You’re offline — the camera reconnects when the connection is back) → frozen×27(You’re offline — the camera reconnects when the connection is back)
+  online         frozen×1(Connecting to camera…) → play×59
+offline {"recovered":true,"secs":97}
+  hlsjs-blocked  frozen×1(Connecting to camera…) → play×5
+  hlsjs-ok       frozen×1 → play×29
+hlsjsfail {"recovered":true,"secs":37}
+  before         frozen×1 → play×4
+  visible-again  frozen×1 → play×19
+visibility {"requestsWhileHiddenLast15s":0,"playingAgainMs":429,"recovered":true,"secs":147}
+  before         frozen×1 → play×4
+  after-blip     frozen×1 → play×19
+blip {"rebuilds":0,"playedThrough":true,"secs":28}

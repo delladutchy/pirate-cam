@@ -1,0 +1,15 @@
+  before         frozen×1 → play×4
+  down           frozen×1 → play×5 → FAIL×24
+  restored       FAIL×60
+outage {"recovered":false,"end":{"kind":"hls","video":true,"t":24.7248,"rs":2,"paused":false,"buffered":24.81,"fail":"Live camera temporarily unavailableTry again","status":null,"videos":1,"iframes":0,"camState":null},"secs":97}
+  before         frozen×1 → play×4
+  frozen-src     frozen×1 → play×27 → frozen×32
+  resumed        frozen×9 → play×51
+freeze {"recovered":true,"secs":128}
+  before         frozen×1 → play×4
+  new-session    frozen×1 → play×5 → FAIL×54
+session {"recovered":false,"secs":67}
+  before         frozen×1 → play×4
+  hang           frozen×1 → play×19 → frozen×13 → FAIL×7
+  answering      FAIL×60
+hang {"recovered":false,"secs":107}

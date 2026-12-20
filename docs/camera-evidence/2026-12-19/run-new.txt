@@ -1,0 +1,40 @@
+startup {"firstPlayMs":[1063,664,643,662,662],"secs":6}
+  before         frozen×1 → play×4
+  down           frozen×1 → play×6 → frozen×4(Reconnecting…) → FAIL×19
+  restored       FAIL×10 → play×50
+outage {"recovered":true,"end":{"kind":"hls","video":true,"t":51.3604,"rs":4,"paused":false,"buffered":74.43,"fail":null,"status":null,"videos":1,"iframes":0,"camState":"playing"},"secs":97}
+  before         frozen×1 → play×4
+  frozen-src     frozen×1 → play×28 → frozen×31
+  resumed        frozen×10(Reconnecting…) → play×50
+freeze {"recovered":true,"secs":127}
+  before         frozen×1 → play×4
+  new-session    frozen×1 → play×6 → frozen×1 → play×52
+session {"recovered":true,"secs":67}
+  before         frozen×1 → play×4
+  hang           frozen×1 → play×19 → frozen×20
+  answering      frozen×14(Reconnecting…) → play×46
+hang {"recovered":true,"secs":107}
+  down-at-open   frozen×7(Connecting to camera…) → FAIL×13
+  up             FAIL×16 → play×44
+startdown {"recovered":true,"secs":82}
+  before         frozen×1 → play×4
+  offline        frozen×1(You’re offline — the camera reconnects when the connection is back) → play×19(You’re offline — the camera reconnects when the connection is back) → frozen×10(You’re offline — the camera reconnects when the connection is back)
+  online         frozen×11 → play×49
+offline {"recovered":true,"secs":97}
+switching {"heapBeforeMB":2.3,"heapAfterMB":3.3,"liveHlsInstances":1,"videosInDom":1,"iframesInDom":0,"playsAfter":true,"secs":66}
+  hlsjs-blocked  frozen×4(Connecting to camera…) → FAIL×2
+  hlsjs-ok       FAIL×2 → play×28
+hlsjsfail {"recovered":true,"secs":37}
+  before         frozen×1 → play×4
+  visible-again  frozen×1 → play×19
+visibility {"requestsWhileHiddenLast15s":0,"playingAgainMs":20707,"recovered":true,"secs":147}
+  before         frozen×1 → play×4
+  resumed-page   frozen×1 → play×39
+freezepage {"recovered":true,"events":["playing"],"secs":226}
+soak {"cycles":20,"recovered":16,"maxRecoveryMs":17074,"medianRecoveryMs":434,"failedCycles":[{"k":0,"kind":"down","downS":20,"recoveredMs":null},{"k":5,"kind":"down","downS":40,"recoveredMs":null},{"k":10,"kind":"down","downS":30,"recoveredMs":null},{"k":15,"kind":"down","downS":20,"recoveredMs":null}],"heapStartMB":2.3,"heapEndMB":3.5,"videosInDom":1,"logEvents":98,"secs":1034}
+  before         frozen×1 → play×4
+  after-blip     frozen×1 → play×19
+blip {"rebuilds":0,"playedThrough":true,"secs":28}
+  after-longhide frozen×1 → play×19
+longhide {"playingAgainMs":20674,"recovered":true,"secs":621}
+longplay {"samples":[{"min":0,"heapMB":2.3,"bufferedSecs":25,"t":0},{"min":1,"heapMB":2.7,"bufferedSecs":54,"t":60},{"min":2,"heapMB":2.9,"bufferedSecs":54,"t":120},{"min":3,"heapMB":2.9,"bufferedSecs":54,"t":180},{"min":4,"heapMB":2.9,"bufferedSecs":54,"t":240},{"min":5,"heapMB":2.9,"bufferedSecs":54,"t":300},{"min":6,"heapMB":2.9,"bufferedSecs":54,"t":360},{"min":7,"heapMB":2.9,"bufferedSecs":54,"t":420},{"min":8,"heapMB":2.9,"bufferedSecs":54,"t":480},{"min":9,"heapMB":3,"bufferedSecs":54,"t":541},{"min":10,"heapMB":3,"bufferedSecs":54,"t":601},{"min":11,"heapMB":3,"bufferedSecs":54,"t":661},{"min":12,"heapMB":3,"bufferedSecs":54,"t":721},{"min":13,"heapMB":3,"bufferedSecs":54,"t":781},{"min":14,"heapMB":3,"bufferedSecs":54,"t":841},{"min":15,"heapMB":3,"bufferedSecs":54,"t":901}],"secs":901}

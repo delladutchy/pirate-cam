@@ -1,0 +1,5 @@
+  before         frozen×1 → play×4
+  after-blip     frozen×1 → play×19
+blip {"rebuilds":0,"playedThrough":true,"secs":28}
+  after-longhide frozen×1 → play×19
+longhide {"playingAgainMs":20521,"recovered":true,"secs":621}
