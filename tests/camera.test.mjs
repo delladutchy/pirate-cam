@@ -383,3 +383,95 @@ test('iframe: a player that never finishes loading is reloaded', () => {
   h.clock.advance(POLICY.iframeLoadTimeoutMs + 1000);
   assert.equal(h.count('reload'), 1);
 });
+
+// ---------- a frozen picture is never shown as live ----------
+test('a picture that stops moving says so within seconds, long before any recovery action', () => {
+  const h = harness(); h.sup.begin(); h.play(10);
+  h.clock.advance(2000);
+  assert.equal(h.last('status:'), 'status:playing', 'a moment without a new frame is not reported');
+  h.clock.advance(POLICY.stillMs);
+  assert.equal(h.last('status:'), 'status:stalled');
+  assert.equal(h.count('jumpToLive'), 0); assert.equal(h.count('start'), 1);
+  assert.ok(h.logs.some(l => l.ev === 'still'));
+});
+
+test('the picture moving again clears the stalled status without a rebuild', () => {
+  const h = harness(); h.sup.begin(); h.play(10);
+  h.clock.advance(POLICY.stillMs + 2000);
+  h.play(3);
+  assert.equal(h.last('status:'), 'status:playing');
+  assert.equal(h.count('start'), 1);
+  assert.ok(h.logs.some(l => l.ev === 'resumed'));
+});
+
+test('a stall that lasts still jumps to live, then rebuilds, as before', () => {
+  const h = harness(); h.sup.begin(); h.play(10);
+  h.clock.advance(POLICY.stallMs + 2000);
+  assert.equal(h.count('jumpToLive'), 1);
+  assert.equal(h.last('status:'), 'status:reconnecting');
+});
+
+test('not "stalled": before the first picture, paused by the viewer, autoplay blocked, or offline', () => {
+  const none = h => assert.ok(!h.calls.includes('status:stalled'), h.calls.join(' '));
+  const a = harness(); a.sup.begin(); a.clock.advance(POLICY.stillMs + 4000); none(a);
+  const b = harness(); b.sup.begin(); b.play(10); b.setSample({ paused: true }); b.clock.advance(60e3); none(b);
+  const c = harness(); c.sup.begin(); c.sup.event('blocked'); c.clock.advance(60e3); none(c);
+  let on = true; const d = harness('hls', { online: () => on }); d.sup.begin(); d.play(10);
+  on = false; d.sup.event('offline'); d.clock.advance(60e3); none(d);
+  assert.equal(d.last('status:'), 'status:offline');
+});
+
+test('stalled when the page is hidden: on return a browser-paused video is resumed', () => {
+  const h = harness(); h.sup.begin(); h.play(10);
+  h.clock.advance(POLICY.stillMs + 2000);
+  h.sup.event('hidden'); h.clock.advance(5000); h.sup.event('visible');
+  assert.equal(h.count('resume'), 1);
+});
+
+test('a media error recovered in place says "reconnecting", and "playing" again once the picture moves', () => {
+  const h = harness(); h.sup.begin(); h.play(10);
+  h.sup.event('fatal', { type: 'mediaError', details: 'bufferAppendError' });
+  assert.equal(h.count('recoverMedia'), 1);
+  assert.equal(h.last('status:'), 'status:reconnecting');
+  h.play(3);
+  assert.equal(h.last('status:'), 'status:playing', 'the held picture of the recovery is released');
+  assert.equal(h.count('start'), 1);
+});
+
+test('the viewer pausing a stalled picture clears "waiting for the camera"', () => {
+  const h = harness(); h.sup.begin(); h.play(10);
+  h.clock.advance(POLICY.stillMs + 2000);
+  assert.equal(h.last('status:'), 'status:stalled');
+  h.setSample({ paused: true }); h.clock.advance(4000);
+  assert.notEqual(h.last('status:'), 'status:stalled');
+  h.clock.advance(5 * 60e3);
+  assert.equal(h.count('jumpToLive'), 0); assert.equal(h.count('start'), 1);
+});
+
+test('a stall shorter than the recovery threshold does not restart the healthy-playback count', () => {
+  const h = harness(); h.sup.begin(); h.play(4);
+  h.clock.advance(POLICY.stillMs + 2000); h.play(POLICY.healthyMs / 1000 - 3);
+  // failures reset after healthyMs of playing counted from the first start, across the short stall
+  h.sup.event('fatal', { type: 'networkError' });
+  assert.ok(h.logs.filter(l => l.ev === 'retry-scheduled').at(-1).delayMs === retryDelay(0));
+});
+
+test('a media error while offline or unavailable keeps that message', () => {
+  let on = true; const a = harness('hls', { online: () => on }); a.sup.begin(); a.play(10);
+  on = false; a.sup.event('offline');
+  a.sup.event('fatal', { type: 'mediaError', details: 'bufferAppendError' });
+  assert.equal(a.last('status:'), 'status:offline');
+  const b = harness(); b.sup.begin(); b.play(5);
+  for (let k = 0; k < POLICY.unavailableAfter; k++) { b.sup.event('fatal', { type: 'networkError' }); b.clock.advance(retryDelay(k)); }
+  assert.equal(b.last('status:'), 'status:unavailable');
+  b.sup.event('fatal', { type: 'mediaError', details: 'bufferAppendError' });
+  assert.equal(b.last('status:'), 'status:unavailable');
+});
+
+test('after an in-place recovery the log says "recovered", not a startup time', () => {
+  const h = harness(); h.sup.begin(); h.play(10);
+  h.sup.event('fatal', { type: 'mediaError', details: 'bufferAppendError' });
+  h.play(3);
+  assert.equal(h.logs.filter(l => l.ev === 'playing').length, 1, 'one startup, logged once');
+  assert.ok(h.logs.some(l => l.ev === 'recovered'));
+});

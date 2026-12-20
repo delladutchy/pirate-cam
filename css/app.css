@@ -103,6 +103,11 @@ html.pseudo-fs-on,html.pseudo-fs-on body{overflow:hidden}
 .cam-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:29;max-width:86%;padding:7px 13px 7px 30px;border-radius:999px;background:rgba(8,10,12,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#f4f1e8;font-size:12.5px;line-height:1.3;text-align:center;pointer-events:none;animation:cam-status-in .25s ease-out .9s both}
 .cam-status::before{content:"";position:absolute;left:11px;top:50%;width:11px;height:11px;margin-top:-6.5px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:cam-spin .9s linear infinite}
 .cam-status[data-state=offline]::before{border-color:rgba(255,255,255,.55);animation:none}
+/* not live — frozen, reconnecting, offline, or the held last picture of a reconnect: greyed out and dimmed,
+   so an old picture is never taken for the live one */
+#media .cam-held{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none}
+#media .cam-held,#media[data-cam-state=stalled] video,#media[data-cam-state=reconnecting] video,#media[data-cam-state=offline] video{filter:grayscale(1) brightness(.5)}
+#media video{transition:filter .3s}
 @keyframes cam-status-in{from{opacity:0}to{opacity:1}}
 @keyframes cam-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.cam-status{animation-duration:.01s}.cam-status::before{animation:none}}
@@ -861,7 +866,7 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
   .camcol .viewer:not(.is-fs):not(.pseudo-fs){margin-left:-14px;margin-right:-14px;border-radius:0;border-left:0;border-right:0}
   .viewer:not(.is-fs):not(.pseudo-fs) #media{aspect-ratio:3/2;overflow:hidden}
   .viewer:not(.is-fs):not(.pseudo-fs) #media iframe{position:absolute;top:0;left:-9.259%;width:118.519%;height:100%}
-  .viewer:not(.is-fs):not(.pseudo-fs) #media video{object-fit:cover}
+  .viewer:not(.is-fs):not(.pseudo-fs) #media video,.viewer:not(.is-fs):not(.pseudo-fs) #media .cam-held{object-fit:cover}
   /* our badge sits flush left so it still covers the provider's logo, which moves left with the crop */
   .viewer:not(.is-fs):not(.pseudo-fs) .pv-bug{left:0;border-top-left-radius:0;border-bottom-left-radius:0}
 }

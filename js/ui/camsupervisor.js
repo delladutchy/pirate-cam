@@ -15,6 +15,8 @@ export const POLICY = {
   tickMs: 2000,               // watchdog period (also detects a sleeping device: the clock jumps)
   wakeGapMs: 30e3,            // a tick this late means the device slept or the page was frozen
   startTimeoutMs: 20e3,       // no moving picture this long after a (re)build → rebuild
+  stillMs: 4000,              // picture not moving this long while it should play → "stalled" status, so a frozen
+                              // picture is not taken for live (shorter rebuffers pass without a message)
   stallMs: 20e3,              // picture not moving this long while it should play → jump to live, then rebuild
                               // (DelDOT's live edge was measured standing still for up to ~40 s)
   healthyMs: 10e3,            // real playback this long resets the back-off
@@ -53,7 +55,8 @@ export function hlsConfig() {
 
 /**
  * kind: 'hls' (hls.js or native <video>) or 'iframe' (Angelcam / YouTube — the page cannot see their picture).
- * act: { start, stop, recoverMedia, jumpToLive, resume, reload, status(state, text?), sample() → {t, paused} }
+ * act: { start, stop, recoverMedia, jumpToLive, resume, reload, status(state), sample() → {t, paused} }
+ * states: connecting, playing, stalled, reconnecting, unavailable, offline, paused, blocked, loaded
  * clock: { now, setTimeout, clearTimeout }; visible() / online(): the page's current state.
  * status states: connecting · playing · reconnecting · unavailable · offline · paused (hidden) · blocked · loaded (iframe)
  *
@@ -101,19 +104,26 @@ export function createCamSupervisor({ kind, name = '', clock, act, log = () => {
   function watchVideo(now) {
     const s = sample(now);
     if (s.moved) {
+      const stillFor = now - lastMoveAt;
       lastMoveAt = now; blocked = false;
       if (isOffline()) { everPlayed = true; return; } // playing out its buffer: keep saying offline
-      if (!everPlayed || state !== 'playing') { everPlayed = true; playingSince = now; L('playing', { startupMs: now - builtAt }); setStatus('playing'); }
+      if (state === 'stalled') { L('resumed', { stillMs: stillFor }); setStatus('playing'); }
+      else if (!everPlayed || state !== 'playing') {
+        L(everPlayed ? 'recovered' : 'playing', everPlayed ? { from: state } : { startupMs: now - builtAt }); // startup time only after a (re)build
+        everPlayed = true; playingSince = now; setStatus('playing');
+      }
       if (now - playingSince >= P.healthyMs) { failures = 0; jumped = false; }
       return;
     }
     if (isOffline()) return;                          // nothing to retry until the network is back
-    if (blocked || (s.paused && everPlayed)) { lastMoveAt = now; return; } // waiting for the viewer: not a stall
+    if (blocked || (s.paused && everPlayed)) { // waiting for the viewer: not a stall
+      lastMoveAt = now; if (state === 'stalled') setStatus('playing'); return;
+    }
     if (!everPlayed) { if (now - builtAt >= P.startTimeoutMs) { L('start-timeout', { ms: now - builtAt }); fail('start-timeout'); } return; }
     if (now - lastMoveAt >= P.stallMs) {
       if (!jumped) { jumped = true; lastMoveAt = now; L('stall', { t: s.t, action: 'jumpToLive' }); setStatus('reconnecting'); act.jumpToLive(); }
       else { L('stall', { t: s.t, action: 'rebuild' }); fail('stall'); }
-    }
+    } else if (state === 'playing' && now - lastMoveAt >= P.stillMs) { L('still', { t: s.t, ms: now - lastMoveAt }); setStatus('stalled'); }
   }
   function watchFrame(now) {
     if (state === 'offline') return;
@@ -165,7 +175,10 @@ export function createCamSupervisor({ kind, name = '', clock, act, log = () => {
       if (d.type === 'mediaError') {
         const now = clock.now();
         mediaRecoveries = mediaRecoveries.filter(t => now - t < P.mediaRecoveryWindowMs);
-        if (mediaRecoveries.length < P.mediaRecoveriesMax) { mediaRecoveries.push(now); lastMoveAt = now; act.recoverMedia(); return; }
+        if (mediaRecoveries.length < P.mediaRecoveriesMax) { mediaRecoveries.push(now); lastMoveAt = now;
+          if (state !== 'offline' && state !== 'unavailable') setStatus('reconnecting'); // keep those messages
+          act.recoverMedia(); return;
+        }
         mediaRecoveries = [];
       }
       fail(d.details || d.type || 'fatal');
@@ -178,7 +191,7 @@ export function createCamSupervisor({ kind, name = '', clock, act, log = () => {
     loaded() { loadedAt = clock.now(); if (!isVideo && state !== 'offline') setStatus('loaded'); },
     hidden() {
       hiddenAt = clock.now();
-      wasPlaying = state === 'playing' && !(isVideo && act.sample()?.paused);
+      wasPlaying = (state === 'playing' || state === 'stalled') && !(isVideo && act.sample()?.paused);
       if (isVideo && !suspended) { hiddenTimer = clear(hiddenTimer); hiddenTimer = clock.setTimeout(() => { hiddenTimer = null; if (!dead && !visible()) suspend('hidden'); }, P.hiddenSuspendMs); }
     },
     visible() {
@@ -189,7 +202,7 @@ export function createCamSupervisor({ kind, name = '', clock, act, log = () => {
         if (suspended || away >= P.hiddenSuspendMs) return build('visible'); // stale session / far behind live
         if (retryTimer || state === 'offline') return;  // a reconnect is already pending, or no network
         lastMoveAt = now;
-        if (state === 'playing' && wasPlaying) act.resume(); // a mobile browser may have paused it
+        if ((state === 'playing' || state === 'stalled') && wasPlaying) act.resume(); // a mobile browser may have paused it
         return;
       }
       if (state === 'offline') return;

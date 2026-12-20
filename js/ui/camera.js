@@ -40,6 +40,7 @@ function camLog(ev, d) {
 const STATUS_TEXT = {
   connecting: 'Connecting to camera…',
   reconnecting: 'Reconnecting…',
+  stalled: 'Waiting for the camera…',
   offline: 'You’re offline — the camera reconnects when the connection is back',
 };
 const realClock = { now: () => Date.now(), setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: id => clearTimeout(id) };
@@ -54,6 +55,7 @@ const BUG = `${SKULL}<span>PIRATE VIEW</span>`;
 // status line ("Connecting…", "Reconnecting…", offline) over the last picture.
 function showStatus(media, state, onRetry) {
   media.dataset.camState = state;
+  if (state === 'playing' || state === 'blocked') releaseHeld(media); // live again, or the play button must show
   let fail = media.querySelector('.cam-fail'), line = media.querySelector('.cam-status');
   if (state === 'unavailable') {
     if (!fail) {
@@ -71,6 +73,26 @@ function showStatus(media, state, onRetry) {
   } else line?.remove();
 }
 
+// The last picture of a player being rebuilt (or suspended in the background), held on a canvas so a
+// reconnect is not a black screen. It is shown greyed out and dimmed under the status line (app.css), never
+// as live, and goes as soon as the new player is really playing. Only for <video>: an iframe's picture
+// can't be read. If the browser can't draw the video (some native-HLS players), the canvas stays empty and
+// the reconnect looks as it did before.
+function holdFrame(media, v) {
+  if (!v || v.readyState < 2 || !v.videoWidth) return; // nothing on screen: keep any frame already held
+  try {
+    const cv = media.querySelector('.cam-held') || Object.assign(document.createElement('canvas'), { className: 'cam-held' });
+    cv.setAttribute('aria-hidden', 'true');
+    cv.width = v.videoWidth; cv.height = v.videoHeight;
+    cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+    if (!cv.isConnected) media.appendChild(cv);
+  } catch { /* drawing refused: reconnect without a held picture */ }
+}
+function releaseHeld(media) {
+  const cv = media.querySelector('.cam-held');
+  if (cv) { cv.width = cv.height = 0; cv.remove(); } // frees the bitmap at once
+}
+
 // One live camera on the page at a time: building another, or the same one again, tears this one down.
 let current = null;
 
@@ -80,7 +102,8 @@ function hlsPlayer(media, c, sup) {
   let video = null, hls = null, gen = 0, userPaused = false, tearing = false;
   const off = new Set();
   const on = (el, ev, fn) => { el.addEventListener(ev, fn); off.add(() => el.removeEventListener(ev, fn)); };
-  function teardown() {
+  function teardown(hold = true) { // hold: keep the last picture on screen (a rebuild or suspend, not leaving the camera)
+    if (hold) holdFrame(media, video);
     gen++; tearing = true;
     off.forEach(f => f()); off.clear();
     if (hls) { try { hls.destroy(); } catch { /* already gone */ } hls = null; }
@@ -89,6 +112,9 @@ function hlsPlayer(media, c, sup) {
   }
   function play() {
     const p = video?.play?.();
+    // NotAllowedError → 'blocked', which also drops a held picture so the play button shows. Other refusals
+    // (e.g. NotSupportedError while the source is down) are failures the supervisor rebuilds from: the held
+    // picture stays.
     if (p && p.catch) p.catch(e => { if (e && e.name === 'NotAllowedError') sup.event('blocked'); });
   }
   async function start() {
@@ -120,8 +146,8 @@ function hlsPlayer(media, c, sup) {
     }
   }
   return {
-    start, stop: teardown,
-    recoverMedia: () => { if (hls) { hls.recoverMediaError(); play(); } else start(); },
+    start, stop: hold => teardown(hold !== false),
+    recoverMedia: () => { if (hls) { holdFrame(media, video); hls.recoverMediaError(); play(); } else start(); },
     jumpToLive() {
       if (!video) return;
       const live = hls?.liveSyncPosition ?? (video.seekable?.length ? video.seekable.end(video.seekable.length - 1) - 3 : null);
@@ -180,7 +206,7 @@ export function renderMedia(media, c) {
     maxAgeMs: isAngelcam(c) ? POLICY.angelcamMaxAgeMs : null,
   });
   player = video ? hlsPlayer(media, c, sup) : framePlayer(media, c, sup);
-  const me = current = { sup, destroy() { sup.destroy(); player.stop(); if (current === me) current = null; } };
+  const me = current = { sup, destroy() { sup.destroy(); player.stop(false); if (current === me) current = null; } };
   sup.begin();
 }
 
