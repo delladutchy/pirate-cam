@@ -184,7 +184,12 @@ function ensureLoaded(spotId, force = false) {
 }
 async function loadSpot(spotId) {
   const spot = spotById(spotId);
-  const show = () => { renderSpotNav(); if (spotId === state.spotId) renderConditions(); else updateMap(); };
+  // another beach only changes its own score on its button (updated in place, not a rebuild of the row and
+  // the day cards under the viewer's finger) and on the map
+  const show = () => {
+    if (spotId === state.spotId) { renderSpotNav(); renderConditions(); }
+    else { syncChips(); updateMap(); if (state.view === 'favorites') renderFavorites(); }
+  };
   const build = data => (Object.values(data.status).some(Boolean) ? buildConditions(spot, data) : 'error');
   const hasComplete = () => { const r = state.results[spotId]; return r && r !== 'error' && !r._pending; };
   const onPartial = d => {
@@ -604,13 +609,22 @@ syncFavorite();
 showView(firstView);
 if (prefs.camOnly) prefs.camOnly = false; // "Cam only" was retired: full screen does that job
 
-const idle = window.requestIdleCallback || (fn => setTimeout(fn, 600));
-idle(() => spots.forEach(s => ensureLoaded(s.id)));
+// The beach on screen loads first; the other beaches (their scores on the beach buttons and the map) follow
+// once it is drawn, one at a time, each when the browser is idle. Started all at once (iPhone Safari has no
+// requestIdleCallback: 600 ms after launch) they competed with the first beach and its camera for the network
+// and the main thread, and as they share NOAA downloads they finished together: long blocks of work while the
+// page and the camera were starting (measured in docs/LAUNCH.md: the longest one about halved with a slow CPU).
+const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 2000 }) : setTimeout(r, 250)));
+const settled = (p, id) => p.catch(e => console.warn('conditions failed', id, e)); // one beach failing never stops the others
+async function loadOthers(force = false) {
+  for (const s of spots) if (s.id !== state.spotId) { await idle(); await settled(ensureLoaded(s.id, force), s.id); }
+}
+settled(ensureLoaded(state.spotId), state.spotId).then(() => loadOthers());
 
 // Ambient refresh — conditions only; the camera is never reloaded.
 setInterval(() => {
   if (document.hidden) return;
-  ensureLoaded(state.spotId, true).then(() => spots.filter(s => s.id !== state.spotId).forEach(s => ensureLoaded(s.id, true)));
+  settled(ensureLoaded(state.spotId, true), state.spotId).then(() => loadOthers(true));
 }, REFRESH_MS);
 document.addEventListener('visibilitychange', () => {
   const r = current();
