@@ -1,0 +1,73 @@
+# Launch: what happens when Pirate View opens, and what was changed (21 Dec 2026)
+
+Measured with `tests/browser/launch-*.mjs` (see the README there): a passive probe in the page records when each part
+appears, main-thread blocks (a 25 ms heartbeat; frames; long tasks where the browser reports them), every rebuild of the
+beach row and the day cards, every visible movement of the page's blocks, the camera's milestones, and the network.
+Environments: iOS 26.5 Safari in the iOS Simulator (the iPhone's WebKit and media stack, on a Mac M2's CPU and network),
+Chrome with a 4× slower CPU and 4G (100 ms, 9 Mbit/s) at an iPhone-sized screen, and Playwright's WebKit. "First visit":
+no stored copies; "returning visitor": copies from a visit made 3 hours old. Main and the change were run interleaved.
+
+## How a launch went before
+
+1. The page is built (0.1–1.9 s: the module graph), the camera player is created at once, the beach on screen starts loading.
+2. 600 ms later (iPhone Safari has no `requestIdleCallback`; Chrome: at once) **every other beach** started loading too:
+   about 50 requests in parallel with the first beach and the camera.
+3. The beaches share some downloads (the NWPS wave file, swell, water levels), so they **finished together**: their
+   forecasts were built back to back in one long task, then each one **rebuilt the beach row and the day cards** and
+   updated the map — 8 to 14 rebuilds in the first seconds.
+4. Meanwhile the camera: an Angelcam/YouTube iframe shares the page's main thread in iOS Safari, so the long tasks
+   delayed its start as well; its page paints **white** for a moment before the player draws.
+
+## What was measured (medians)
+
+| | drawn | camera¹ | blocked, first 4 s | longest block | row rebuilds | day-card rebuilds | all beach scores |
+|---|---|---|---|---|---|---|---|
+| **iOS Safari (sim), first visit** — main (n=4) | 0.61 s | 0.79 s | 278 ms | 139 ms | 8 | 9 | 1.1 s |
+| change (n=5) | 0.70 s | 0.77 s | 224 ms | 133 ms | 2 | 3 | 1.8 s |
+| **iOS Safari (sim), returning** — main (n=4) | 0.47 s | 0.69 s | 431 ms | 195 ms | 13 | 14 | 1.1 s |
+| change (n=4) | 0.51 s | 0.75 s | 234 ms | 144 ms | 2 | 3 | 1.5 s |
+| **Chrome, 4× CPU + 4G, first visit** — main (n=5) | 2.74 s | 3.41 s | 1438 ms | 750 ms | 8 | 9 | 3.4 s |
+| change (n=5) | 2.72 s | 3.16 s | 975 ms | 479 ms | 2 | 3 | 4.0 s |
+| **Chrome, 4× CPU + 4G, returning** — main (n=5) | 2.89 s | 2.85 s | 1262 ms | 878 ms | 8 | 9 | 3.2 s |
+| change (n=5) | 2.42 s | 2.45 s | 1295 ms | 443 ms | 2 | 3 | 3.6 s |
+| **WebKit, first visit** — main (n=5) | 0.42 s | 1.18 s | 184 ms | 177 ms | 8 | 9 | 0.5 s |
+| change (n=5) | 0.35 s | 1.07 s | 112 ms | 112 ms | 2 | 3 | 0.7 s |
+| **WebKit, returning** — main (n=5) | 0.61 s | 1.06 s | 309 ms | 309 ms | 8 | 9 | 0.8 s |
+| change (n=5) | 0.32 s | 0.87 s | 121 ms | 121 ms | 2 | 3 | 0.6 s |
+
+¹ the camera iframe's `load` (the picture follows 0.3–0.6 s later).
+
+- **Loading every beach at once** is what blocks the page: the cost grows with how busy the CPU is. On the simulator's first
+  runs after it booted (a busy CPU) main blocked 1.50 s of the first 4 s against 0.97 s with only the beach on screen loading,
+  and the camera iframe took 1.52 s to load against 1.07 s. With a fast idle CPU the difference is small.
+- **Rebuilding the beach buttons** costs little time (≈50 ms in all at 4× CPU), moved nothing on screen (no movement of any
+  block after the first layout, in any run), kept the row's sideways scroll, and lost no tap in Chrome when it happened
+  between finger-down and finger-up (8 of 8). It replaced the buttons under the viewer's finger 8–14 times in the first
+  seconds; WebKit's and a real iPhone's touch handling during a rebuild could not be tested here.
+- **Camera**: in filmed launches (iOS Simulator, screenshots every ~0.2 s) the camera area was white for a frame in 2 of 9
+  launches of main, and once when switching to a YouTube camera (none in 4 launches and 12 switches with the cover); opened on its own, Angelcam's page is white for ~1 s. The
+  iframe's `load` came 0.3–0.6 s before the first picture in every film aligned with the page's clock (6). Angelcam's own start varies (once 8+ s).
+  DelDOT (HLS) starts took 4 s or more in 7 of 29 tries with main and 7 of 31 with the change: the playlist answered after
+  ~4 s or the segments came late, while every other request was fast and answered at once from the same Mac — DelDOT's
+  side (the supervisor's start timeout covers a start that never comes).
+- Not caused by the launch, left as is: switching to or from an Ocean City beach changes the day-card row's height by
+  78 px, which moves PirateCast below it. The font comes through an `@import` in `app.css` (one more render-blocking
+  request before the first paint). Safari shows its own white page before the first paint (not the page's background).
+
+## The change
+
+1. `js/app.js`: the beach on screen loads first; the other beaches load after it is drawn, **one at a time**, each when the
+   browser is idle (the 10-minute refresh too). Another beach's result updates **its own score on its button in place**
+   and the map; the beach row and the day cards are rebuilt only for the beach on screen. A beach that fails never stops
+   the others.
+2. `js/ui/camera.js` + `css/app.css`: an iframe camera has a **black cover** until its page has loaded (3 s at most), so
+   its white document is never seen. A cover, not a hidden iframe, so the player is never "invisible" to autoplay rules.
+
+Trade-off: all the beach buttons have their scores up to 0.6 s later than before (they fill in left to right).
+
+## Still to check on a real iPhone (Home Screen app)
+
+The simulator is iOS Safari in a tab on a Mac's CPU and network. Not covered: the Home Screen app's own launch (its launch
+screen, its separate storage, iOS restoring it after it has been in the background — then the camera reload and the
+refresh run together), an iPhone's slower CPU and cellular network, real touches on the beach row while it fills in,
+Low Power Mode, and how Angelcam's player behaves on a real device.
