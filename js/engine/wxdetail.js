@@ -22,6 +22,15 @@ function hourRow(s, now, gridAt) {
 }
 const hasAny = r => !!r.cond || r.tempF != null || r.pop != null || r.windMph != null;
 
+/** NWS hourly rain outlook. `first` is the first forecast hour reaching 40%; `peak` is the
+ * highest chance in the span. Never infer an exact minute of arrival from hourly data. */
+export function nextRainOutlook(rows) {
+  const known = (rows || []).filter(r => Number.isFinite(r.pop));
+  if (!known.length) return { first: null, peak: null };
+  return { first: known.find(r => r.pop >= 40) || null,
+    peak: known.reduce((a, b) => b.pop > a.pop ? b : a) };
+}
+
 /** Hour by hour in [from, to) (ms): the live Now sample first when it falls inside (unless
  *  `forecastOnly`), then every whole-hour forecast step. Hours without any weather value are left out.
  *  gridAt (conditions.gridAt): adds the NWS "feels like" to each hour. */

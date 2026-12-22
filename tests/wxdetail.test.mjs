@@ -1,11 +1,21 @@
 // Weather detail (engine/wxdetail.js): only what the forecast timeline holds, hour by hour and day by day.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { hourlyWeather, dailyWeather } from '../js/engine/wxdetail.js';
+import { hourlyWeather, dailyWeather, nextRainOutlook } from '../js/engine/wxdetail.js';
 import { likelyWeather } from '../js/engine/weather.js';
 
 const H = 3600e3, Q = 15 * 60e3;
 // 2026-12-22 is a Tuesday; 12:00 UTC = 7 AM Delaware time
 const T0 = Date.UTC(2026, 11, 22, 12, 40);
+
+test('rain outlook keeps first possible hour distinct from the peak, and withholds missing forecasts', () => {
+  const t = n => new Date(T0 + n * H);
+  const rows = [{ t: t(1), pop: null }, { t: t(2), pop: 35 }, { t: t(3), pop: 45 }, { t: t(5), pop: 90 }];
+  const outlook = nextRainOutlook(rows);
+  assert.equal(+outlook.first.t, +t(3));
+  assert.equal(+outlook.peak.t, +t(5));
+  assert.deepEqual(nextRainOutlook([{ t: t(1), pop: null }]), { first: null, peak: null });
+  assert.equal(nextRainOutlook([{ t: t(1), pop: 25 }]).first, null);
+});
 function timeline({ hours = 48, at = () => ({}) } = {}) {
   const now = { t: new Date(T0), airF: 41, pop: 5, sky: 20, wx: '', daylight: true, wind: { mph: 7.6, fromDeg: 20, gustMph: 14 } };
   const out = [now];
