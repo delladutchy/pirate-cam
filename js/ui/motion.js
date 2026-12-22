@@ -1,6 +1,6 @@
 // Motion that carries information only: number tweens and arrow rotation.
 // Everything is instant when the user prefers reduced motion.
-const mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }; // (no window: tests)
 export const reducedMotion = () => mq.matches;
 export const DURATION = 260;
 

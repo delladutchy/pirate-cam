@@ -1,11 +1,8 @@
-// Score card (follows the selected PirateCast time), tide summary, details.
+// Score details (follow the selected time), the Tide card's header, live observations.
 import { outlookRow } from './stability.js';
-import { time, hour, compass, ft, esc, mins, SOURCE_TAG, MOON } from './format.js';
+import { time, hour, compass, esc, mins, SOURCE_TAG } from './format.js';
 import { sizeWords } from '../engine/surf.js';
-import { setNumbers, cancelNumberTween, rotateTo } from './motion.js';
 import { surfaceQuality, SURFACE } from '../engine/surface.js';
-import { conditionText } from '../engine/weather.js';
-import { wxIcon } from './wxicons.js';
 
 const etDate = d => d.toLocaleDateString('en-US', { timeZone: 'America/New_York' });
 const wk = d => d.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' });
@@ -35,28 +32,15 @@ export function factSentence(s) {
   return bits.join(' · ');
 }
 
-// ---------- score card ----------
-// Minimal (it sits above the camera on a phone): the Pirate Score with its rating and the selected
-// time, then wind · waves · tide · air in one row. A small moon marks night (the score is still the
-// conditions' own). Everything else — the advice line, gusts, wave direction, the model run,
-// confidence and why, the factors and the live observations — is one tap away in Details.
-const ARROW = '<svg class="f-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l6 10h-4v9h-4v-9H6z"/></svg>';
+// ---------- Score details ----------
+// The Score card's finer print, behind "Why this score" in its forecast section: the advice sentence,
+// each fact once (gusts, wave direction, the model run, surface, tide rate, weather), the score
+// factors and reasons, confidence, and the live observations with their stations and times.
 export function mountScore(el, cond) {
   const notCfg = cond.score.reason === 'not-configured';
   el.className = 'score';
   el.innerHTML = `
-    <div class="sc-top">
-      ${notCfg ? '<span class="big muted small">Not rated yet</span>' : '<span class="big num" role="img" aria-label="Pirate Score">–</span>'}
-      <span class="sc-meta">${notCfg ? '' : `<span class="lbl"><i></i><span class="sc-moon" hidden>${MOON}</span><span class="lbltxt"></span></span>`}<span class="kicker"><span class="mode"></span><span class="when">Now</span></span></span>
-      <button type="button" class="backnow" hidden>Now</button>
-    </div>
-    <div class="facts">
-      <div class="f fwind"><span class="fk">Wind</span><span class="fv">${ARROW}<span data-f="wind">–</span></span></div>
-      <div class="f"><span class="fk">Waves</span><span class="fv"><span data-f="waves">–</span></span></div>
-      <div class="f"><span class="fk">Tide</span><span class="fv"><span data-f="tide">–</span></span></div>
-      <div class="f"><span class="fk">Air</span><span class="fv"><span data-f="air">–</span></span></div>
-    </div>
-    <details class="why"><summary>Score details</summary>
+    <details class="why"><summary>Why this score · sources</summary>
       <p class="rec"><b class="rec-h"></b> <span class="rec-s"></span></p>
       <dl class="more"></dl>
       ${notCfg ? '' : '<div class="factors"></div><p class="why-h">Why this score</p><ul></ul>'}
@@ -88,37 +72,12 @@ function confWhy(s, cond) {
   return `${CONF.low} (dotted underline): ${why.join(', ') || 'less certain inputs'}.`;
 }
 
-export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === cond.timeline[0], relation = null, rec = null } = {}) {
-  el.querySelector('.mode').textContent = isNow ? '● Live' : '';
-  el.querySelector('.mode').classList.toggle('live', isNow);
-  el.querySelector('.when').textContent = isNow ? '' : (label || whenLabel(s, cond));
-  const back = el.querySelector('.backnow');
-  back.hidden = isNow;
-  back.onclick = onBackToNow;
+export function updateScore(el, cond, s, { isNow = s === cond.timeline[0], relation = null, rec = null } = {}) {
   const ul = el.querySelector('.why ul');
-  const moon = el.querySelector('.sc-moon'); if (moon) moon.hidden = !s.night;
-  if (s.score != null) {
-    el.className = `score tone-${s.tone}${s.confidence === 'low' ? ' low' : ''}${s.night ? ' night' : ''}`;
-    setNumbers([{ el: el.querySelector('.num'), format: v => v.toFixed(1) }], s.score); // instant: same value as the dock
-    el.querySelector('.lbltxt').textContent = s.label;
-    const rs = s.reasons || [];
-    if (ul) ul.innerHTML = rs.map(r => `<li class="${r.sign === '+' ? 'pos' : 'neg'}"><b>${r.sign === '+' ? '+' : '−'}</b>${esc(r.text)}</li>`).join('');
-  } else if (el.querySelector('.num')) {
-    cancelNumberTween();
-    el.className = `score tone-none${s.night ? ' night' : ''}`;
-    el.querySelector('.num').textContent = '–'; el.querySelector('.num').dataset.v = '';
-    el.querySelector('.lbltxt').textContent = cond._pending?.length ? 'Loading…' : s.missing?.includes('waves') ? 'No wave data' : 'No data';
-    if (ul) ul.innerHTML = '';
-  }
-  const set = (k, v) => { const e = el.querySelector(`[data-f=${k}]`); if (e.textContent !== v) e.textContent = v; };
-  set('wind', s.wind && Number.isFinite(s.wind.mph) ? (s.wind.mph < 1 ? 'Calm' : `${compass(s.wind.fromDeg)} ${Math.round(s.wind.mph)}`) : '–');
-  set('waves', s.waves && Number.isFinite(s.waves.ft) ? `${s.waves.ft.toFixed(1)}′${s.waves.periodS ? ` ${Math.round(s.waves.periodS)}s` : ''}` : '–');
-  set('tide', s.tide ? `${s.tide.height.toFixed(1)}′ ${s.tide.rising ? '↑' : '↓'}` : '–');
-  set('air', Number.isFinite(s.airF) ? `${Math.round(s.airF)}°` : '–');
+  if (ul) ul.innerHTML = s.score != null ? (s.reasons || []).map(r => `<li class="${r.sign === '+' ? 'pos' : 'neg'}"><b>${r.sign === '+' ? '+' : '−'}</b>${esc(r.text)}</li>`).join('') : '';
   // Details: the finer print, each fact once
   const f = facts(s);
   const gust = s.wind && Number.isFinite(s.wind.gustMph) && s.wind.gustMph > s.wind.mph + 0.5 ? `gusts ${Math.round(s.wind.gustMph)} mph` : '';
-  const water = isNow && cond.current.water ? `water ${Math.round(cond.current.water.f)}°F` : '';
   const energy = isNow && cond.current.energy ? `${cond.current.energy.label.toLowerCase()} shorebreak (estimate)` : '';
   const rows = [
     ['Wind', [f.wind, gust, relation ? LONG_REL[relation] : ''].filter(Boolean).join(' · ')],
@@ -126,7 +85,6 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
     ['Surface', (() => { const q = surfaceQuality(cond.spot.profile?.shoreFacingDeg ?? null, s.wind, s.waves); return q ? `${SURFACE[q.cls].label} (est.) · ${q.why}` : ''; })()],
     ['Model', s.waves ? (s.waves.source === 'model' ? `${modelLabel(s.waves)} · ~1 km offshore` : WAVE_SRC[s.waves.source] || '') : ''],
     ['Tide', s.tide ? [`${s.tide.height.toFixed(1)} ft ${s.tide.rising ? 'rising' : 'falling'}${Number.isFinite(s.tide.rateFtHr) ? ` ${Math.abs(s.tide.rateFtHr).toFixed(1)} ft/hr` : ''}`, `NOAA ${cond.spot.sources?.tideName || 'CO-OPS'} predictions`, 'heights above MLLW'].join(' · ') : 'Not available'],
-    ['Weather', [Number.isFinite(s.airF) ? `${Math.round(s.airF)}°F air` : '', water, Number.isFinite(s.pop) ? `rain ${Math.round(s.pop)}%` : ''].filter(Boolean).join(' · ') || 'Not available'],
     ['Outlook', s.night ? '' : outlookRow(cond, s)],   // next few hours, every sport (engine/stability.js; experimental)
   ].filter(([, v]) => v);
   el.querySelector('.more').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
@@ -144,44 +102,6 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
   r.className = `rec rec-${rec?.kind || ''}`;
   r.querySelector('.rec-h').textContent = rec?.head || '';
   r.querySelector('.rec-s').textContent = rec?.sub || '';
-  const rel = el.querySelector('.fwind'); rel.dataset.rel = relation || '';
-  rel.title = relation ? `${LONG_REL[relation]} wind` : '';
-  const arrow = el.querySelector('.f-arrow');
-  const hasDir = s.wind && Number.isFinite(s.wind.fromDeg) && s.wind.mph >= 1;
-  arrow.style.visibility = hasDir ? 'visible' : 'hidden';
-  if (hasDir) rotateTo(arrow, s.wind.fromDeg + 180); // arrow shows where the wind blows
-}
-
-// ---------- conditions now: one compact row under the camera ----------
-// What the live camera shows, in numbers: wind (coloured by how it meets this beach), waves, tide,
-// water and air — always NOW, whatever forecast time PirateCast is showing (it has its own label).
-// The same values the rest of the page uses for Now: the live reading, the tide curve the chart draws,
-// the latest water temperature. Missing stays "–"; still loading shows a quiet placeholder.
-const NB_KEYS = ['Wind', 'Waves', 'Tide', 'Water', 'Air'];
-export function renderNowBar(el, cond, { relation = null, loading = false } = {}) {
-  // the green dot marks a live station reading; a value that is a forecast fallback says "fcst"
-  const cell = (k, v, cls = '', live = false, fc = false) => `<div class="nb-c${cls}"><span class="nb-k">${live ? '<i class="nb-live" aria-hidden="true"></i>' : ''}${k}${fc ? '<em class="nb-fc">fcst</em>' : ''}</span><span class="nb-v">${v}</span></div>`;
-  if (!cond) {
-    el.innerHTML = loading ? NB_KEYS.map(k => cell(k, '<span class="ps-load nb-load"></span>')).join('') : '<p class="nb-na">Current conditions unavailable</p>';
-    el.setAttribute('aria-label', loading ? 'Conditions now: loading' : 'Conditions now: unavailable');
-    return;
-  }
-  const s = cond.timeline[0], c = cond.current, wait = !!cond._pending?.length;
-  const none = wait ? '<span class="ps-load nb-load"></span>' : '–';
-  const w = s.wind, v = s.waves, tc = cond.tideCurve?.at(cond.now), t = s.tide ? { ...s.tide, ...(tc || {}) } : null;
-  const air = c.air && Number.isFinite(c.air.f) ? c.air.f : s.airF, cw = conditionText(s.sky, s.wx);
-  const wind = w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${Number.isFinite(w.fromDeg) ? compass(w.fromDeg) + ' ' : ''}${Math.round(w.mph)}<small>mph</small>`) : none;
-  const waves = v && Number.isFinite(v.ft) ? `${v.ft.toFixed(1)}<small>ft</small>${v.periodS ? ` ${Math.round(v.periodS)}<small>s</small>` : ''}` : none;
-  const tide = t && Number.isFinite(t.height) ? `${t.height < 0 ? '−' : ''}${Math.abs(t.height).toFixed(1)}<small>ft</small> ${t.rising ? '↑' : '↓'}` : none;
-  const water = c.water && Number.isFinite(c.water.f) ? `${Math.round(c.water.f)}°` : none;
-  const airv = Number.isFinite(air) ? `${cw ? wxIcon(cw, s.daylight === false) : ''}${Math.round(air)}°` : none;
-  const windLive = c.wind?.source === 'obs', airFc = !(c.air && c.air.source === 'obs' && Number.isFinite(c.air.f)) && Number.isFinite(air);
-  el.innerHTML = cell('Wind', wind, ` rel-${relation || 'none'}`, windLive, !windLive && !!w && Number.isFinite(w.mph)) + cell('Waves', waves) + cell('Tide', tide) + cell('Water', water) + cell('Air', airv, '', false, airFc);
-  const words = [w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'wind calm' : `wind ${compass(w.fromDeg)} ${Math.round(w.mph)} mph${relation ? ', ' + LONG_REL[relation] : ''}`) : '',
-    v && Number.isFinite(v.ft) ? `waves ${v.ft.toFixed(1)} feet${v.periodS ? ' at ' + Math.round(v.periodS) + ' seconds' : ''}` : '',
-    t && Number.isFinite(t.height) ? `tide ${t.height.toFixed(1)} feet ${t.rising ? 'rising' : 'falling'}` : '',
-    c.water && Number.isFinite(c.water.f) ? `water ${Math.round(c.water.f)} degrees` : '', Number.isFinite(air) ? `air ${Math.round(air)} degrees${airFc ? ' (forecast)' : ''}${cw ? ', ' + cw : ''}` : ''].filter(Boolean);
-  el.setAttribute('aria-label', `Conditions now: ${words.join('; ') || 'not available'}`);
 }
 
 // ---------- the Tide card (under Conditions Now) ----------
@@ -247,8 +167,6 @@ export function renderDetails(el, cond) {
   const pr = cond.pressure, pn = cond.stability?.pressure?.note;
   if (pr && pr.status === 'ok' && Number.isFinite(pr.hPa)) h += row('Pressure', `${pr.hPa.toFixed(1)} hPa${Number.isFinite(pr.d3) ? `, ${pr.d3 > 0 ? '+' : pr.d3 < 0 ? '−' : '±'}${Math.abs(pr.d3).toFixed(1)} in 3 h` : ''}`, pn || `${pr.station || 'NOAA'} station, ${time(pr.t)} · supporting evidence only`, 'obs');
   if (c.water) h += row('Water', `${Math.round(c.water.f)}°F`, c.water.where, c.water.source);
-  if (c.air) h += row('Air', `${Math.round(c.air.f)}°F`, c.air.where, c.air.source);
-  if (c.pop != null) h += row('Rain chance', `${Math.round(c.pop)}%`, 'NWS', 'fcst');
   const sr = cond.daylight.find(r => r.sunset > cond.now);
   if (sr) h += row(sr.sunrise > cond.now ? 'Sunrise' : 'Sunset', time(sr.sunrise > cond.now ? sr.sunrise : sr.sunset), '');
   const n0 = cond.timeline[0];
