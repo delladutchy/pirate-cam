@@ -40,3 +40,23 @@ export function conditionText(sky, code) {
   if (w && WX[w] && !UNLIKELY.has(cov)) return WX[w];
   return skyText(sky) || (w && WX[w]) || null;
 }
+
+/** NWS sky wording after dark: Sunny → Clear, Mostly sunny → Mostly clear, Partly sunny → Partly cloudy. */
+export function nightWords(text) {
+  if (!text) return text;
+  return text.replace(/^Sunny$/, 'Clear').replace(/^Mostly sunny$/, 'Mostly clear').replace(/^Partly sunny$/, 'Partly cloudy');
+}
+
+/** The most significant LIKELY weather among several forecast hours' codes (`wxCode` values), worded
+ *  like `conditionText` ("Rain", "T-storms"), or null when none of them is likely. Chances
+ *  ("slight chance", "scattered"…) don't count, as in `conditionText`. */
+export function likelyWeather(codes) {
+  let best = -1;
+  for (const code of codes || []) {
+    const [w, cov] = (code || '').split(':');
+    if (!w || !WX[w] || UNLIKELY.has(cov)) continue;
+    const i = RANK.indexOf(w), r = i < 0 ? RANK.length : i;
+    if (best < 0 || r < best) best = r;
+  }
+  return best < 0 ? null : best < RANK.length ? WX[RANK[best]] : null;
+}

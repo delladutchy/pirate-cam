@@ -10,8 +10,8 @@ export function wxCategory(text) {
   if (/snow|sleet|freezing|hail/i.test(text)) return /snow/i.test(text) ? 'snow' : 'rain';
   if (/rain|shower|drizzle/i.test(text)) return 'rain';
   if (/fog|haze|smoke|mist|dust|spray/i.test(text)) return 'fog';
-  if (/^sunny$/i.test(text)) return 'clear';
-  if (/mostly sunny|partly sunny/i.test(text)) return 'partly';
+  if (/^(sunny|clear)$/i.test(text)) return 'clear';
+  if (/mostly sunny|partly sunny|mostly clear|partly cloudy/i.test(text)) return 'partly'; // day and night (NWS) wording
   if (/cloudy/i.test(text)) return 'cloudy';
   return 'unknown';
 }
