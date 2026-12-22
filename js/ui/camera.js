@@ -176,7 +176,15 @@ function framePlayer(media, c, sup) {
       e.allow = 'autoplay; fullscreen; picture-in-picture'; e.allowFullscreen = true;
       e.title = `${c.name} live camera`;
     }
-    e.addEventListener('load', () => { if (frame === e) sup.event('loaded'); }, { once: true });
+    // Until the provider's page has loaded, its document paints white (Angelcam and YouTube; seen at launch and on
+    // switching in iOS Safari): a black cover keeps the camera area dark, under the status line. It goes on load
+    // (measured 0.3–0.6 s before the first picture), or after 3 s at the latest. A cover, not a hidden iframe: a
+    // hidden player may count as invisible to the browser's autoplay rules.
+    const cover = media.querySelector('.cam-cover') || Object.assign(document.createElement('div'), { className: 'cam-cover' });
+    if (!cover.isConnected) media.appendChild(cover);
+    const uncover = () => { if (frame === e) cover.remove(); };
+    setTimeout(uncover, 3000);
+    e.addEventListener('load', () => { uncover(); if (frame === e) sup.event('loaded'); }, { once: true });
     media.prepend(e);
     if (c.kind !== 'youtube' && !media.querySelector('.pv-bug')) {
       const bug = document.createElement('div');
