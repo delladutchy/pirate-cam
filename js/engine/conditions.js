@@ -142,7 +142,7 @@ export function buildConditions(spot, data, now = new Date()) {
     ? { f: b.waterTempF, source: 'obs', where: spot.sources.buoyName, t: b.waterObservedAt ?? null }
     : data.coopsWater ? { f: data.coopsWater.f, source: 'obs', where: spot.sources.obsName, t: data.coopsWater.t ?? null } : null;
 
-  const air = data.obsAir ? { f: data.obsAir.f, source: 'obs', where: spot.sources.obsName }
+  const air = data.obsAir ? { f: data.obsAir.f, source: 'obs', where: spot.sources.obsName, t: data.obsAir.t ?? null }
     : g0.tempF != null ? { f: g0.tempF, source: 'fcst', where: 'NWS forecast' } : null;
 
   const tideNow = tideAt(now);
@@ -237,6 +237,8 @@ export function buildConditions(spot, data, now = new Date()) {
     // issued (each answers only inside its own run — never extrapolated) and the buoy's hourly spectra
     nwpsRun: data.nwps ? { runTime: data.nwps.runTime ?? null, at: t => data.nwps.at(spot.id, t) } : null,
     gridAt: data.grid ? t => data.grid.at(t) : null,
+    // the forecast's issue time, office and rain amounts (the Weather section's sources and 7-day totals)
+    gridInfo: data.grid ? { updated: data.grid.updated || null, office: data.grid.office || null, rain: data.grid.rain || null } : null,
     spectraHistory: Array.isArray(data.spectra) ? data.spectra : null,
     tideCurve: makeTideCurve(data.tideSeries, tide), // display only (chart + readings); the score uses `tide`
     range: { from, to }, status: data.status,

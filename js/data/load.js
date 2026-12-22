@@ -88,5 +88,5 @@ function assemble(spot, vals, anomalyStation, wlStations, pStation) {
 
 /** The spot's own forecast, with wave height taken from another gridpoint. */
 export function withWaves(grid, marine) {
-  return { updated: grid.updated, at(t) { return { ...grid.at(t), waveFt: marine.at(t).waveFt }; } };
+  return { updated: grid.updated, office: grid.office, rain: grid.rain, at(t) { return { ...grid.at(t), waveFt: marine.at(t).waveFt }; } };
 }

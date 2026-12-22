@@ -10,9 +10,9 @@
 // - Drag the chart sideways to move time (finger-locked, no easing; vertical swipes still scroll
 //   the page via `touch-action: pan-y`). Drags elsewhere (PirateCast, dock) move it instantly too;
 //   discrete changes (Weekly Outlook, Now, taps) glide there with easing, unless reduced motion.
-// - Highs and lows are always marked on the curve (height and time). The selected height and
-//   rising/falling are in the line above the chart; while dragging, the time and height also show
-//   under the marker. Keyboard: ← → 1 h, Shift 15 min.
+// - Highs and lows are dots on the curve; their heights and times are listed UNDER the chart (the
+//   ones in view), so no label ever covers the line. While dragging, the time and height show under
+//   the marker. Keyboard: ← → 1 h, Shift 15 min.
 import { short, time } from './format.js';
 
 const HOUR = 3600e3;
@@ -21,6 +21,7 @@ const TZ = 'America/New_York';
 const hourOf = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' });
 const dowOf = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' });
 const dayOf = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+const dayKey = t => new Date(t).toLocaleDateString('en-US', { timeZone: TZ });
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const ease = k => 1 - Math.pow(1 - k, 3);
 
@@ -30,8 +31,11 @@ export function createTideGraph(el, { onPick }) {
 
   function render(cond, selT, { force = false, instant = false } = {}) {
     const curve = cond.tideCurve;
-    if (!curve) {   // still loading (partial first render): an empty chart-sized space; afterwards: say so
-      el.innerHTML = cond._pending?.length ? `<div class="tg-wait" style="height:${(el.clientWidth || 640) < 500 ? 92 : 108}px" aria-hidden="true"></div>` : '<p class="na">Tide data temporarily unavailable</p>';
+    if (!curve) {   // still loading, or NOAA didn't answer: keep the chart's and the highs/lows row's space so nothing below moves
+      const H = (el.clientWidth || 640) < 500 ? 92 : 108;
+      el.innerHTML = cond._pending?.length
+        ? `<div class="tg-wait" style="height:${H}px" aria-hidden="true"></div><div class="tg-ev" aria-hidden="true"></div>`
+        : `<div class="tg-wait tg-off" style="height:${H}px"><p>No tide curve right now: NOAA's tide predictions aren't responding. Pirate View tries again every 10 minutes.</p></div><div class="tg-ev" aria-hidden="true"></div>`;
       g = null; return;
     }
     const W = Math.max(280, Math.round(el.clientWidth || 640));
@@ -67,27 +71,22 @@ export function createTideGraph(el, { onPick }) {
       if (h === 0) s += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${top}" y2="${base}" class="tg-mid"/>`;
       s += `<text x="${X(t).toFixed(1)}" y="${H - 5}" class="tg-tick${h === 0 ? ' tg-day' : ''}" text-anchor="middle">${lbl}</text>`;
     }
-    // highs and lows: always marked, labelled inside the curve's band
-    // (under a crest, over a trough) so they never clip at the edges
+    // highs and lows: a dot on the curve (heights and times are listed under the chart)
     s += '<g class="tg-hl">';
     for (const e of curve.events) {
       const t = e.t.getTime(); if (t < start || t > end) continue;
-      const y = Y(curve.at(t)?.height ?? e.v), x = X(t);
-      s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6"/><text x="${x.toFixed(1)}" y="${(e.type === 'H' ? y + 14 : y - 7).toFixed(1)}" text-anchor="middle"><tspan class="tg-hk">${e.type}</tspan> ${e.v.toFixed(1)}′ ${short(e.t)}</text>`;
+      s += `<circle cx="${X(t).toFixed(1)}" cy="${Y(curve.at(t)?.height ?? e.v).toFixed(1)}" r="3"/>`;
     }
     s += '</g>';
     el.innerHTML = `<div class="tg-view" style="height:${H}px" role="slider" tabindex="0" aria-label="Tide chart — drag sideways or use the arrow keys to change the time" aria-valuetext="">
       <svg class="tg-strip" width="${SW}" height="${H}" viewBox="0 0 ${SW} ${H}" aria-hidden="true">${s}</svg>
       <div class="tg-center" style="height:${base}px" aria-hidden="true"><i class="tg-dot"></i></div>
       <div class="tg-card" style="height:${axis}px" aria-hidden="true"></div>
-    </div>`;
+    </div><div class="tg-ev" role="list" aria-label="Highs and lows in view"></div>`;
     const tlEnd = cond.timeline.at(-1).t.getTime();
-    g = { cond, curve, W, H, base, pxMs, start, end, Y, strip: el.querySelector('.tg-strip'), dot: el.querySelector('.tg-dot'), card: el.querySelector('.tg-card'), view: el.querySelector('.tg-view'),
+    g = { cond, curve, W, H, base, pxMs, start, end, Y, strip: el.querySelector('.tg-strip'), dot: el.querySelector('.tg-dot'), card: el.querySelector('.tg-card'), view: el.querySelector('.tg-view'), ev: el.querySelector('.tg-ev'), evKey: '',
       minT: Math.max(start + 1, cond.now.getTime()), maxT: Math.min(end, tlEnd) };
     el.classList.toggle('tg-open', open);
-    // high/low labels: each one fades while the time marker passes over it, so the marker, its dot and
-    // a label never overlap (the marker's own height is in the line above the chart)
-    g.hl = [...el.querySelectorAll('.tg-hl text')].map(t => { let w = 70; try { w = t.getComputedTextLength() || w; } catch {} return { el: t, x: +t.getAttribute('x'), hw: w / 2 + 4, dx: 0, op: 1 }; });
     cancelAnimationFrame(anim); anim = 0; shownT = 0;
   }
 
@@ -114,18 +113,7 @@ export function createTideGraph(el, { onPick }) {
     shownT = t;
     const x = g.W / 2 - (t - g.start) * g.pxMs;
     g.strip.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
-    // high/low labels stay legible: near the time marker a label slides aside (and fades only right at
-    // the crossing, so it never jumps); a label cut by an edge waits until it is fully in view. SVG transforms
-    // only — nothing in the page layout changes.
-    for (const h of g.hl) {
-      const sx = h.x + x, c = g.W / 2, d = sx - c, zone = h.hw + 6;
-      let dx = 0, op = 1;
-      if (sx - h.hw < 2 || sx + h.hw > g.W - 2) op = 0;   // cut by an edge: shown once it's fully in view
-      else if (Math.abs(d) < zone) { dx = Math.sign(d || 1) * (zone - Math.abs(d)); op = Math.min(1, Math.abs(d) / 10); }
-      dx = Math.round(dx); op = Math.round(op * 10) / 10;
-      if (dx !== h.dx) { h.dx = dx; h.el.setAttribute('transform', dx ? `translate(${dx} 0)` : ''); }
-      if (op !== h.op) { h.op = op; h.el.style.opacity = op === 1 ? '' : String(op); }
-    }
+    listEvents(t);
     const s = g.curve.at(t);
     if (!s) { g.dot.style.opacity = '0'; return; }
     g.dot.style.opacity = '';
@@ -133,6 +121,20 @@ export function createTideGraph(el, { onPick }) {
     const d = new Date(t);
     if (open || drag?.active) g.card.innerHTML = `<b>${dayOf.format(d)} · ${time(d)}</b> <span>${s.height.toFixed(1)} ft ${s.rising ? '↑ Rising' : '↓ Falling'}</span>`;
     g.view.setAttribute('aria-valuetext', `${dayOf.format(d)} ${time(d)}, tide ${s.height.toFixed(1)} feet, ${s.rising ? 'rising' : 'falling'}`);
+  }
+
+  // the highs and lows in view, left to right, under the chart (rebuilt only when that set changes)
+  function listEvents(t) {
+    const a = t - VIEW / 2, b = t + VIEW / 2;
+    const evs = g.curve.events.filter(e => +e.t >= a && +e.t <= b);
+    const key = evs.map(e => +e.t).join(',') + '|' + dayKey(t);
+    if (key === g.evKey) return;
+    g.evKey = key;
+    g.ev.innerHTML = evs.map(e => {
+      const other = dayKey(+e.t) !== dayKey(t), hi = e.type === 'H';
+      return `<div class="tg-e ${hi ? 'tg-eh' : 'tg-el'}" role="listitem" aria-label="${hi ? 'High' : 'Low'} tide ${e.v.toFixed(1)} feet at ${other ? dowOf.format(e.t) + ' ' : ''}${time(e.t)}">`
+        + `<span class="tg-ek">${hi ? 'High' : 'Low'}</span><b>${e.v < 0 ? '−' : ''}${Math.abs(e.v).toFixed(1)}<small>ft</small></b><span class="tg-et">${other ? dowOf.format(e.t) + ' ' : ''}${short(e.t)}</span></div>`;
+    }).join('') || '<p class="tg-none">No high or low in this window</p>';
   }
 
   function setOpen(on) {

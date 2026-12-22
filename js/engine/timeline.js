@@ -7,13 +7,28 @@ const MIN = 60e3, HOUR = 3600e3;
  *  - `snap(x, dir)` (optional) moves x into an allowed range, e.g. the skim hours (skim.js).
  *  - Clamped to [now, end]; within `snapMs` of now it becomes null, which means "Now / live".
  */
-export function resolveSelection({ t = null, step = 0, current = null, now, end, snapMs = 8 * MIN, snap = null }) {
+export const SNAP_MS = 8 * MIN;   // a time this close to now is Now
+
+export function resolveSelection({ t = null, step = 0, current = null, now, end, snapMs = SNAP_MS, snap = null }) {
   let x = step ? new Date((current || now).getTime() + step) : t;
   if (!x) return null;
   if (snap) x = snap(x, Math.sign(step));
   if (x > end) { x = new Date(end.getTime()); if (snap) x = snap(x, -1); }
   if (x - now < snapMs) return null;
   return x;
+}
+
+/**
+ * PirateCast's ‹ › steps: the next or previous whole hour from the selected time (or from now).
+ * → a Date; null = back to Now; undefined = past the end of the forecast (no step).
+ * Forward, a whole hour only minutes away would read as Now, so it goes to the one after.
+ */
+export function stepHourTarget({ sel = null, now, end, dir }) {
+  const base = sel ? +sel : +now;
+  let t = dir > 0 ? Math.floor(base / HOUR) * HOUR + HOUR : Math.ceil(base / HOUR) * HOUR - HOUR;
+  if (dir > 0 && t - +now < SNAP_MS) t += HOUR;
+  if (t > +end) return undefined;
+  return t - +now < SNAP_MS ? null : new Date(t);
 }
 
 /** Shortest-arc interpolation between compass bearings: 355° → 5° passes through 0°, never 180°. */

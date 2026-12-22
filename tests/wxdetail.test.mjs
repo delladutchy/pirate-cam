@@ -45,12 +45,12 @@ test('hourly: night wording says clear, not sunny', () => {
   assert.ok(rows.every(r => r.night && r.cond === 'Clear'));
 });
 
-test('daily: one row per Delaware day; today is what is left of it', () => {
+test('daily: one row per Delaware day; today is what is left of it (forecast hours only)', () => {
   const days = dailyWeather(timeline({ hours: 60 }));
   assert.deepEqual(days.map(d => d.key), ['12/22/2026', '12/23/2026', '12/24/2026']);
   const [today, wed] = days;
   assert.equal(today.today, true); assert.equal(wed.today, false);
-  assert.equal(today.hours, 1 + 16); assert.equal(wed.hours, 24);
+  assert.equal(today.hours, 16, 'the live Now reading is not mixed into the forecast summary'); assert.equal(wed.hours, 24);
   assert.equal(wed.hiF, 40 + 23 / 2); assert.equal(wed.loF, 40);
   assert.equal(wed.pop.v, 60); assert.equal(new Date(wed.pop.t).getUTCHours(), 20); // 3 PM
   assert.equal(wed.thunder, 20);
@@ -92,4 +92,22 @@ test('daily: a day with only night hours left is worded and drawn as night', () 
   const rest = tl.filter((s, i) => i === 0 || +s.t > Date.UTC(2026, 11, 22, 23, 10));
   const [today] = dailyWeather(rest);
   assert.equal(today.today, true); assert.equal(today.night, true); assert.equal(today.cond, 'Clear');
+});
+
+test('daily: rain total from the NWS 6-hour amounts, counted by overlap with each day', () => {
+  // 6-hour blocks of 0.12 in from 7 PM Tue (00 UTC Wed) → 1 AM Wed straddles Delaware midnight
+  const s = Date.UTC(2026, 11, 23, 0), rain = [{ s, e: s + 6 * H, v: 0.12 }, { s: s + 6 * H, e: s + 12 * H, v: 0.3 }];
+  const [tue, wed, thu] = dailyWeather(timeline({ hours: 60 }), { rain });
+  assert.ok(Math.abs(tue.rainIn - 0.12 * 5 / 6) < 1e-9, '7 PM → midnight: 5 of the block\'s 6 hours');
+  assert.ok(Math.abs(wed.rainIn - (0.12 / 6 + 0.3)) < 1e-9);
+  assert.equal(thu.rainIn, null, 'no block overlaps Thursday: missing, not zero');
+  assert.equal(dailyWeather(timeline({ hours: 30 }))[0].rainIn, null, 'without amounts: null');
+});
+
+test('hourly: the NWS "feels like" comes from the grid; forecastOnly leaves the live Now reading out', () => {
+  const tl = timeline({ hours: 4 });
+  const rows = hourlyWeather(tl, T0, T0 + 3 * H, { gridAt: t => ({ feelsF: 30 + new Date(t).getUTCHours() }), forecastOnly: true });
+  assert.ok(rows.length >= 2 && rows.every(r => !r.now));
+  assert.equal(rows[0].feelsF, 30 + new Date(rows[0].t).getUTCHours());
+  assert.equal(hourlyWeather(tl, T0, T0 + H)[0].feelsF, null, 'no grid: null');
 });

@@ -6,13 +6,13 @@ import { esc } from './format.js';
 /** Condition text → symbol category. Unknown text or no data → 'unknown'. */
 export function wxCategory(text) {
   if (!text) return 'unknown';
-  if (/T-storm/i.test(text)) return 'storm';
+  if (/T-storm|thunder/i.test(text)) return 'storm';
   if (/snow|sleet|freezing|hail/i.test(text)) return /snow/i.test(text) ? 'snow' : 'rain';
   if (/rain|shower|drizzle/i.test(text)) return 'rain';
   if (/fog|haze|smoke|mist|dust|spray/i.test(text)) return 'fog';
-  if (/^(sunny|clear)$/i.test(text)) return 'clear';
-  if (/mostly sunny|partly sunny|mostly clear|partly cloudy/i.test(text)) return 'partly'; // day and night (NWS) wording
-  if (/cloudy/i.test(text)) return 'cloudy';
+  if (/^(sunny|clear|fair)\b/i.test(text)) return 'clear'; // NWS station reports say "Fair" / "Fair and Breezy"
+  if (/mostly sunny|partly sunny|mostly clear|partly cloudy|a few clouds/i.test(text)) return 'partly'; // day and night (NWS) wording
+  if (/cloudy|overcast/i.test(text)) return 'cloudy';
   return 'unknown';
 }
 
