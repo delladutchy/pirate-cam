@@ -1,6 +1,6 @@
 // Score card (follows the selected PirateCast time), tide summary, details.
 import { outlookRow } from './stability.js';
-import { time, hour, compass, ft, esc, SOURCE_TAG, MOON } from './format.js';
+import { time, hour, compass, ft, esc, mins, SOURCE_TAG, MOON } from './format.js';
 import { sizeWords } from '../engine/surf.js';
 import { setNumbers, cancelNumberTween, rotateTo } from './motion.js';
 import { surfaceQuality, SURFACE } from '../engine/surface.js';
@@ -159,7 +159,8 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
 // the latest water temperature. Missing stays "–"; still loading shows a quiet placeholder.
 const NB_KEYS = ['Wind', 'Waves', 'Tide', 'Water', 'Air'];
 export function renderNowBar(el, cond, { relation = null, loading = false } = {}) {
-  const cell = (k, v, cls = '') => `<div class="nb-c${cls}"><span class="nb-k">${k === 'Wind' ? '<i class="nb-live" aria-hidden="true"></i>' : ''}${k}</span><span class="nb-v">${v}</span></div>`;
+  // the green dot marks a live station reading; a value that is a forecast fallback says "fcst"
+  const cell = (k, v, cls = '', live = false, fc = false) => `<div class="nb-c${cls}"><span class="nb-k">${live ? '<i class="nb-live" aria-hidden="true"></i>' : ''}${k}${fc ? '<em class="nb-fc">fcst</em>' : ''}</span><span class="nb-v">${v}</span></div>`;
   if (!cond) {
     el.innerHTML = loading ? NB_KEYS.map(k => cell(k, '<span class="ps-load nb-load"></span>')).join('') : '<p class="nb-na">Current conditions unavailable</p>';
     el.setAttribute('aria-label', loading ? 'Conditions now: loading' : 'Conditions now: unavailable');
@@ -171,24 +172,40 @@ export function renderNowBar(el, cond, { relation = null, loading = false } = {}
   const air = c.air && Number.isFinite(c.air.f) ? c.air.f : s.airF, cw = conditionText(s.sky, s.wx);
   const wind = w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${Number.isFinite(w.fromDeg) ? compass(w.fromDeg) + ' ' : ''}${Math.round(w.mph)}<small>mph</small>`) : none;
   const waves = v && Number.isFinite(v.ft) ? `${v.ft.toFixed(1)}<small>ft</small>${v.periodS ? ` ${Math.round(v.periodS)}<small>s</small>` : ''}` : none;
-  const tide = t && Number.isFinite(t.height) ? `${t.height.toFixed(1)}<small>ft</small> ${t.rising ? '↑' : '↓'}` : none;
+  const tide = t && Number.isFinite(t.height) ? `${t.height < 0 ? '−' : ''}${Math.abs(t.height).toFixed(1)}<small>ft</small> ${t.rising ? '↑' : '↓'}` : none;
   const water = c.water && Number.isFinite(c.water.f) ? `${Math.round(c.water.f)}°` : none;
   const airv = Number.isFinite(air) ? `${cw ? wxIcon(cw, s.daylight === false) : ''}${Math.round(air)}°` : none;
-  el.innerHTML = cell('Wind', wind, ` rel-${relation || 'none'}`) + cell('Waves', waves) + cell('Tide', tide) + cell('Water', water) + cell('Air', airv);
+  const windLive = c.wind?.source === 'obs', airFc = !(c.air && c.air.source === 'obs' && Number.isFinite(c.air.f)) && Number.isFinite(air);
+  el.innerHTML = cell('Wind', wind, ` rel-${relation || 'none'}`, windLive, !windLive && !!w && Number.isFinite(w.mph)) + cell('Waves', waves) + cell('Tide', tide) + cell('Water', water) + cell('Air', airv, '', false, airFc);
   const words = [w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'wind calm' : `wind ${compass(w.fromDeg)} ${Math.round(w.mph)} mph${relation ? ', ' + LONG_REL[relation] : ''}`) : '',
     v && Number.isFinite(v.ft) ? `waves ${v.ft.toFixed(1)} feet${v.periodS ? ' at ' + Math.round(v.periodS) + ' seconds' : ''}` : '',
     t && Number.isFinite(t.height) ? `tide ${t.height.toFixed(1)} feet ${t.rising ? 'rising' : 'falling'}` : '',
-    c.water && Number.isFinite(c.water.f) ? `water ${Math.round(c.water.f)} degrees` : '', Number.isFinite(air) ? `air ${Math.round(air)} degrees${cw ? ', ' + cw : ''}` : ''].filter(Boolean);
+    c.water && Number.isFinite(c.water.f) ? `water ${Math.round(c.water.f)} degrees` : '', Number.isFinite(air) ? `air ${Math.round(air)} degrees${airFc ? ' (forecast)' : ''}${cw ? ', ' + cw : ''}` : ''].filter(Boolean);
   el.setAttribute('aria-label', `Conditions now: ${words.join('; ') || 'not available'}`);
 }
 
-// ---------- tide: the reading in the tide card's header (follows the selection) ----------
-/** head: "3.3 ft ↓ Falling" — the selected height and direction (the chart marks the highs and lows;
- *  rate, station and datum are in Score details). `details` is optional (null: not shown). */
-export function renderTideSummary(head, details, cond, s, label) {
-  if (!cond.tide || !s.tide) { head.innerHTML = cond._pending?.length ? '<span class="ps-load th-load" role="status" aria-label="Loading tide"></span>' : '<span class="muted">Unavailable</span>'; if (details) details.innerHTML = ''; return; }
-  head.innerHTML = `<b>${s.tide.height.toFixed(1)}</b><span class="u">ft</span><span class="th-d">${s.tide.rising ? '↑ Rising' : '↓ Falling'}</span>`;
-  if (details) details.innerHTML = `<p class="tide-src">NOAA tide predictions · ${esc(cond.spot.sources?.tideName || 'NOAA CO-OPS')} · heights above MLLW</p>`;
+// ---------- the Tide card (under Conditions Now) ----------
+const signed = v => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
+/** The level NOW (NOAA predictions, the drawn curve), clearly rising or falling; on the right the next
+ *  high or low — or, while a later time is chosen in PirateCast, the level at that time (same slot, so
+ *  nothing below moves). */
+export function renderTideCard(el, cond, { selT = null, label = '' } = {}) {
+  const curve = cond?.tideCurve, st = cond?.spot?.sources?.tideName;
+  const head = `<div class="pe-k"><i class="pd-sw tide"></i>Tide<span class="tc-src">${st ? `${esc(st)} · ` : ''}NOAA prediction</span></div>`;
+  const nowS = curve ? curve.at(cond.now) : null;
+  if (!nowS) {
+    const wait = !cond || cond._pending?.length;
+    el.innerHTML = head + `<div class="tc-row"><div class="tc-now"><span>Now</span><div class="pe-v">${wait ? '<span class="ps-load th-load" role="status" aria-label="Loading tide"></span>' : '<b class="na">–</b>'}</div></div><div class="tc-next"><span>${wait ? '' : 'Not available right now'}</span></div></div>`;
+    el.setAttribute('aria-label', wait ? 'Tide: loading' : 'Tide: unavailable');
+    return;
+  }
+  const dir = s => `<span class="tc-dir ${s.rising ? 'up' : 'down'}">${s.rising ? '↑ Rising' : '↓ Falling'}</span>`;
+  const sel = selT ? curve.at(selT) : null, next = curve.events.find(e => +e.t > +cond.now);
+  const right = sel
+    ? `<div class="tc-next tc-at"><span>${esc(label)}</span><b>${signed(sel.height)} ft</b>${dir(sel)}</div>`
+    : next ? `<div class="tc-next"><span>Next ${next.type === 'H' ? 'high' : 'low'}</span><b>${signed(next.v)} ft</b><span>${time(next.t)} · in ${mins(Math.max(1, Math.round((+next.t - +cond.now) / 60e3)))}</span></div>` : '<div class="tc-next"></div>';
+  el.innerHTML = head + `<div class="tc-row"><div class="tc-now"><span>Now</span><div class="pe-v"><b>${signed(nowS.height)}</b><span class="u">ft</span>${dir(nowS)}</div></div>${right}</div>`;
+  el.setAttribute('aria-label', `Tide now ${signed(nowS.height)} feet, ${nowS.rising ? 'rising' : 'falling'}${sel ? `; at ${label} ${signed(sel.height)} feet, ${sel.rising ? 'rising' : 'falling'}` : next ? `; next ${next.type === 'H' ? 'high' : 'low'} ${signed(next.v)} feet at ${time(next.t)}` : ''}`);
 }
 
 // ---------- details (current observations; secondary) ----------

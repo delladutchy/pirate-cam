@@ -1,5 +1,6 @@
 // NOAA data access, normalised. Each loader resolves to data or null — one
 // failing source never blocks the others.
+import { parseStationObs, parseAlerts } from '../engine/wxnow.js';
 import { getJSON } from './http.js';
 import { wxCode } from '../engine/weather.js';
 import { stationNow } from '../engine/waterlevel.js';
@@ -214,19 +215,40 @@ export async function nwsForecast(lat, lon) {
         // weather row: sky cover % and the coded weather type (same response, no extra request)
         sky: series(P.skyCover),
         wx: series(P.weather, wxCode),
+        // Weather section (same response): NWS "feels like" (apparent temperature, hourly) and rain
+        // amounts (6-hour blocks, mm → in). Copies cached before these were kept lack them: shown as
+        // missing until the next refresh, so no cache version bump (no slower first launch).
+        feelsF: series(P.apparentTemperature, c => c * 9 / 5 + 32),
+        rainIn: series(P.quantitativePrecipitation, mm => Math.max(0, mm / 25.4)),
       };
     },
   });
   const waveFt = dropWavePlaceholders(g.waveFt); // also cleans copies cached before this fix
   return {
     updated: g.updated ? new Date(g.updated) : null,
+    office: pt.properties?.gridId || null,          // the NWS office that issues this grid (PHI, AKQ)
+    rain: g.rainIn || null,                         // [{ s, e, v (inches over s → e) }]
     at(t) {
       const ms = t.getTime();
       return {
         windMph: pick(g.windMph, ms), gustMph: pick(g.gustMph, ms), windFromDeg: pick(g.windFromDeg, ms),
         pop: pick(g.pop, ms), thunder: pick(g.thunder, ms), tempF: pick(g.tempF, ms), waveFt: pick(waveFt, ms),
         sky: g.sky ? pick(g.sky, ms) : null, wx: g.wx ? pick(g.wx, ms) : null,
+        feelsF: g.feelsF ? pick(g.feelsF, ms) : null,
       };
     },
   };
+}
+
+// ---- Weather section only: fetched when that section comes near the screen, never at launch ----
+
+/** The latest report of an NWS observing station (an airport ASOS: sky, dew point, visibility).
+ *  The caller judges its age; nothing is stored beyond this visit. */
+export async function nwsStationLatest(id) {
+  return getJSON(`https://api.weather.gov/stations/${id}/observations/latest`, { ttlMs: 5 * MIN, persist: false, transform: parseStationObs });
+}
+
+/** Active NWS alerts (warnings, advisories, statements) for a point. */
+export async function nwsAlerts(lat, lon) {
+  return getJSON(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`, { ttlMs: 5 * MIN, persist: false, transform: parseAlerts });
 }

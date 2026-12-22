@@ -7,7 +7,7 @@
 //   Wave power   near the beach vs offshore, swell / wind-sea split, 24 h (or multi-day) chart
 //   Swells       each tracked swell's height over the same span
 //   Conditions   water · air · surface · water level · pressure tiles
-//   Directional spectrum and Advanced metrics: collapsed
+//   Directional spectrum and Advanced metrics: collapsed, in `deepEl` (the very bottom of the page) when given
 // One color per tracked swell system everywhere; local wind sea is neutral grey. Nothing here enters a rating.
 import { oceanMetrics, oceanSeries } from '../engine/oceanmetrics.js';
 import { systemsAt, colorMeasured } from '../engine/swelltrack.js';
@@ -19,8 +19,6 @@ import { BUOYS } from '../config/buoys.js';
 import { BASE } from '../map/provider.js';
 import { OCEAN_METRICS_CONFIG as CFG } from '../config/oceanmetrics.js';
 import { wxIcon } from './wxicons.js';
-import { dailyWeather } from '../engine/wxdetail.js';
-import { dailyHTML } from './wxdetail.js';
 import { compass, esc, time } from './format.js';
 
 const FT = 3.28084, HOUR = 3600e3, MIN = 60e3;
@@ -133,16 +131,12 @@ export function drawSpectrum(canvas, ds, { facing = null, marks = [] } = {}) {
 
 // ---------------- the panel ----------------
 const NEAR_COLOR = '#5fd3e6', OFF_COLOR = '#c7d0d9';
-// weatherEl: where the Weather card goes (its own section near the bottom of the page); without it the
-// card stays inside the panel. Tapping the card opens the day-by-day forecast under its hourly row.
-export function createOceanPanel(el, { onPick, weatherEl = null } = {}) {
+// deepEl: where Directional spectrum and Advanced metrics go (their own section at the very bottom of the
+// page); without it they stay at the end of the panel.
+export function createOceanPanel(el, { onPick, deepEl = null } = {}) {
   if (!el) return { render() {}, reset() {} };
-  const WX_CARD = '<section class="omx-card omx-wxc" aria-label="Weather"><header class="omx-ch"><h4>Weather</h4>'
-    + '<button type="button" class="omx-wxmore" data-k="wxBtn" aria-expanded="false" aria-controls="omxWxDays">Daily forecast<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button></header>'
-    + '<div class="omx-wx" data-k="wx" role="button" tabindex="0" aria-controls="omxWxDays" aria-label="Weather by 3 hours — tap for the daily forecast"></div><div class="omx-wxd wx-detail" id="omxWxDays" data-k="wxd" hidden></div></section>';
-  if (weatherEl) weatherEl.innerHTML = WX_CARD;
-  const wxRoot = weatherEl || el, $w = k => wxRoot.querySelector(`[data-k="${k}"]`);
-  let wxOpen = false, wxKey = '';
+  const DEEP = `<details class="omx-more" data-k="specD"><summary><span>Directional spectrum</span><em data-k="specSum"></em></summary><div class="omx-spec" data-k="spec"></div></details>
+<details class="omx-more" data-k="advD"><summary><span>Advanced metrics</span><em>energy · sets · buoy vs model · sources</em></summary><div class="omx-adv" data-k="adv"></div></details>`;
   let span = '24h'; try { span = localStorage.getItem('pv:omxSpan') === 'multi' ? 'multi' : '24h'; } catch { /* private mode */ }
   el.innerHTML = `<div class="omx-grid">
   <section class="omx-card omx-swc" aria-label="Swell">
@@ -163,9 +157,9 @@ export function createOceanPanel(el, { onPick, weatherEl = null } = {}) {
   <div class="omx-chart omx-st" data-k="stChart"></div><div class="omx-leg" data-k="stLeg"></div>
 </section>
 <div class="omx-cond" data-k="cond"></div>
-${weatherEl ? '' : WX_CARD}<details class="omx-more" data-k="specD"><summary><span>Directional spectrum</span><em data-k="specSum"></em></summary><div class="omx-spec" data-k="spec"></div></details>
-<details class="omx-more" data-k="advD"><summary><span>Advanced metrics</span><em>energy · sets · buoy vs model · sources</em></summary><div class="omx-adv" data-k="adv"></div></details>`;
-  const $k = k => el.querySelector(`[data-k="${k}"]`);
+${deepEl ? '' : DEEP}`;
+  if (deepEl) deepEl.innerHTML = DEEP;
+  const $k = k => el.querySelector(`[data-k="${k}"]`) || deepEl?.querySelector(`[data-k="${k}"]`);
   let setsCache = { t: null, v: null }, tilesFor = '', chartKey = '', geo = null, last = null, detail = null, detailBuoy = null, detailAt = 0, detailState = 'idle', hl = null, raf = 0, specKey = '';
 
   // ---- theme: follows the ocean map's Dark / Light choice ----
@@ -175,8 +169,8 @@ ${weatherEl ? '' : WX_CARD}<details class="omx-more" data-k="specD"><summary><sp
     const w = document.querySelector('.om-wrap');
     let light = w ? w.classList.contains('om-light') : false;
     if (!w) try { light = JSON.parse(localStorage.getItem('pv:ocean') || '{}')?.theme === 'light'; } catch { /* private mode */ }
-    section.classList.toggle('omx-light', light); if (weatherEl) weatherEl.classList.toggle('omx-light', light);
-    if (w && !themeObs && typeof MutationObserver === 'function') { themeObs = new MutationObserver(() => { const l = w.classList.contains('om-light'); section.classList.toggle('omx-light', l); if (weatherEl) weatherEl.classList.toggle('omx-light', l); }); themeObs.observe(w, { attributes: true, attributeFilter: ['class'] }); }
+    section.classList.toggle('omx-light', light); if (deepEl) deepEl.classList.toggle('omx-light', light);
+    if (w && !themeObs && typeof MutationObserver === 'function') { themeObs = new MutationObserver(() => { const l = w.classList.contains('om-light'); section.classList.toggle('omx-light', l); if (deepEl) deepEl.classList.toggle('omx-light', l); }); themeObs.observe(w, { attributes: true, attributeFilter: ['class'] }); }
   }
 
   // ---- shared-time picking on the charts (reports to the app; no own time state, no network) ----
@@ -198,22 +192,6 @@ ${weatherEl ? '' : WX_CARD}<details class="omx-more" data-k="specD"><summary><sp
   });
   $k('specD').addEventListener('toggle', () => { if ($k('specD').open && last) { specKey = ''; paint(last); } });
   $k('advD').addEventListener('toggle', () => { if ($k('advD').open && last) paint(last); });
-
-  // the Weather card: tap the row or "Daily forecast" to open / close the day-by-day forecast
-  function paintDaily(r) {
-    if (!wxOpen || !r) return;
-    const key = [r.spot?.id, +r.now, r.timeline?.length].join('|');
-    if (key !== wxKey) { wxKey = key; $w('wxd').innerHTML = dailyHTML(dailyWeather(r.timeline)); }
-  }
-  function toggleWx() {
-    wxOpen = !wxOpen;
-    $w('wxd').hidden = !wxOpen;
-    $w('wxBtn').setAttribute('aria-expanded', String(wxOpen));
-    wxRoot.querySelector('.omx-wxc').classList.toggle('open', wxOpen);
-    if (wxOpen && last) paintDaily(last.r);
-  }
-  wxRoot.addEventListener('click', e => { if (e.target.closest('[data-k="wxBtn"], [data-k="wx"]')) toggleWx(); });
-  wxRoot.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-k="wx"]')) { e.preventDefault(); toggleWx(); } });
 
   function wantDetail(r) {
     const id = r.spot?.sources?.buoy;
@@ -322,23 +300,6 @@ ${weatherEl ? '' : WX_CARD}<details class="omx-more" data-k="specD"><summary><sp
       P && finite(P.hPa) ? tile('Pressure', ICON.press, P.hPa.toFixed(0), 'hPa', String(P.trend || 'steady').replace('-', ' '))
         : lastP && lastP.status === 'ok' && finite(lastP.hPa) ? tile('Pressure', ICON.press, lastP.hPa.toFixed(0), 'hPa', `latest · ${esc(shortTime(new Date(lastP.t)))}`) : dash('Pressure', ICON.press),
     ].join('');
-    // daily weather overview (the PirateCast row is the compact forecast context)
-    // hourly weather for the selected day (3-hourly, like the chart labels); hours before the forecast: blank
-    const d0 = midnight(tt), byHour = new Map((r.timeline || []).map(x => [Math.round(+x.t / HOUR) * HOUR, x]));
-    const cells = [];
-    for (let k = 3; k <= 21; k += 3) {
-      const at = d0 + k * HOUR;
-      // earlier hours of the day: the NWS grid forecast as issued (it answers only inside its own range)
-      const g = !byHour.get(at) && at < +r.now && r.gridAt ? r.gridAt(new Date(at)) : null;
-      const at0 = new Date(at), dl = daylightRanges(at0, at0, r.spot.lat, r.spot.lon).some(q => at >= +q.sunrise && at <= +q.sunset);
-      const x = byHour.get(at) || (g && finite(g.tempF) ? { airF: g.tempF, sky: g.sky, wx: g.wx, daylight: dl } : null) || (Math.abs(at - +r.now) < HOUR ? r.timeline?.[0] : null);
-      const temp = x && finite(x.airF) ? `${Math.round(x.airF)}°` : '–';
-      // NWS gives a weather phrase only when something is happening; otherwise its sky cover says clear / partly / cloudy
-      const txt = x ? conditionText(x.sky, x.wx) : null;
-      cells.push(`<div class="c${x && x.daylight === false ? ' nt' : ''}${!x ? ' omx-wna' : ''}"><span class="ic">${txt ? wxIcon(txt, x.daylight === false) : ''}</span><b>${temp}</b><small>${shortHour(new Date(at))}</small></div>`);
-    }
-    $w('wx').innerHTML = cells.join('');
-    paintDaily(r);
     // ---- spectrum + advanced ----
     paintSpectrum({ r, isNow, C, facing, det, W }, false);
     let sets = null;

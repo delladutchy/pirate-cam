@@ -197,16 +197,17 @@ test('weather row wording comes from NWS sky cover / weather codes, missing stay
 
 // ---------- removed UI stays removed ----------
 import { readFileSync, existsSync } from 'node:fs';
-test('hourly score carousel and the controller\'s day row are gone; the weekly outlook lives in PirateCast as day cards', () => {
+test('hourly score carousel and the floating time bar are gone; the weekly outlook lives in PirateCast as day cards', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const dock = readFileSync(new URL('../js/ui/timedock.js', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(!existsSync(new URL('../js/ui/piratecast.js', import.meta.url)));
   assert.doesNotMatch(html, /id="piratecast"|id="window"/);
   assert.doesNotMatch(html, /id="weekPanel"/, 'no separate weekly section');
   assert.match(html.slice(html.indexOf('id="piratecastPanel"')), /^[\s\S]*?id="pcDays"[\s\S]*?id="dayGraph"/, 'day cards inside PirateCast, above the graph');
-  assert.doesNotMatch(dock, /td-days|data-day|onDay/);
-  assert.match(dock, /td-now/); assert.match(dock, /td-bubble/);
+  // the floating forecast-time bar is gone: PirateCast's header picks the hour (steps) and returns to Now
+  assert.ok(!existsSync(new URL('../js/ui/timedock.js', import.meta.url)));
+  assert.doesNotMatch(html, /id="timedock"/);
+  assert.match(html.slice(html.indexOf('id="piratecastPanel"')), /^[\s\S]*?id="pcPrev"[\s\S]*?id="dayLabel"[\s\S]*?id="pcNext"[\s\S]*?id="pcNow"/, 'hour steps around the selected time, then Now');
   assert.doesNotMatch(app, /renderWindow|createPirateCast/);
 });
 

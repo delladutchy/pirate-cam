@@ -72,3 +72,21 @@ test('recommendation wording depends on now vs the selected forecast time', () =
   assert.equal(recommendFor(cond, { score: null }, new Date('2026-11-22T21:30Z'), w).head, 'Not enough data');
   assert.equal(recommendFor({ ...cond, score: { reason: 'not-configured' } }, { score: null }, null, w).head, 'Not rated yet');
 });
+
+// PirateCast's ‹ › hour steps: whole hours; a next hour only minutes away (which would read as Now) is skipped.
+import { stepHourTarget } from '../js/engine/timeline.js';
+test('hour steps: whole hours, never stuck on Now, Now below the current hour, nothing past the end', () => {
+  const at = s => new Date(`2026-12-22T${s}:00Z`), end = at('12:00');
+  // from Now at 03:20 → 04:00; at 03:55 (04:00 is 5 min away) → 05:00
+  assert.equal(+stepHourTarget({ sel: null, now: at('03:20'), end, dir: 1 }), +at('04:00'));
+  assert.equal(+stepHourTarget({ sel: null, now: at('03:55'), end, dir: 1 }), +at('05:00'));
+  // from a chosen 06:00 → 07:00 / 05:00; from 06:30 → 07:00 / 06:00
+  assert.equal(+stepHourTarget({ sel: at('06:00'), now: at('03:20'), end, dir: 1 }), +at('07:00'));
+  assert.equal(+stepHourTarget({ sel: at('06:00'), now: at('03:20'), end, dir: -1 }), +at('05:00'));
+  assert.equal(+stepHourTarget({ sel: at('06:30'), now: at('03:20'), end, dir: -1 }), +at('06:00'));
+  // back to (or within minutes of) now → null = Now
+  assert.equal(stepHourTarget({ sel: at('04:00'), now: at('03:20'), end, dir: -1 }), null);
+  assert.equal(stepHourTarget({ sel: at('05:00'), now: at('03:55'), end, dir: -1 }), null);
+  // past the end of the forecast → undefined (the button is disabled)
+  assert.equal(stepHourTarget({ sel: at('12:00'), now: at('03:20'), end, dir: 1 }), undefined);
+});
