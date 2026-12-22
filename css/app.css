@@ -1489,7 +1489,7 @@ body[data-state=loading] .scorebox #dayGraph{height:170px}
 body[data-state=loading] .tc-card #tideGraph{height:150px}
 
 /* ---- Weather: one card — now, the rain outlook (to the hour), then Hourly · 7 days · Readings ---- */
-#weatherPanel:empty{min-height:294px}
+#weatherPanel:empty{min-height:286px}
 .wxdash .wd-glance{display:block;min-height:0;padding:10px 14px 0;border-radius:14px;background:var(--o-card)}
 .wxdash .wd-alerts{margin:2px 0 8px}
 .wxdash .wd-glance-now{display:flex;align-items:center;gap:10px;height:56px;border:0;padding:0}
@@ -1539,3 +1539,90 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
 }
 #oceanMetrics.omx-busy [data-k=vals]{min-height:84px}
 #oceanMetrics.omx-busy [data-k=cond]{min-height:183px}
+
+/* ===== Dec 2026 (4): Weather — a rain answer that opens to hourly chances + radar; calmer hourly ===== */
+.wxdash .wd-rain{min-height:0}
+.wxdash .wd-rk{height:14px;margin:0 0 2px}
+/* the answer is the button: ring · words · "Radar" — one fixed height whatever the words */
+.wd-rbtn{appearance:none;display:flex;align-items:center;gap:12px;width:calc(100% + 16px);height:62px;margin:0 -8px;padding:0 8px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wd-rbtn:disabled{cursor:default}
+.wd-rbtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.wd-rbtn:not(:disabled):active{background:rgba(255,255,255,.04)}
+@media (hover:hover){.wd-rbtn:not(:disabled):hover{background:rgba(255,255,255,.03)}}
+.wd-rbtn .wd-rtx{flex:1;min-width:0}
+.wd-rbtn .wd-rtx strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wd-rbtn .wd-rtx small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wd-rgo{display:flex;flex-direction:column;align-items:center;gap:1px;flex:none;width:44px;color:var(--accent);font-size:10.5px;font-weight:650;letter-spacing:.2px}
+.wd-rgo .wd-ri{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+.wd-rgo .wd-cv{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.wd-rbtn[aria-expanded=true] .wd-cv{transform:rotate(180deg)}
+.wd-rbtn:disabled .wd-rgo{color:var(--o-3)}
+.wxdash .wd-rsrc{height:14px;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* opened: hourly chances, then radar */
+.wd-rx{padding:0 0 6px}
+.wd-rx[hidden]{display:none}
+.wd-tlh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;height:16px;margin-top:6px;font-size:11px;font-weight:650;color:var(--o-2);white-space:nowrap}
+.wd-tlh span+span{font-weight:500;color:var(--o-3);font-variant-numeric:tabular-nums}
+.wd-tl{height:92px;box-sizing:border-box;padding-top:16px}
+.wd-tlb{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:56px;border-bottom:1px solid var(--o-line);
+  background:linear-gradient(to top,transparent 27.5px,var(--o-grid) 27.5px,var(--o-grid) 28.5px,transparent 28.5px)}
+.wd-tlb i{position:relative;display:block;height:max(2px,var(--p));border-radius:2px 2px 0 0;background:#6cb8ff}
+.wd-tlb i.lo{background:rgba(108,184,255,.38)}
+.wd-tlb i.md{background:rgba(108,184,255,.68)}
+.wd-tlb i.na{height:2px;background:var(--o-line)}
+.wd-tlb b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:2px;font-size:10px;font-weight:700;font-style:normal;color:var(--o-tx);white-space:nowrap;font-variant-numeric:tabular-nums}
+.wd-tlx{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));height:14px;margin-top:4px;font-size:10px;line-height:14px;color:var(--o-3);white-space:nowrap}
+.wd-tlx span{grid-row:1}
+.wd-tl-na,.wd-tl-wait{display:grid;place-items:center;padding:0;font-size:12px;color:var(--o-3)}
+/* radar: a fixed box (nothing moves while it loads, plays or re-centres) */
+.wr{margin-top:6px}
+.wr-box{position:relative;overflow:hidden;aspect-ratio:10/7;border-radius:12px;background:#0a1422;isolation:isolate;contain:layout paint}
+.wr-base,.wr-tiles,.wr-img{position:absolute;left:0;top:0;width:100%;height:100%}
+.wr-tiles{opacity:.34;mix-blend-mode:screen;filter:grayscale(1) invert(1) contrast(1.5) brightness(.85);pointer-events:none}
+.wr-tiles img{position:absolute;max-width:none;-webkit-user-select:none;user-select:none}
+.wr-img{opacity:0;transition:opacity .25s ease;pointer-events:none}
+.wr-img.on{opacity:.88}
+.wr-playing .wr-img{transition:none}
+.wr-pin{position:absolute;left:50%;top:50%;width:0;height:0;z-index:2}
+.wr-pin i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 2.5px #f2c94c,0 0 0 5px rgba(0,0,0,.35)}
+.wr-pin b{position:absolute;left:11px;top:-8px;font-size:11px;font-weight:700;line-height:16px;color:#fff;text-shadow:0 1px 2px #000,0 0 5px #000;white-space:nowrap}
+.wr-time{position:absolute;left:8px;top:8px;z-index:3;max-width:calc(100% - 16px);padding:3px 9px;border-radius:999px;background:rgba(9,17,28,.84);font-size:11.5px;line-height:16px;color:var(--o-tx);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr-time b{font-weight:700}
+.wr-ago{color:var(--o-2)}
+.wr-old .wr-time{box-shadow:inset 0 0 0 1px rgba(242,201,76,.65)}
+.wr[data-state=error] .wr-tt{color:#f2c94c}
+.wr-dry{position:absolute;left:50%;bottom:26px;z-index:3;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:rgba(9,17,28,.8);font-size:11px;line-height:16px;color:var(--o-2);white-space:nowrap}
+.wr-dry:empty{display:none}
+.wr-scale{position:absolute;left:9px;bottom:7px;z-index:3;display:flex;flex-direction:column;gap:1px;font-size:9.5px;font-weight:600;color:#d5dde6;text-shadow:0 1px 2px #000}
+.wr-scale i{display:block;height:4px;border:1.5px solid #d5dde6;border-top:0}
+.wr-cr{position:absolute;right:8px;bottom:6px;z-index:3;font-size:9.5px;color:rgba(220,230,240,.72);text-shadow:0 1px 2px #000}
+.wr-prog{position:absolute;left:0;right:0;bottom:0;z-index:3;height:3px;opacity:0;transition:opacity .2s}
+.wr-playing .wr-prog{opacity:1}
+.wr-prog i{display:block;width:0;height:100%;background:#f2c94c}
+.wr-ctl{display:flex;align-items:center;justify-content:space-between;gap:8px;height:32px;margin-top:8px}
+.wr-play{appearance:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 10px;border:1px solid var(--o-line);border-radius:999px;background:var(--o-card2);color:var(--o-tx);font:inherit;font-size:12.5px;font-weight:650;cursor:pointer}
+.wr-play svg{width:11px;height:11px;fill:currentColor}
+.wr-play:disabled{opacity:.45;cursor:default}
+.wr-play[aria-pressed=true]{border-color:rgba(242,201,76,.6)}
+.wr-zoom{flex:none;border:0;background:var(--o-card2);padding:2px}
+.wr-zoom button{height:26px;font-size:12px}
+.wr-leg{display:flex;align-items:center;gap:6px;height:16px;margin:6px 0 0;font-size:10.5px;color:var(--o-3);white-space:nowrap;overflow:hidden}
+.wr-grad{flex:none;width:54px;height:6px;border-radius:3px;background:linear-gradient(90deg,#9c9c9c,#04e9e7,#019ff4,#02fd02,#008e00,#fdf802,#fd9500,#fd0000,#f800fd)}
+.wr-ob{margin-left:auto}
+.wd-radar-slot .wr-box{background:#0a1422}
+/* Hourly: no label column — time, sky, rain (from 10 %), temperature, then quieter feels / wind / gusts */
+.wd-col{grid-template-rows:18px 22px 16px 22px 15px 20px 15px;width:54px}
+.wd-rn{display:inline-flex;align-items:center;gap:2px;font-size:11.5px}
+.wd-dp{width:8px;height:10px;fill:currentColor;flex:none}
+.wd-fl,.wd-gs{font-size:10.5px;color:var(--o-3)}
+.wd-tlb{position:relative}
+.wd-tlb::after{content:'50%';position:absolute;right:0;bottom:29px;font-size:9px;line-height:10px;color:var(--o-3);pointer-events:none}
+.wr-play{min-width:112px;justify-content:center}
+.wr-box{background:#08111d}
+/* the rain chance sits under its hour's icon (the icon centred when there is none) */
+.wd-col{grid-template-rows:18px 36px 22px 15px 20px 15px}
+.wd-col .wd-i{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:36px}
+.wd-col .wd-rn{font-size:10.5px;line-height:12px}
+.wd-src-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wr-ob{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:360px){.wr-leg>span:nth-child(2){display:none}}
