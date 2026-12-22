@@ -4,7 +4,7 @@
 //    row under the graph is always shown);
 //  · Conditions: a small compass (the beach's shoreline, land shaded; where the wind and the
 //    waves come from) with the wind and wave readings — the environment, not the score;
-//  · the sport control above the camera: Skim · Body · Surf with each rating at the selected time.
+//  · the sport dropdown at the start of the beach row: Skim · Body · Surf with each rating at the selected time.
 // Display only: everything comes from the app's selected sample. Missing values stay missing.
 import { compass, esc, MOON } from './format.js';
 import { conditionText } from '../engine/weather.js';
@@ -92,14 +92,18 @@ export function renderStability(el, cond, s) {
   el.textContent = line ? line.text : '';
 }
 
-/** The sport control (above the camera): Skim · Body · Surf, each with its rating at the selected
- *  time (s: the selected raw sample with .sports, or null while loading). Choosing one changes which
- *  existing score the page shows; the best sport right now gets a small dot. */
-export function renderSportSel(el, s, sport) {
-  const r = s?.sports || null;
-  el.innerHTML = SPORTS.map(x => {
-    const q = r?.[x.key], best = r?.best?.sport === x.key;
-    return `<button type="button" data-sport="${x.key}" aria-pressed="${x.key === sport}" aria-label="${x.long}${q ? ' ' + q.score.toFixed(1) : ''}${best ? ', best right now' : ''}">`
-      + `${x.key === 'body' ? 'Bodyboard' : x.name}${q ? `<b class="tone-${q.tone}">${q.score.toFixed(1)}</b>` : ''}${best ? '<i class="sp-best" aria-hidden="true"></i>' : ''}</button>`;
+/** The sport control: a compact dropdown at the start of the beach row. The button names the sport
+ *  shown (Skim by default); the menu lists Skim · Body · Surf, each with its rating at the selected time
+ *  (s: the selected raw sample with .sports, or null while loading), the best one right now marked.
+ *  Choosing one changes which existing score the page shows. */
+export function renderSportMenu(btn, menu, s, sport) {
+  const r = s?.sports || null, cur = SPORTS.find(x => x.key === sport) || SPORTS[0];
+  const name = btn.querySelector('.sport-name');
+  if (name.textContent !== cur.name) name.textContent = cur.name;
+  btn.setAttribute('aria-label', `Rating shown: ${cur.long}. Change sport`);
+  menu.innerHTML = SPORTS.map(x => {
+    const q = r?.[x.key], best = r?.best?.sport === x.key, on = x.key === sport;
+    return `<button type="button" role="menuitemradio" data-sport="${x.key}" aria-checked="${on}" aria-label="${x.long}${q ? ' ' + q.score.toFixed(1) : ''}${best ? ', best right now' : ''}">`
+      + `<span class="sm-n">${x.long}</span>${best ? '<i class="sm-best">Best now</i>' : ''}${q ? `<b class="tone-${q.tone}">${q.score.toFixed(1)}</b>` : '<b class="sm-na">–</b>'}</button>`;
   }).join('');
 }
