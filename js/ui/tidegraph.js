@@ -27,7 +27,7 @@ const ease = k => 1 - Math.pow(1 - k, 3);
 
 export function createTideGraph(el, { onPick }) {
   // g: { cond, curve, W, H, pxMs, start, end, Y, minT, maxT }
-  let g = null, shownT = 0, targetT = 0, anim = 0, open = false, drag = null, pickRaf = 0, pendingPick = null;
+  let g = null, shownT = 0, targetT = 0, anim = 0, open = false, drag = null;
 
   function render(cond, selT, { force = false, instant = false } = {}) {
     const curve = cond.tideCurve;
@@ -109,11 +109,13 @@ export function createTideGraph(el, { onPick }) {
     anim = requestAnimationFrame(step);
   }
 
-  function paint(t) {
+  function paint(t, { updateEvents = true } = {}) {
     shownT = t;
     const x = g.W / 2 - (t - g.start) * g.pxMs;
     g.strip.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
-    listEvents(t);
+    // The highs/lows cards stay in place while the finger moves. Replacing them mid-gesture
+    // changes nearby layout and makes vertical scrolling feel like the whole page is jumping.
+    if (updateEvents) listEvents(t);
     const s = g.curve.at(t);
     if (!s) { g.dot.style.opacity = '0'; return; }
     g.dot.style.opacity = '';
@@ -152,7 +154,7 @@ export function createTideGraph(el, { onPick }) {
     const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
     if (!drag.active) {
       // a deliberate sideways drag moves time; vertical stays page scroll
-      if (Math.abs(dx) > (drag.mouse ? 3 : 8) && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (Math.abs(dx) > (drag.mouse ? 3 : 16) && Math.abs(dx) > Math.abs(dy) * 1.5) {
         drag.active = true; drag.x0 = e.clientX; drag.t0 = shownT || targetT;
         cancelAnimationFrame(anim); anim = 0;
         try { g.view.setPointerCapture(e.pointerId); } catch {}
@@ -161,20 +163,16 @@ export function createTideGraph(el, { onPick }) {
     }
     e.preventDefault();
     const t = clamp(drag.t0 - (e.clientX - drag.x0) / g.pxMs);
-    targetT = t; paint(t);           // the curve follows the finger this frame
-    pendingPick = t;                 // the rest of the page follows once per frame
-    if (!pickRaf) pickRaf = requestAnimationFrame(() => { pickRaf = 0; if (pendingPick != null) { const p = pendingPick; pendingPick = null; onPick(new Date(p), { dragging: true }); } });
+    targetT = t; paint(t, { updateEvents: false }); // preview locally; don't rerender the rest of the page on every movement
   }, { passive: false });
   const end = e => {
     if (!drag || e.pointerId !== drag.id) return;
     const was = drag.active; drag = null;
     el.classList.remove('tg-drag');
-    if (pickRaf) { cancelAnimationFrame(pickRaf); pickRaf = 0; pendingPick = null; }
-    if (was) { suppress = true; setTimeout(() => { suppress = false; }, 0); onPick(new Date(targetT), { dragging: false, end: true }); }
+    if (was) { listEvents(targetT); onPick(new Date(targetT), { dragging: false, end: true }); }
   };
   el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { const was = drag.active; drag = null; el.classList.remove('tg-drag'); if (was) onPick(new Date(targetT), { dragging: false, end: true }); } });
-  let suppress = false;
+  el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { const original = drag.t0; drag = null; el.classList.remove('tg-drag'); place(original, true); } });
 
   el.addEventListener('keydown', e => {
     if (!g) return;

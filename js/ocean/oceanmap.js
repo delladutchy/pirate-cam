@@ -172,7 +172,9 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   // ---------- lazy init ----------
   // start watching only once the app has laid the page out (while it's loading the page is short
   // and everything looks "near")
-  const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); init(); } }, { rootMargin: '500px 0px' });
+  // Start the map before it enters the viewport so its libraries, coast and first model frame
+  // can arrive during the scroll. Keep it below the camera's initial viewport on phones.
+  const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); init(); } }, { rootMargin: `${coarse ? 900 : 600}px 0px` });
   let watching = false;
 
   async function init() {

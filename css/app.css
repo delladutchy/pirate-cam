@@ -1374,9 +1374,27 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
 .forecast .pc-now{margin-left:4px}
 @media(hover:hover){.pc-step:not(:disabled):hover{border-color:var(--muted)}}
 
-/* Weather (near the bottom): alerts · now · hour by hour · 7 days · sources */
+/* Weather: compact glance, then one selected detail view at a time */
 .panel.wxdash{margin-top:16px}
 .wd-head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.wd-glance{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px 14px;align-items:center;min-height:102px;padding:14px;border-radius:16px;background:var(--o-card)}
+.wd-glance-now,.wd-glance-rain{display:flex;align-items:center;gap:10px;min-width:0}
+.wd-glance-now .wd-temp{font-size:38px;flex:none}
+.wd-glance-sky,.wd-glance-rain strong{display:block;font-size:14px;font-weight:650;line-height:1.25;color:var(--o-tx)}
+.wd-glance-sky small,.wd-glance-rain small{display:block;margin-top:4px;font-size:11px;font-weight:400;line-height:1.3;color:var(--o-3)}
+.wd-ring{display:grid;place-items:center;flex:none;width:66px;height:66px;border-radius:50%;background:conic-gradient(#6cb8ff var(--chance),var(--o-card2) 0);position:relative;font-variant-numeric:tabular-nums}
+.wd-ring::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--o-card)}
+.wd-ring b{position:relative;font-size:17px;color:var(--o-tx)}
+.wd-glance-source{grid-column:1/-1;margin:0;font-size:10.5px;color:var(--o-3);line-height:1.3}
+.wd-expand{appearance:none;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:42px;margin:8px 0 0;padding:0 13px;border:1px solid var(--o-line);border-radius:12px;background:var(--o-card);color:var(--o-tx);font:inherit;font-size:13px;font-weight:650;text-align:left;cursor:pointer}
+.wd-expand span{font-size:20px;font-weight:400;color:var(--o-2)}
+.wd-details{margin-top:10px}
+.wd-details[hidden]{display:none}
+.wd-tabs{display:flex;gap:5px;padding:4px;border-radius:12px;background:var(--o-card)}
+.wd-tabs button{appearance:none;flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--o-3);font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.wd-tabs button[aria-selected=true]{background:var(--o-card2);color:var(--o-tx)}
+.wd-tabpanel{min-height:130px}
+@media(max-width:600px){.wd-glance{grid-template-columns:1fr;gap:13px;min-height:0}.wd-glance-source{grid-column:1}.wd-glance-rain{border-top:1px solid var(--o-line);padding-top:11px}.wd-ring{width:58px;height:58px}}
 .wd-head h3{margin:0}
 .wd-beach{font-size:13px;font-weight:600;color:var(--text)}
 .wd-wait{margin:6px 2px;font-size:12.5px;color:var(--muted)}
