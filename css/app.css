@@ -1626,3 +1626,21 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
 .wd-src-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .wr-ob{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:360px){.wr-leg>span:nth-child(2){display:none}}
+/* next hour minute by minute (Apple Weather): the 24-hour chart's rhythm; bar height = intensity, strength = chance;
+   the intensity labels sit in a right-hand gutter so no bar covers them */
+.wd-nh{height:100px;margin-bottom:6px;box-sizing:border-box}
+.wd-nhc{position:relative;height:56px;margin-top:8px;border-bottom:1px solid var(--o-line);
+  background:linear-gradient(to top,transparent 18px,var(--o-grid) 18px,var(--o-grid) 19px,transparent 19px,transparent 36.5px,var(--o-grid) 36.5px,var(--o-grid) 37.5px,transparent 37.5px)}
+.wd-nhb{position:absolute;left:0;top:0;right:48px;bottom:0;display:grid;grid-template-columns:repeat(60,minmax(0,1fr));gap:1px;align-items:end}
+.wd-nhb i{display:block;height:var(--h);border-radius:1px 1px 0 0;background:rgba(108,184,255,var(--o))}
+.wd-nhb i.na{height:0}
+.wd-nhl{position:absolute;top:0;right:0;bottom:0;width:42px;pointer-events:none;font-size:9px;line-height:10px;color:var(--o-3)}
+.wd-nhl span{position:absolute;right:0;padding-left:3px;background:var(--o-card)}
+.wd-nhl span:first-child{bottom:32px}
+.wd-nhl span:last-child{bottom:13.5px}
+.wd-nhm{position:absolute;left:calc(50% - 24px);top:50%;transform:translate(-50%,-50%);padding:2px 9px;border-radius:999px;background:var(--o-card);font-size:11.5px;line-height:16px;color:var(--o-2);white-space:nowrap}
+.wd-nhx{display:grid;grid-template-columns:repeat(4,1fr);height:14px;margin:4px 48px 0 0;font-size:10px;line-height:14px;color:var(--o-3);white-space:nowrap}
+.wd-awl{display:inline-block;height:11px;width:auto;vertical-align:-1.5px}
+.wd-rsrc a{color:var(--o-2);text-decoration:underline;text-decoration-color:var(--o-3);text-underline-offset:2px}
+/* narrow phones (≤ 360 px): a little more room for the rain answer's second line (its time) */
+@media (max-width:360px){.wxdash .wd-ring{width:46px;height:46px}.wxdash .wd-ring b{font-size:14px}.wd-rbtn{gap:10px}.wd-rgo{width:38px}.wd-rbtn .wd-rtx small{font-size:11.5px}}

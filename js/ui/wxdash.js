@@ -2,25 +2,28 @@
 // camera — the Score card's selected time doesn't move it). The page's one place for weather:
 //   1. NWS alerts for the beach, when there are any;
 //   2. the current temperature and conditions (with feels-like), tagged Observed / Forecast;
-//   3. the rain outlook for the next 24 hours from the NWS *hourly* forecast, in plain words and to the
-//      hour ("Rain possible from around 7 PM"), never a minute countdown: no minute-by-minute nowcast is
-//      licensed for Pirate View, and minutes are never derived from hourly chances or radar motion.
-//      Tapping it opens the hour-by-hour chances and NOAA radar centred on the beach (js/ui/wxradar.js,
+//   3. the rain outlook. When Apple Weather's next-hour forecast is configured (api/nexthour.js) and fresh,
+//      it leads in minutes ("Rain starting in 12 min", "No rain for the next hour"), with the Apple Weather
+//      mark and Apple's data-sources link. Otherwise — and always for the next 24 hours — it is the NWS
+//      *hourly* forecast in plain words and to the hour ("Rain possible from around 7 PM"): minutes are
+//      never derived from hourly chances or radar motion. Tapping it opens the next hour minute by minute
+//      (when configured), the hour-by-hour chances and NOAA radar centred on the beach (js/ui/wxradar.js,
 //      loaded only then), with the scan's own time;
 //   4. on tap: Hourly, 7 days, or Station (every reading tagged Observed with its station and time,
 //      "old" past a limit, or Calculated, plus sources). One of those at a time; a forecast is never
 //      shown as a station reading.
-// Launch stays light: the section draws only when it comes on screen (its space is reserved). Its two
-// small requests — the nearest NWS airport report and alerts — go out a little earlier, once the camera
-// is past connecting, so an alert doesn't arrive after the card is drawn and push it down.
+// Launch stays light: the section draws only when it comes on screen (its space is reserved). Its small
+// requests — the nearest NWS airport report, alerts and the next-hour forecast — go out a little earlier,
+// once the camera is past connecting, so an alert doesn't arrive after the card is drawn and push it down.
 import { weatherNow, nearestStation, rainTotal } from '../engine/wxnow.js';
 import { hourlyWeather, dailyWeather, nextRainOutlook } from '../engine/wxdetail.js';
 import { nwsStationLatest, nwsAlerts } from '../data/noaa.js';
 import { NWS_OFFICES } from '../config/wxstations.js';
+import { usableNextHour, nextHourText, minuteBars, barShare } from '../engine/nexthour.js';
 import { wxIcon } from './wxicons.js';
 import { compass, esc, time } from './format.js';
 
-const NY = 'America/New_York', MIN = 60e3, HOUR = 3600e3, REFETCH = 10 * MIN;
+const NY = 'America/New_York', MIN = 60e3, HOUR = 3600e3, REFETCH = 10 * MIN, NH_TTL = 4 * MIN;
 const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: NY, hour: 'numeric' });
 const h24Fmt = new Intl.DateTimeFormat('en-US', { timeZone: NY, hour: 'numeric', hourCycle: 'h23' });
 const hourOf = t => +h24Fmt.format(new Date(t)) % 24;
@@ -57,6 +60,23 @@ export function rainSummary(rows, now) {
   if (Math.round(peak.pop) >= 20) return { chance: peak.pop, head: 'Low chance of rain', sub: `Highest around ${at(peak.t)}` };
   return { chance: peak.pop, head: 'Rain unlikely', sub: `Through ${at(+rows.at(-1).t + HOUR)}` };
 }
+/** The NWS outlook as the second line under a next-hour answer (Apple says the next hour; this says the day). */
+export function laterLine(rain) {
+  if (!rain || rain.chance == null) return 'NWS hourly chances not available';
+  if (rain.head === 'Rain unlikely') return 'Next 24 h: rain unlikely';
+  if (rain.head === 'Low chance of rain') return `Next 24 h: low chance · ${rain.sub.charAt(0).toLowerCase()}${rain.sub.slice(1)}`;
+  return `Next 24 h: ${rain.head.charAt(0).toLowerCase()}${rain.head.slice(1).replace(/ now$/, ' at times')}`;
+}
+/** Minute forecast fetch: the JSON body whatever the status (an error answer still says configured or not). */
+async function nextHourFetch(id) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(`/api/nexthour?spot=${encodeURIComponent(id)}`, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+    const j = await r.json().catch(() => null);
+    if (!j || typeof j.configured !== 'boolean') throw new Error(`next hour HTTP ${r.status}`);
+    return j;
+  } finally { clearTimeout(timer); }
+}
 const RADAR_ICON = '<svg class="wd-ri" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><circle cx="8" cy="8" r="3.3"/><path d="M8 8 12.5 3.5"/></svg>';
 const CHEV = '<svg class="wd-cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
 // the radar's footprint while its code loads (same classes, so the same size: nothing moves when it lands)
@@ -82,10 +102,11 @@ function source(r) {
 const tile = (k, r, value, sub, cls = '') => `<div class="wd-t${cls ? ' ' + cls : ''}"><div class="wd-k"><span>${k}</span>${tag(r)}</div><div class="wd-v">${value}</div><div class="wd-s">${sub}</div></div>`;
 const none = (k, why, cls = '') => `<div class="wd-t wd-na${cls ? ' ' + cls : ''}"><div class="wd-k"><span>${k}</span></div><div class="wd-v">–</div><div class="wd-s">${esc(why)}</div></div>`;
 
-export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fetchAlerts = nwsAlerts } = {}) {
+export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fetchAlerts = nwsAlerts, fetchNextHour = nextHourFetch } = {}) {
   let cond = null, failed = false, visible = false, soon = false, daySel = null, view = null; // view: null (closed) | 'hours' | 'days' | 'station'
-  let spotNow = null, rainOpen = false, radar = null, radarP = null;
+  let spotNow = null, rainOpen = false, radar = null, radarP = null, nhOn = false, tempNow = null, ticker = 0;
   const stn = { key: '', state: 'idle', data: null, at: 0 }, alr = { key: '', state: 'idle', data: null, at: 0 };
+  const nh = { key: '', state: 'idle', data: null, at: 0 };   // Apple next hour; nhOn once the server says it is configured
 
   // Only draw and fetch when the reader reaches Weather. Moving it higher on the page must not
   // compete with the camera's first requests or start a heavy dashboard on launch.
@@ -104,17 +125,36 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     near.observe(el);
   }
 
-  function load(box, key, fn) {
-    if (box.key === key && (box.state === 'loading' || Date.now() - box.at < REFETCH)) return;
-    Object.assign(box, { key, state: 'loading', data: null, at: Date.now() });
-    Promise.resolve().then(fn).then(d => { if (box.key !== key) return; box.state = d ? 'ok' : 'none'; box.data = d || null; paint(); },
-      e => { if (box.key !== key) return; console.warn('weather section:', e?.message || e); box.state = 'error'; box.data = null; paint(); });
+  // A refetch of the same key keeps the copy in hand until the new one lands (the minute forecast's text
+  // doesn't blink back to the hourly one every few minutes); a new key (another beach) starts empty.
+  function load(box, key, fn, ttl = REFETCH) {
+    if (box.key === key && (box.busy || Date.now() - box.at < ttl)) return;
+    const keep = box.key === key && box.state === 'ok';
+    Object.assign(box, { key, busy: true, at: Date.now() }, keep ? {} : { state: 'loading', data: null });
+    const done = (state, data) => { if (box.key !== key) return; Object.assign(box, { busy: false, state, data }); if (box === nh && data?.configured) nhOn = true; paint(); };
+    Promise.resolve().then(fn).then(d => done(d ? 'ok' : 'none', d || null), e => { console.warn('weather section:', e?.message || e); done('error', null); });
   }
   function want() {
     if (!(visible || soon) || !cond) return;
     const sp = cond.spot, info = nearestStation(sp.lat, sp.lon);
     if (info) load(stn, `${sp.id}|${info.id}`, () => fetchStation(info.id));
     load(alr, sp.id, () => fetchAlerts(sp.lat, sp.lon));
+    load(nh, sp.id, () => fetchNextHour(sp.id), NH_TTL);
+    if (!ticker && typeof setInterval === 'function') {
+      ticker = setInterval(tick, 30e3);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+    }
+  }
+  // Every 30 s while Weather is on screen: the minute answer counts down in place (no redraw of the card),
+  // and a copy older than 4 min is fetched again (its arrival redraws).
+  function tick() {
+    if (!visible || document.hidden || !cond || !nhOn) return;
+    if (Date.now() - nh.at >= NH_TTL) want();
+    const btn = el.querySelector('.wd-rbtn:not(:disabled)'); if (!btn) return;
+    const r = rainParts(rainRows()), set = (sel, v, html = false) => { const n = el.querySelector(sel); if (n && (html ? n.innerHTML : n.textContent) !== v) n[html ? 'innerHTML' : 'textContent'] = v; };
+    set('.wd-rk', r.kicker); set('.wd-rtx strong', r.head); set('.wd-rtx small', r.sub); set('.wd-rsrc', r.src, true);
+    const box = el.querySelector('.wd-nh');
+    if (box && rainOpen) { const t = document.createElement('div'); t.innerHTML = r.minute; if (t.firstElementChild && box.outerHTML !== t.firstElementChild.outerHTML) box.replaceWith(t.firstElementChild); }
   }
 
   function render(c, { error = false, spot = null } = {}) {
@@ -162,20 +202,55 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     const from = Math.floor(+cond.now / HOUR) * HOUR;
     return hourlyWeather(cond.timeline, from, from + 25 * HOUR, { gridAt: cond.gridAt, forecastOnly: true }).slice(0, 24);
   }
-  // The rain outlook: the answer (a button — it opens the hourly chances and radar in place), then the
-  // source. Loading (rows null) draws the same footprint, open or closed.
+  // What the rain outlook says now: Apple's next hour first when it is in hand and fresh (the NWS day as
+  // the second line), else the NWS hourly answer. Used to draw the card and, every 30 s, to update its text.
+  function rainParts(rows) {
+    const wait = !rows, rain = wait ? null : rainSummary(rows, +cond.now), now = Date.now();
+    const m = !wait && nh.key === cond.spot.id && nh.state === 'ok' ? usableNextHour(nh.data, now) : null;
+    const tx = m ? nextHourText(m, now, { tempF: tempNow, clock: t => time(new Date(t)) }) : null;
+    return {
+      wait, rain, m, tx,
+      kicker: m ? 'Rain · next hour and 24 hours' : 'Rain · next 24 hours',
+      head: wait ? '' : tx ? tx.head : rain.head,
+      sub: wait ? '' : tx ? (tx.kind === 'dry' ? laterLine(rain) : tx.sub) : rain.sub,
+      src: m ? `<img class="wd-awl" src="${esc(m.logo?.x1 || '')}" srcset="${esc(m.logo?.x2 || '')} 2x, ${esc(m.logo?.x3 || '')} 3x" alt="Apple Weather" width="66" height="12"> next hour · `
+          + `<a href="${esc(m.legal || 'https://weatherkit.apple.com/legal-attribution.html')}" target="_blank" rel="noopener">Other data sources</a> · <span class="wd-src-t">NWS hourly for 24 h</span>`
+        : 'NWS hourly forecast · times to the nearest hour',
+      minute: rainOpen && nhOn ? minuteHTML(m, tx, now) : '',
+    };
+  }
+  // The rain outlook: the answer (a button — it opens the next hour, the hourly chances and radar in
+  // place), then the source. Loading (rows null) draws the same footprint, open or closed.
   function rainHTML(rows) {
-    const wait = !rows, rain = wait ? null : rainSummary(rows, +cond.now);
+    const r = rainParts(rows), { wait, rain } = r;
     const chance = !rain || rain.chance == null ? 0 : Math.max(0, Math.min(100, Math.round(rain.chance)));
     const ring = !rain || rain.chance == null ? '–' : `${chance}%`;
-    return `<div class="wd-rain${rainOpen ? ' open' : ''}"><h4 class="wd-rk">Rain · next 24 hours</h4>`
+    return `<div class="wd-rain${rainOpen ? ' open' : ''}"><h4 class="wd-rk">${r.kicker}</h4>`
       + `<button type="button" class="wd-rbtn" aria-expanded="${rainOpen}" aria-controls="wdRain"${wait ? ' disabled' : ''}>`
       + `<span class="wd-ring" aria-hidden="true" style="--chance:${chance}%"><b>${ring}</b></span>`
-      + `<span class="wd-rtx"><strong>${wait ? '' : esc(rain.head)}</strong><small>${wait ? '' : esc(rain.sub)}</small>`
-      + `${rain?.chance != null ? `<span class="sr-only">. Highest hourly chance ${chance}%.</span>` : ''}</span>`
+      + `<span class="wd-rtx"><strong>${esc(r.head)}</strong><small>${esc(r.sub)}</small>`
+      + `${rain?.chance != null ? `<span class="sr-only">. Highest hourly chance in the next 24 hours ${chance}%.</span>` : ''}</span>`
       + `<span class="wd-rgo">${RADAR_ICON}<span>Radar</span>${CHEV}</span></button>`
-      + `<div id="wdRain" class="wd-rx" role="region" aria-label="Hourly rain chances and radar"${rainOpen ? '' : ' hidden'}>${rainOpen ? timelineHTML(rows) + RADAR_SLOT : ''}</div>`
-      + `<p class="wd-rsrc">NWS hourly forecast · times to the nearest hour</p></div>`;
+      + `<div id="wdRain" class="wd-rx" role="region" aria-label="${nhOn ? 'Next hour, hourly rain chances and radar' : 'Hourly rain chances and radar'}"${rainOpen ? '' : ' hidden'}>${rainOpen ? r.minute + timelineHTML(rows) + RADAR_SLOT : ''}</div>`
+      + `<p class="wd-rsrc">${r.src}</p></div>`;
+  }
+  // The next hour minute by minute, from Apple Weather: bar height is intensity (light below the first
+  // line, moderate to the second, heavy above), its strength the chance. Same footprint loading or not.
+  function minuteHTML(m, tx, now) {
+    const head = right => `<div class="wd-tlh"><span>Next hour · minute by minute</span><span>${right}</span></div>`;
+    const ticks = '<div class="wd-nhx" aria-hidden="true"><span>Now</span><span>15 min</span><span>30 min</span><span>45 min</span></div>';
+    if (!m) {
+      const d = nh.key === cond.spot.id ? nh.data : null;
+      const why = nh.key !== cond.spot.id || nh.state === 'loading' ? 'Loading the minute forecast…'
+        : d?.reason === 'not-offered' ? 'No minute forecast for this beach' : 'Minute forecast not available right now';
+      return `<div class="wd-nh">${head('')}<div class="wd-nhc wd-nhc-na"><div class="wd-nhb"></div><span class="wd-nhm">${why}</span></div>${ticks}</div>`;
+    }
+    const bars = minuteBars(m, now).map(b => (b.mm == null ? '<i class="na"></i>'
+      : `<i style="--h:${Math.round(barShare(b.mm) * 100)}%;--o:${(0.35 + 0.65 * Math.max(0, Math.min(1, b.chance ?? 1))).toFixed(2)}"></i>`)).join('');
+    const read = Date.parse(nh.data.readTime);
+    const words = `${tx.head}. ${tx.sub ? tx.sub + '. ' : ''}Minute by minute from Apple Weather.`;
+    return `<div class="wd-nh">${head(Number.isFinite(read) ? `as of ${time(new Date(read))}` : '')}<div class="wd-nhc" role="img" aria-label="${esc(words)}"><div class="wd-nhb">${bars}</div>`
+      + `${tx.kind === 'dry' ? '<span class="wd-nhm">No precipitation expected</span>' : ''}<span class="wd-nhl" aria-hidden="true"><span>heavy</span><span>moderate</span></span></div>${ticks}</div>`;
   }
   // 24 bars, one per hour: the NWS chance of rain (⚡ where thunder is 10 % or more), the highest labelled,
   // and the NWS amount for the 24 hours when it gives one.
@@ -203,6 +278,7 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
 
   function glanceHTML(W) {
     const t = W.temp, sky = W.sky;
+    tempNow = t ? t.v : null;
     const temp = t ? deg(t.v) : '–';
     return `<section class="wd-glance" aria-label="Weather now"><header class="wd-gh"><h3>Weather</h3></header>${alertsHTML()}
       <div class="wd-glance-now"><span class="wd-hi">${wxIcon(sky?.text || null, sky?.night)}</span><b class="wd-temp">${temp}</b><span class="wd-glance-sky">${esc(sky?.text || 'Sky not available')}<small>${W.feels ? `Feels like ${deg(W.feels.v)} ${W.feels.kind === 'calc' ? '(wind chill)' : '(forecast)'}` : ''}</small></span></div>
