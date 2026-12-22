@@ -471,7 +471,7 @@ function fadeIn(...els) {
 function renderConditions(spotSwitch = false) {
   const r = viewOf(state.results[state.spotId]);
   const spot = spotById(state.spotId);
-  { const raw = state.results[state.spotId]; wxDash.render(raw && raw !== 'error' ? raw : null, { error: raw === 'error' }); }
+  { const raw = state.results[state.spotId]; wxDash.render(raw && raw !== 'error' ? raw : null, { error: raw === 'error', spot }); }
   document.body.dataset.state = r === undefined ? 'loading' : r === 'error' ? 'error' : 'ready';
   syncFavorite();
   if (r === undefined || r === 'error') {
