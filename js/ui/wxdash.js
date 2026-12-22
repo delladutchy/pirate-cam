@@ -114,9 +114,9 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     const chance = rain.chance == null ? 0 : Math.max(0, Math.min(100, Math.round(rain.chance)));
     const temp = t ? deg(t.v) : '–';
     return `<section class="wd-glance" aria-label="Weather at a glance">
-      <div class="wd-glance-now"><span class="wd-hi">${wxIcon(sky?.text || null, sky?.night)}</span><b class="wd-temp">${temp}</b><span class="wd-glance-sky">${esc(sky?.text || 'Weather unavailable')}<small>${W.feels ? `Feels like ${deg(W.feels.v)}` : ''}</small></span></div>
+      <div class="wd-glance-now"><span class="wd-hi">${wxIcon(sky?.text || null, sky?.night)}</span><b class="wd-temp">${temp}</b><span class="wd-glance-sky">${esc(sky?.text || 'Weather unavailable')}<small>${W.feels ? `Feels like ${deg(W.feels.v)} ${W.feels.kind === 'calc' ? '(wind chill)' : '(forecast)'}` : ''}</small></span></div>
       <div class="wd-glance-rain"><div class="wd-ring" role="img" aria-label="${rain.chance == null ? 'Rain forecast unavailable' : `Highest rain chance ${chance}% in the next 24 hours`}" style="--chance:${chance}%"><b>${rain.chance == null ? '–' : chance + '%'}</b></div><div><strong>${esc(rain.message)}</strong><small>Peak chance in 24 h · NWS hourly forecast</small></div></div>
-      <p class="wd-glance-source">${t ? `${tag(t)} ${source(t)}` : 'No recent temperature reading'}</p>
+      <p class="wd-glance-source">${t ? `${tag(t)} Temperature · ${source(t)}` : 'No recent temperature reading'}</p>
     </section>`;
   }
 
