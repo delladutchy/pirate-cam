@@ -4,6 +4,8 @@ import { time, hour, compass, ft, esc, SOURCE_TAG, MOON } from './format.js';
 import { sizeWords } from '../engine/surf.js';
 import { setNumbers, cancelNumberTween, rotateTo } from './motion.js';
 import { surfaceQuality, SURFACE } from '../engine/surface.js';
+import { conditionText } from '../engine/weather.js';
+import { wxIcon } from './wxicons.js';
 
 const etDate = d => d.toLocaleDateString('en-US', { timeZone: 'America/New_York' });
 const wk = d => d.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' });
@@ -148,6 +150,36 @@ export function updateScore(el, cond, s, { onBackToNow, label, isNow = s === con
   const hasDir = s.wind && Number.isFinite(s.wind.fromDeg) && s.wind.mph >= 1;
   arrow.style.visibility = hasDir ? 'visible' : 'hidden';
   if (hasDir) rotateTo(arrow, s.wind.fromDeg + 180); // arrow shows where the wind blows
+}
+
+// ---------- conditions now: one compact row under the camera ----------
+// What the live camera shows, in numbers: wind (coloured by how it meets this beach), waves, tide,
+// water and air — always NOW, whatever forecast time PirateCast is showing (it has its own label).
+// The same values the rest of the page uses for Now: the live reading, the tide curve the chart draws,
+// the latest water temperature. Missing stays "–"; still loading shows a quiet placeholder.
+const NB_KEYS = ['Wind', 'Waves', 'Tide', 'Water', 'Air'];
+export function renderNowBar(el, cond, { relation = null, loading = false } = {}) {
+  const cell = (k, v, cls = '') => `<div class="nb-c${cls}"><span class="nb-k">${k === 'Wind' ? '<i class="nb-live" aria-hidden="true"></i>' : ''}${k}</span><span class="nb-v">${v}</span></div>`;
+  if (!cond) {
+    el.innerHTML = loading ? NB_KEYS.map(k => cell(k, '<span class="ps-load nb-load"></span>')).join('') : '<p class="nb-na">Current conditions unavailable</p>';
+    el.setAttribute('aria-label', loading ? 'Conditions now: loading' : 'Conditions now: unavailable');
+    return;
+  }
+  const s = cond.timeline[0], c = cond.current, wait = !!cond._pending?.length;
+  const none = wait ? '<span class="ps-load nb-load"></span>' : '–';
+  const w = s.wind, v = s.waves, tc = cond.tideCurve?.at(cond.now), t = s.tide ? { ...s.tide, ...(tc || {}) } : null;
+  const air = c.air && Number.isFinite(c.air.f) ? c.air.f : s.airF, cw = conditionText(s.sky, s.wx);
+  const wind = w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'Calm' : `${Number.isFinite(w.fromDeg) ? compass(w.fromDeg) + ' ' : ''}${Math.round(w.mph)}<small>mph</small>`) : none;
+  const waves = v && Number.isFinite(v.ft) ? `${v.ft.toFixed(1)}<small>ft</small>${v.periodS ? ` ${Math.round(v.periodS)}<small>s</small>` : ''}` : none;
+  const tide = t && Number.isFinite(t.height) ? `${t.height.toFixed(1)}<small>ft</small> ${t.rising ? '↑' : '↓'}` : none;
+  const water = c.water && Number.isFinite(c.water.f) ? `${Math.round(c.water.f)}°` : none;
+  const airv = Number.isFinite(air) ? `${cw ? wxIcon(cw, s.daylight === false) : ''}${Math.round(air)}°` : none;
+  el.innerHTML = cell('Wind', wind, ` rel-${relation || 'none'}`) + cell('Waves', waves) + cell('Tide', tide) + cell('Water', water) + cell('Air', airv);
+  const words = [w && Number.isFinite(w.mph) ? (w.mph < 1 ? 'wind calm' : `wind ${compass(w.fromDeg)} ${Math.round(w.mph)} mph${relation ? ', ' + LONG_REL[relation] : ''}`) : '',
+    v && Number.isFinite(v.ft) ? `waves ${v.ft.toFixed(1)} feet${v.periodS ? ' at ' + Math.round(v.periodS) + ' seconds' : ''}` : '',
+    t && Number.isFinite(t.height) ? `tide ${t.height.toFixed(1)} feet ${t.rising ? 'rising' : 'falling'}` : '',
+    c.water && Number.isFinite(c.water.f) ? `water ${Math.round(c.water.f)} degrees` : '', Number.isFinite(air) ? `air ${Math.round(air)} degrees${cw ? ', ' + cw : ''}` : ''].filter(Boolean);
+  el.setAttribute('aria-label', `Conditions now: ${words.join('; ') || 'not available'}`);
 }
 
 // ---------- tide: the reading in the tide card's header (follows the selection) ----------

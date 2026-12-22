@@ -14,12 +14,10 @@ export const prefs = {
   get favorite() { return this.favorites[0] || null; },
   get camOnly() { return get('camOnly') === '1'; },
   set camOnly(on) { set('camOnly', on ? '1' : null); },
-  /** PirateCast view: { mode: 'score'|'waves', range: 'day'|'5d' } */
+  /** PirateCast's range: { range: 'day'|'5d' }. (The sport and the graph mode are not kept: every visit
+   *  opens on Skim and PirateCast.) */
   get pirateCast() { try { return JSON.parse(get('pirateCast') || '{}') || {}; } catch { return {}; } },
   set pirateCast(o) { set('pirateCast', JSON.stringify(o)); },
-  /** Which rating the page shows: 'skim' (the Pirate Score, default) | 'body' | 'surf' */
-  get sport() { const v = get('sport'); return v === 'body' || v === 'surf' ? v : 'skim'; },
-  set sport(v) { set('sport', v === 'body' || v === 'surf' ? v : null); },
   get mapMode() { return get('mapMode'); },
   set mapMode(m) { set('mapMode', m); },
   /** Which map shares the map area: 'ocean' (the advanced Ocean map — the default) | 'wind' */

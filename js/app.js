@@ -12,7 +12,7 @@ import { enableResilience, refreshes, degraded } from './data/http.js';
 import { buildConditions } from './engine/conditions.js';
 import { renderMedia, createFullscreen } from './ui/camera.js';
 import { createTideGraph } from './ui/tidegraph.js';
-import { mountScore, updateScore, renderTideSummary, renderDetails, timeLabel } from './ui/conditions.js';
+import { mountScore, updateScore, renderTideSummary, renderDetails, timeLabel, renderNowBar } from './ui/conditions.js';
 import { sampleAt } from './map/model.js';
 import { createDayGraph, band } from './ui/daygraph.js';
 import { createTimeDock } from './ui/timedock.js';
@@ -21,7 +21,9 @@ import { windRelation } from './engine/score.js';
 import { skimRangeFor, snapToSkim } from './engine/skim.js';
 import { spotOutlook, spotDayBest } from './engine/week.js';
 import { createDayCards, windowText } from './ui/week.js';
-import { renderSel, renderDir, renderSportSel } from './ui/forecastbar.js';
+import { renderSel, renderDir, renderSportMenu } from './ui/forecastbar.js';
+import { hourlyWeather } from './engine/wxdetail.js';
+import { hourlyHTML } from './ui/wxdetail.js';
 import { createOceanPanel } from './ui/oceanmetrics.js';
 import { resolveSelection } from './engine/timeline.js';
 import { recommendFor } from './engine/recommend.js';
@@ -53,8 +55,11 @@ enableResilience();
 // the next day's best time so PirateCast, the dock and the score card all show the same day.
 // hidden calibration panel (?calibrate) — loaded only on request, never for normal visitors
 const calib = new URLSearchParams(location.search).has('calibrate') ? import('./ui/calibrate.js').then(m => m.mountCalibrate(document.querySelector('#score'))) : null;
-const state = { sport: ['skim', 'body', 'surf'].includes(prefs.sport) ? prefs.sport : 'skim', spotId: null, cam: null, results: {}, selT: null, explicitNow: false, view: 'forecast',
-  graph: { mode: prefs.pirateCast.mode === 'score' ? 'score' : 'waves', range: prefs.pirateCast.range === 'day' ? 'day' : '5d' }, r5: 0 }; // results[spotId] = conditions | 'error'
+// Every visit opens on Skim and on PirateCast (not Waves), with PirateCast compact (score, best time, day
+// cards and the hourly weather; the graph and the tide behind "Graph & tide"). The sport and the graph can
+// be changed during the visit; only the Today / Week range is remembered.
+const state = { sport: 'skim', spotId: null, cam: null, results: {}, selT: null, explicitNow: false, view: 'forecast',
+  graph: { mode: 'score', range: prefs.pirateCast.range === 'day' ? 'day' : '5d' }, pcOpen: false, wxOpen: false, r5: 0 }; // results[spotId] = conditions | 'error'
 
 // ---------- routing ----------
 const VIEWS = { '#favorites': 'favorites', '#shop': 'shop' };
@@ -142,8 +147,8 @@ function renderAngles() {
 $('#angles').addEventListener('click', e => { const b = e.target.closest('[data-cam]'); if (b) select(state.spotId, b.dataset.cam); });
 
 // ---------- beach selector: every beach's score at the ONE selected time ----------
-// Now → current scores; a forecast time → each beach's score at that time. The small label at the
-// start of the row says which ("Now" / "Wed 10:15 AM"); tapping it returns to Now.
+// Now → current scores; a forecast time → each beach's score at that time. The time they are for is
+// PirateCast's label (with its Now button); the row itself carries no second time label.
 function chipHTML(s) {
   const r = viewOf(state.results[s.id]);
   let val = `<span class="sv muted">${r === undefined ? '' : '–'}</span>`;
@@ -160,18 +165,11 @@ function renderSpotNav() {
   renderWeek();
   if (state.view === 'favorites') renderFavorites();
 }
-/** Refresh the chips' scores and the time label for the selected time (cheap: no rebuild). */
+/** Refresh the chips' scores for the selected time (cheap: no rebuild). */
 function syncChips() {
   for (const b of document.querySelectorAll('#spots .spot')) { const h = chipHTML(spotById(b.dataset.spot)), v = b.querySelector('.sv'); if (v && v.outerHTML !== h) v.outerHTML = h; }
-  const r = current(), w = $('#spotsWhen');
-  const txt = state.selT && r ? timeLabel(state.selT, r) : 'Now';
-  if (w.textContent !== txt) w.textContent = txt;
-  w.classList.toggle('future', !!state.selT);
-  w.disabled = !state.selT;
-  w.setAttribute('aria-label', state.selT ? `Scores for ${txt} — tap for now` : 'Scores now');
 }
 $('#spots').addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (b) select(b.dataset.spot); });
-$('#spotsWhen').addEventListener('click', () => setTime(null, { from: 'now' }));
 
 // ---------- conditions ----------
 const loading = new Map();   // one load per beach at a time
@@ -241,13 +239,20 @@ function viewOf(r) {
 const viewResults = () => Object.fromEntries(Object.entries(state.results).map(([id, r]) => [id, viewOf(r)]));
 function renderSportBar() {
   const r = state.results[state.spotId], ok = r && r !== 'error';
-  renderSportSel($('#sportSel'), ok ? sampleAt(r.timeline, state.selT) : null, state.sport);
+  renderSportMenu($('#sportBtn'), $('#sportMenu'), ok ? sampleAt(r.timeline, state.selT) : null, state.sport);
 }
-$('#sportSel').addEventListener('click', e => {
-  const b = e.target.closest('[data-sport]'); if (!b || b.dataset.sport === state.sport) return;
-  state.sport = prefs.sport = b.dataset.sport;
+// the compact sport dropdown at the start of the beach row (for this visit only: every visit opens on Skim)
+function sportMenu(open) { $('#sportMenu').hidden = !open; $('#sportBtn').setAttribute('aria-expanded', String(open)); }
+$('#sportBtn').addEventListener('click', () => sportMenu($('#sportMenu').hidden));
+$('#sportMenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-sport]'); if (!b) return;
+  sportMenu(false);
+  if (b.dataset.sport === state.sport) return;
+  state.sport = b.dataset.sport;
   lastDayKey = ''; renderSpotNav(); renderConditions();
 });
+document.addEventListener('pointerdown', e => { if (!$('#sportMenu').hidden && !e.target.closest('#sportPick')) sportMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sportMenu').hidden) { sportMenu(false); $('#sportBtn').focus(); } });
 
 /** Days + each day's skim window and DAY'S BEST, computed once per loaded result. The same
  *  spotDayBest feeds the weekly outlook, so a weekly tap lands exactly on PirateCast's BEST.
@@ -288,7 +293,7 @@ function autoTime(r) {
 /** What PirateCast and the dock span: the selected day, or 5 days that include it (the 5-day
  *  window only moves when the selection leaves it). */
 function graphRange(r, day) {
-  if (state.graph.range !== '5d') return day.view;
+  if (state.graph.range !== '5d' || !state.pcOpen) return day.view; // compact: the viewed day, hour by hour
   const days = dayInfo(r), n = Math.min(5, days.length);
   let k = state.r5;
   if (day.index < k || day.index > k + n - 1) k = Math.max(0, Math.min(day.index, days.length - n));
@@ -305,10 +310,55 @@ document.querySelector('.pc-ctl').addEventListener('click', e => {
   const b = e.target.closest('[data-pc]'); if (!b) return;
   const [k, v] = b.dataset.pc.split(':');
   if (state.graph[k] === v) return;
-  state.graph[k] = v; prefs.pirateCast = state.graph;
+  state.graph[k] = v; prefs.pirateCast = { range: state.graph.range };
   syncPcControls(); lastDayKey = ''; setTime(state.selT, { from: 'view' });
 });
 $('#pcNow').addEventListener('click', () => setTime(null, { from: 'now' }));
+// "Graph & tide": the graph (PirateCast first), its controls, the wind and wave cards and the tide chart.
+// They are drawn while hidden too; the tide chart, which measures its own width, is redrawn on opening.
+function setPcOpen(open) {
+  state.pcOpen = open;
+  $('#piratecastPanel').classList.toggle('pc-closed', !open);
+  $('#graphBtn').setAttribute('aria-expanded', String(open));
+  $('#graphBtn .pt-l').textContent = open ? 'Hide graph' : 'Graph & tide';
+  const r = current();
+  if (r) { lastDayKey = ''; setTime(state.selT, { from: 'view' }); tideGraph.render(r, state.selT || r.now, { force: true }); }
+  timeDock.refresh();
+}
+$('#graphBtn').addEventListener('click', () => setPcOpen(!state.pcOpen));
+// The hourly weather under the graph: tap the row (or "Hourly weather") for the hour-by-hour forecast of
+// the day being viewed. A cell also selects its hour, as before.
+let wxKey = '';
+function renderWxDetail() {
+  const box = $('#wxHourly'); if (!state.wxOpen) return;
+  const r = current(), raw = state.results[state.spotId];
+  if (!r || !raw || raw === 'error') { box.innerHTML = '<p class="wxd-none">Loading the forecast…</p>'; wxKey = ''; return; }
+  const day = viewDay(r, state.selT);
+  const key = [r.spot.id, day.index, +r.now, raw.timeline.length].join('|');
+  if (key !== wxKey) {
+    wxKey = key;
+    const title = day.index === 0 ? 'Today' : day.long === 'Tomorrow' ? 'Tomorrow' : day.start.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'short', day: 'numeric' });
+    box.innerHTML = hourlyHTML(hourlyWeather(raw.timeline, +day.view.start, +day.end), { selT: state.selT, dayTitle: title });
+  }
+  // highlight the hour being viewed (no rebuild)
+  const rows = [...box.querySelectorAll('.wxd-r')], t = state.selT ? +state.selT : null;
+  let on = rows.findIndex(b => b.hasAttribute('data-now'));
+  if (t != null) { on = -1; rows.forEach((b, i) => { if (+b.dataset.t <= t + 60e3) on = i; }); }
+  rows.forEach((b, i) => { b.classList.toggle('on', i === on); b.setAttribute('aria-pressed', String(i === on)); });
+}
+function setWxOpen(open) {
+  state.wxOpen = open;
+  $('#wxHourly').hidden = !open;
+  $('#wxBtn').setAttribute('aria-expanded', String(open));
+  $('#piratecastPanel').classList.toggle('wxd-open', open);
+  wxKey = ''; renderWxDetail();
+}
+$('#wxBtn').addEventListener('click', () => setWxOpen(!state.wxOpen));
+$('#dayGraph').addEventListener('click', e => { if (e.target.closest('.dg-wx') && !state.wxOpen) setWxOpen(true); });
+$('#wxHourly').addEventListener('click', e => {
+  const b = e.target.closest('.wxd-r'); if (!b) return;
+  if (b.hasAttribute('data-now')) setTime(null, { from: 'now' }); else setTime(new Date(+b.dataset.t), { from: 'graph' });
+});
 // the viewed day's best session (the day cards no longer print it): tap to go there
 $('#pcSel').addEventListener('click', e => {
   const more = e.target.closest('.ps-more');
@@ -360,6 +410,7 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   const key = [r.spot.id, state.graph.range === '5d' ? '5d' : day.index, +range.start, +range.end, state.graph.mode, +r.now].join('|');
   if (key !== lastDayKey) { lastDayKey = key; dayGraph.render(r, day, t, range, { mode: state.graph.mode, days: dayInfo(r) }); timeDock.render(r, day, t, range); }
   else { dayGraph.place(t, dragging, day); timeDock.place(t, dragging, day); }
+  renderWxDetail();
   const dl = $('#dayLabel');
   dl.innerHTML = t ? esc(label) : '<i class="pc-live" aria-hidden="true"></i>Live now';
   dl.classList.toggle('is-live', !t);
@@ -410,7 +461,7 @@ function pickWeekDay(i) {
 }
 
 // Ocean Metrics: no time control of its own — chart taps report to the shared time like the other graphs
-const oceanPanel = createOceanPanel($('#oceanMetrics'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }) });
+const oceanPanel = createOceanPanel($('#oceanMetrics'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }), weatherEl: $('#weatherPanel') });
 const tideGraph = createTideGraph($('#tideGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }) });
 const oceanMap = createOceanMap($('#oceanPanel'), { onSelectSpot: id => select(id) });
 const windMap = createWindMap($('#oceanPanel .wm-box'), { onSelectSpot: id => select(id), loadLeaflet });
@@ -432,7 +483,7 @@ const timeDock = createTimeDock($('#timedock'), {
   zone: { top: $('#piratecastPanel'), bottom: $('#oceanPanel .om-wrap'), avoid: $('#oceanPanel .om-wrap') }, // never over the map: it has its own controls
   enabled: () => state.view === 'forecast',
   // never over a graph or PirateCast's readouts (the map has its own rule: zone.avoid)
-  graphs: [() => $('#dayGraph svg.daygraph'), () => $('#tideGraph .tg-view'), () => $('#pcSel'), () => $('#pcDir')],
+  graphs: [() => $('#dayGraph svg.daygraph'), () => $('#tideGraph .tg-view'), () => $('#pcSel'), () => $('#pcDir'), () => (state.wxOpen ? $('#wxHourly') : null)], // nor over the open hourly weather
 });
 
 function updateMap() {
@@ -449,9 +500,16 @@ function fadeIn(...els) {
   for (const el of els) { el.classList.remove('fadein'); void el.offsetWidth; el.classList.add('fadein'); }
 }
 
+function renderNow() {
+  const raw = state.results[state.spotId];
+  if (raw === undefined || raw === 'error') return renderNowBar($('#nowBar'), null, { loading: raw === undefined });
+  const w = raw.timeline[0].wind;
+  renderNowBar($('#nowBar'), raw, { relation: windRelation(raw.spot.profile.shoreFacingDeg, w) });
+}
 function renderConditions(spotSwitch = false) {
   const r = viewOf(state.results[state.spotId]);
   const spot = spotById(state.spotId);
+  renderNow();
   document.body.dataset.state = r === undefined ? 'loading' : r === 'error' ? 'error' : 'ready';
   syncFavorite();
   if (r === undefined || r === 'error') {

@@ -736,16 +736,12 @@ main>.spotbar{order:-3}
 .navstar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .navstar[aria-current] svg{fill:var(--accent);stroke:var(--accent)}
 header.top{margin-bottom:8px}
-/* beach selector: a little more compact; the label at the start says which time the scores are for */
+/* beach selector: a little more compact */
 .spotbar{display:flex;align-items:center;gap:6px;min-width:0}
 .spots{flex:1;min-width:0;gap:6px;padding:2px 0 2px}
 .spot{padding:6px 11px 6px;min-width:80px;min-height:42px;border-radius:9px}
 .spot .sn{font-size:17px}
 .spot .sv{font-size:11.5px;min-height:14px}
-.spots-when{appearance:none;flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:650;letter-spacing:.5px;text-transform:uppercase;padding:0 2px;min-height:42px;max-width:64px;line-height:1.15;text-align:left;cursor:default;font-variant-numeric:tabular-nums}
-.spots-when.future{color:var(--accent);cursor:pointer;text-transform:none;font-size:11.5px;letter-spacing:0}
-.spots-when:not(.future){display:none} /* no "Now" label beside the beaches; a picked future time still shows (tap → now) */
-.spots-when.future::after{content:" ↺";color:var(--muted)}
 /* camera right under the beaches */
 .layout{margin-top:8px}
 @media(min-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.camcol{margin:0 auto;width:100%}}
@@ -1132,16 +1128,6 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 #oceanPanel+#metricsPanel{margin-top:4px;padding-top:0;border-top:0}
 
 /* ===== interface refinement (Dec 2026): fewer boxes, typography for hierarchy ===== */
-/* sport control under the beaches (iOS-style segmented control, each rating at the selected time) */
-.sportbar{display:flex;justify-content:center;margin:6px 0 0}
-.sportsel{display:flex;width:100%;max-width:420px;border:0;background:var(--panel2);border-radius:9px;padding:2px;gap:0}
-.sportsel button{flex:1 1 0;height:30px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:5px;position:relative;padding:0 6px}
-.sportsel button[aria-pressed=true]{background:#3a434d;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.35)}
-.sportsel button b{font-weight:650;font-variant-numeric:tabular-nums}
-.sportsel b.tone-firing{color:var(--firing)}.sportsel b.tone-great{color:var(--great)}.sportsel b.tone-good{color:var(--good)}.sportsel b.tone-ok{color:var(--ok)}.sportsel b.tone-maybe{color:var(--maybe)}.sportsel b.tone-poor{color:var(--muted)}
-.sp-best{position:absolute;top:4px;right:6px;width:5px;height:5px;border-radius:50%;background:var(--sg)}
-.sportsel:empty{display:none}
-body[data-view=favorites] .sportbar,body[data-view=shop] .sportbar{display:none}
 
 /* the camera runs down to PirateCast's divider */
 .layout+.panel.forecast{margin-top:0}
@@ -1253,7 +1239,6 @@ body[data-view=favorites] .sportbar,body[data-view=shop] .sportbar{display:none}
 /* Ocean Metrics: fixed text lines so dragging never changes card heights */
 .omx-v .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* stable heights while the time changes (measured: these were the only blocks that moved) */
-.spots-when{height:42px;overflow:hidden}
 .omx-leg{min-height:15px}
 .omx-leg:empty{display:flex;visibility:hidden}
 .omx-swb{min-height:148px}
@@ -1262,7 +1247,7 @@ body[data-view=favorites] .sportbar,body[data-view=shop] .sportbar{display:none}
 
 /* first load: PirateCast is laid out at its final size with quiet placeholders (no shift when data lands) */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.pd-skel{pointer-events:none;height:105px;width:92px}
+.pd-skel{pointer-events:none;height:62px;width:104px}
 body[data-state=loading] #dayGraph{height:228px}
 body[data-state=loading] #pcDir{display:grid;min-height:84px}
 body[data-state=loading] #pcDir::before,body[data-state=loading] #pcDir::after{content:"";background:var(--o-card);border-radius:14px}
@@ -1289,8 +1274,100 @@ body[data-state=loading] .forecast .pc-ctl,body[data-state=loading] #score{visib
 /* hover (mouse only): quiet, consistent feedback on everything tappable — never on touch */
 @media (hover:hover){
   .pd-day:not(.none):not(.on):hover{background:var(--o-card2)}
-  .forecast .pc-ctl .seg button[aria-pressed=false]:hover,.sportsel button[aria-pressed=false]:hover,.mapsel button[aria-pressed=false]:hover,.omx-seg button[aria-pressed=false]:hover{color:var(--text)}
+  .forecast .pc-ctl .seg button[aria-pressed=false]:hover,.mapsel button[aria-pressed=false]:hover,.omx-seg button[aria-pressed=false]:hover{color:var(--text)}
   .ps-best:hover{background:#222b35}
   .pc-main .wxc:hover b{color:var(--accent)}
   .pc-now:hover{border-color:var(--muted)}
 }
+
+/* ===== mobile layout (Dec 2026) =====
+   camera → conditions now → PirateCast (compact) → Ocean Metrics → map → Weather.
+   The sport is a compact dropdown at the start of the beach row; no time label beside the beaches
+   (PirateCast's label and Now button say which time the scores are for). */
+.spotbar{position:relative;z-index:40}
+.sportpick{position:relative;flex:0 0 auto}
+.sport-btn{appearance:none;display:inline-flex;align-items:center;gap:3px;height:42px;padding:0 7px 0 10px;border:1px solid var(--line);border-radius:9px;background:none;color:var(--text);font:inherit;font-size:13.5px;font-weight:650;cursor:pointer;white-space:nowrap}
+.sport-btn svg,.pc-tog svg,.omx-wxmore svg{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.sport-btn svg{stroke:var(--muted)}
+.sport-btn[aria-expanded=true]{background:var(--panel2)}
+.sport-btn[aria-expanded=true] svg,.pc-tog[aria-expanded=true] svg,.omx-wxmore[aria-expanded=true] svg{transform:rotate(180deg)}
+.sport-menu{position:absolute;left:0;top:calc(100% + 6px);min-width:220px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#151b21;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+.sport-menu[hidden]{display:none}
+.sport-menu button{appearance:none;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.sport-menu button[aria-checked=true]{background:var(--panel2);color:var(--text)}
+.sm-n{flex:1}
+.sm-best{white-space:nowrap;font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--sg)}
+.sport-menu b{min-width:30px;text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.sport-menu b.tone-firing{color:var(--firing)}.sport-menu b.tone-great{color:var(--great)}.sport-menu b.tone-good{color:var(--good)}.sport-menu b.tone-ok{color:var(--ok)}.sport-menu b.tone-maybe{color:var(--maybe)}.sport-menu b.tone-poor{color:var(--muted)}
+.sport-menu b.sm-na{color:var(--faint)}
+
+/* conditions now: one compact row right under the camera (always Now, like the camera) */
+.nowbar{display:grid;grid-template-columns:1.3fr 1.25fr 1.05fr .8fr .9fr;gap:4px;margin:8px 0 0;padding:8px 10px 9px;border-radius:12px;background:var(--panel);min-height:52px;box-sizing:border-box}
+.nb-c{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nb-k{display:flex;align-items:center;gap:4px;font-size:9.5px;font-weight:650;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.nb-live{width:5px;height:5px;border-radius:50%;background:var(--sg);box-shadow:0 0 0 2px rgba(111,207,151,.2)}
+.nb-v{display:flex;align-items:center;gap:2px;font-size:14px;font-weight:650;color:var(--text);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.nb-v small{font-size:10px;font-weight:500;color:var(--muted);margin:0 1px}
+.nb-v .wxi{width:14px;height:14px;flex:none;color:var(--muted);margin-right:3px}
+.nb-c.rel-offshore .nb-v{color:var(--sg)}.nb-c.rel-onshore .nb-v{color:var(--sr)}.nb-c.rel-cross-shore .nb-v{color:var(--sa)}
+.nb-load{width:46px;height:15px}
+.nb-na{grid-column:1/-1;align-self:center;margin:0;font-size:12.5px;color:var(--muted)}
+@media(max-width:360px){.nowbar{padding:8px 8px 9px;gap:3px}.nb-v{font-size:13px}}
+
+/* PirateCast, compact by default: score + best time, the day cards and the hourly weather row.
+   "Graph & tide" opens the graph (PirateCast first), its controls, the wind and wave cards and the tide chart. */
+.forecast.pc-closed .pc-graphpart,.forecast.pc-closed svg.daygraph,.forecast.pc-closed .pc-graphs{display:none}
+.pc-foot{display:flex;justify-content:space-between;gap:8px;margin:0;border-top:1px solid #1a2128}
+.pc-tog{appearance:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 2px;border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+body[data-state=loading] .pc-closed #dayGraph{height:56px}
+/* day cards: shorter — the day on top, its best score beside the waves and wind at that time */
+.pd-row{margin-bottom:8px}
+.pd-day{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:start;column-gap:9px;row-gap:0;padding:6px 10px 7px;min-width:0}
+.pd-day .pd-dn{grid-column:1/-1;margin-bottom:1px}
+.pd-day .pd-sc{grid-column:1;grid-row:2 / span 2;font-size:21px;margin:0}
+.pd-day .pd-ln{grid-column:2;font-size:11.5px;line-height:15px}
+@media (min-width:700px){.pd-day{min-width:116px}}
+
+/* weather details: hour by hour under PirateCast, day by day in the Weather card */
+.wx-detail{margin:2px 0 4px}
+.wx-detail[hidden]{display:none}
+.wxd-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:8px 2px 6px;font-size:13.5px;font-weight:650;color:var(--o-tx)}
+.wxd-title span{font-size:11px;font-weight:500;color:var(--o-3)}
+.wxd-head,.wxd-r,.wxd-d{display:grid;grid-template-columns:44px minmax(18px,1fr) 38px 46px 66px 40px;align-items:center;column-gap:6px}
+.wxd-dhead,.wxd-d{grid-template-columns:44px minmax(18px,1fr) 60px 46px 66px 40px}
+.wxd-head{padding:0 6px 4px;font-size:9.5px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:var(--o-3)}
+.wxd-head i{font-style:normal;font-weight:500;text-transform:none;letter-spacing:0}
+.wxd-head span:nth-child(n+3){text-align:right}
+.wxd-rows{display:flex;flex-direction:column}
+.wxd-r,.wxd-d{width:100%;min-height:34px;padding:0 6px;border-top:1px solid var(--o-line);color:var(--o-tx);font-size:13.5px;font-variant-numeric:tabular-nums;box-sizing:border-box}
+.wxd-r{appearance:none;border-left:0;border-right:0;border-bottom:0;background:none;font-family:inherit;text-align:left;cursor:pointer;border-radius:0}
+.wxd-r.nt{background:var(--o-night)}
+.wxd-r.on{background:rgba(120,180,255,.12);box-shadow:inset 3px 0 0 var(--accent)}
+.wxd-d{min-height:40px}
+.wxd-t{font-weight:600;white-space:nowrap}
+.wxd-c{display:flex;align-items:center;gap:6px;min-width:0;color:var(--o-2)}
+.wxd-c .wxi{width:16px;height:16px;flex:none}
+.wxd-c .wxi-sunny,.wxd-c .wxi-clear{color:#f2c94c}
+.wxd-cw{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxd-n{text-align:right;white-space:nowrap}
+.wxd-p{color:#9cc0da}.wxd-p.wet{color:#6cb8ff;font-weight:650}
+.wxd-th{font-style:normal;margin-left:2px}
+.wxd-g{color:var(--o-2)}
+.wxd-hl i{font-style:normal;color:var(--o-3);margin-left:5px}
+.wxd-d .wxd-p{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.wxd-d .wxd-p small{font-size:10px;font-weight:500;color:var(--o-3)}
+.wxd-src{margin:6px 2px 0;font-size:10.5px;line-height:1.35;color:var(--o-3)}
+.wxd-none{margin:8px 2px;font-size:12.5px;color:var(--o-2)}
+@media(max-width:420px){.wxd-cw{display:none}}
+@media(hover:hover){.wxd-r:hover{background:rgba(255,255,255,.04)}.pc-tog:hover,.omx-wxmore:hover{text-decoration:underline;text-underline-offset:3px}}
+/* the Weather card (its own section near the bottom): tap its row or "Daily forecast" */
+.panel.omx-wxpanel{margin-top:10px;padding-top:0;border-top:0}
+.omx-wxpanel .omx-wxc{margin-top:0}
+.omx-wxmore{appearance:none;display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:4px 0;border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.omx-wx{cursor:pointer;border-radius:10px}
+.omx-wx:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+.omx-wxd{margin-top:8px}
+
+/* Ocean Metrics now sits between PirateCast and the map */
+#piratecastPanel+#metricsPanel{margin-top:14px}
+#metricsPanel+#oceanPanel{margin-top:12px;padding-top:10px}
