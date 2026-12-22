@@ -2,7 +2,7 @@
 // from the current hour): one continuous line through day and night. Night (outside 1 h before
 // sunrise → 1 h after sunset) keeps its real score, drawn muted on a darker ground with a small
 // moon; sunrise and sunset are marked. Only genuinely missing forecast data leaves a gap, marked
-// "No data". A draggable marker and a slim time-aligned weather row underneath. Holds no selection
+// "No data". A draggable marker and (optionally) a slim time-aligned weather row underneath. Holds no selection
 // of its own: it draws the app's shared selected time and reports picks.
 // - Color follows the existing score labels: ≥ 7 (GOOD and above) green, 5–6.9 (MAYBE/DECENT)
 //   amber, < 5 (POOR) muted red.
@@ -185,10 +185,11 @@ export function createDayGraph(el, { onPick }) {
     if (nowMs >= t0 && nowMs <= t1) svg += `<line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="${top}" y2="${base}" class="dg-now"/>`; // the dashed line and the shaded past say "now"; no label
     svg += `<g class="dg-marker"><line y1="${top}" y2="${base}"/><g class="dg-dot"><circle r="6"/></g></g></svg>`;
 
-    // time-aligned weather row (NWS forecast for this spot's grid cell)
-    const wx = weatherHours(t0, t1, W - padL - padR, t => !!weatherAt(cond.timeline, t)).map(t => weatherAt(cond.timeline, t)).filter(Boolean);
+    // time-aligned weather row (NWS forecast for this spot's grid cell) — left out with { weather: false }
+    // when the page shows the weather once, in its own section
+    const wx = opts.weather === false ? [] : weatherHours(t0, t1, W - padL - padR, t => !!weatherAt(cond.timeline, t)).map(t => weatherAt(cond.timeline, t)).filter(Boolean);
     const any = wx.some(x => x.temp != null || x.cond);
-    const row = !any ? '<div class="dg-wx none">Weather forecast not available for these hours</div>'
+    const row = opts.weather === false ? '' : !any ? '<div class="dg-wx none">Weather forecast not available for these hours</div>'
       : `<div class="dg-wx" aria-label="Weather by hour"><span class="wx-k" aria-hidden="true">Weather</span>${wx.map(x => {
         const pct = X(x.t.getTime()) / W * 100;
         const pop = x.pop != null && x.pop >= 10 ? `${x.pop}%` : '';

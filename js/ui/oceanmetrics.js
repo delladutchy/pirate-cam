@@ -14,11 +14,9 @@ import { systemsAt, colorMeasured } from '../engine/swelltrack.js';
 import { directionalSpectrum, simulateSets } from '../engine/dirspec.js';
 import { buoyDetail } from '../data/noaa.js';
 import { daylightRanges } from '../engine/sun.js';
-import { conditionText } from '../engine/weather.js';
 import { BUOYS } from '../config/buoys.js';
 import { BASE } from '../map/provider.js';
 import { OCEAN_METRICS_CONFIG as CFG } from '../config/oceanmetrics.js';
-import { wxIcon } from './wxicons.js';
 import { compass, esc, time } from './format.js';
 
 const FT = 3.28084, HOUR = 3600e3, MIN = 60e3;
@@ -281,20 +279,15 @@ ${deepEl ? '' : DEEP}`;
     const dash = (k, icon, sub = '', cls = '') => tile(k, icon, '–', '', sub, `omx-na ${cls}`);
     const sst = m.sst, L = m.waterLevel, P = m.pressure, S = m.surface;
     const lastWater = r.current?.water, lastP = r.pressure;
-    const sNow = r.timeline?.find(x => +x.t >= tt - 30 * MIN) || r.timeline?.[0];
-    const air = isNow ? r.current?.air : (sNow && finite(sNow.airF) ? { f: sNow.airF, source: 'fcst' } : null);
     const ICON = {
       water: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6.5c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.3 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.3 1.3M1.5 10.5c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.3 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.3 1.3"/></svg>',
       level: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9M5 5l3-3 3 3M2 13.5h12"/></svg>',
       press: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 8.5l2.6-2.4"/></svg>',
       surf: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 10c2.2 0 2.2-2 4.3-2s2.2 2 4.4 2 2.2-2 4.3-2"/></svg>',
     };
-    const wxText = sNow ? conditionText(sNow.sky, sNow.wx) : null, night = sNow?.daylight === false;
-    ICON.air = '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.6V3a1.5 1.5 0 0 1 3 0v6.6a3 3 0 1 1-3 0Z"/></svg>';
     $k('cond').innerHTML = [
       sst && !sst.liveOnly ? tile('Water temp', ICON.water, String(sst.f), '°F', sst.trend && Math.abs(sst.trend.dF) >= 0.1 ? `${sst.trend.dF > 0 ? '+' : '−'}${Math.abs(sst.trend.dF).toFixed(1)}° in ${sst.trend.hours} h` : 'buoy', 'omx-big')
         : lastWater && finite(lastWater.f) ? tile('Water temp', ICON.water, String(Math.round(lastWater.f)), '°F', lastWater.t ? `latest · ${esc(shortTime(new Date(lastWater.t)))}` : 'latest reading', 'omx-big') : dash('Water temp', ICON.water, '', 'omx-big'),
-      air && finite(air.f) ? tile('Air', wxText ? wxIcon(wxText, night) : ICON.air, String(Math.round(air.f)), '°F', air.source === 'obs' ? 'observed' : esc(wxText || 'forecast'), 'omx-big') : dash('Air', ICON.air, '', 'omx-big'),
       S ? tile('Surface', ICON.surf, esc(S.label), '', '', `sf-${S.cls}`) : dash('Surface', ICON.surf),
       L && finite(L.ft) ? tile('Water level', ICON.level, `${L.source === 'obs' ? '' : '<span class="omx-est" title="Estimated — no recent gauge reading">≈</span>'}${L.ft >= 0 ? '+' : '−'}${Math.abs(L.ft).toFixed(1)}`, 'ft', 'vs tide') : dash('Water level', ICON.level),
       P && finite(P.hPa) ? tile('Pressure', ICON.press, P.hPa.toFixed(0), 'hPa', String(P.trend || 'steady').replace('-', ' '))

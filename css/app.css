@@ -716,12 +716,6 @@ header.top{margin-bottom:8px}
 .fav[aria-pressed=true]{color:var(--accent)}
 .fav[aria-pressed=true] svg{fill:var(--accent)}
 .fav+.camonly-btn{margin-left:4px}
-/* the card that used to sit above the camera now lives in PirateCast as its Details */
-/* (scoped by id: the score code rewrites this element's classes) */
-#piratecastPanel #score{background:none;border:0;border-radius:0;padding:0;margin-top:2px}
-#piratecastPanel #score .sc-top,#piratecastPanel #score .facts{display:none}
-#piratecastPanel #score .why summary{padding:6px 0 4px;font-size:12.5px;color:var(--accent)}
-#piratecastPanel #score>.na{font-size:12.5px;margin:6px 0}
 .pc-when{display:inline-flex;align-items:center;gap:8px}
 .pc-now{appearance:none;border:1px solid var(--line);background:none;color:var(--accent);border-radius:999px;height:26px;padding:0 10px;font-size:10.5px;font-weight:650;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
 .pc-now[hidden]{display:none}
@@ -766,8 +760,6 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 .fs-bar button{appearance:none;border:0;background:none;color:#fff;width:36px;height:36px;border-radius:999px;font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .fs-bar .fs-exit{font-size:15px;margin-left:4px;background:rgba(255,255,255,.12)}
 .fs-name{font-size:13px;font-weight:600;color:#fff;white-space:nowrap;padding:0 4px;max-width:58vw;overflow:hidden;text-overflow:ellipsis}
-#piratecastPanel #score{margin-top:0}
-#piratecastPanel #score .why summary{padding:4px 0 2px}
 .forecast .pc-tide{margin-top:2px}
 .panel.oceanmap{margin-top:6px;padding-top:6px}
 .oceanmap .omhead{margin-bottom:4px}
@@ -1085,7 +1077,6 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 /* ===== interface refinement (Dec 2026): fewer boxes, typography for hierarchy ===== */
 
 /* the camera runs down to PirateCast's divider */
-.layout+.panel.forecast{margin-top:0}
 @media (max-width:650px){.layout{margin-bottom:0}}
 
 /* ===== PirateCast in the Ocean Metrics design language (Dec 2026): the same rounded cards, card
@@ -1176,20 +1167,6 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 .tg-hl text{font-size:10px;fill:var(--o-2,#b9c2ca);stroke:var(--o-card,#12181e)}
 .tg-hl .tg-hk{fill:var(--o-tx,#f3f5f7);font-weight:700}
 
-/* Score details: no box of its own — a small arrow beside the rating opens it inside the chart card */
-#piratecastPanel #score{margin:0}
-#piratecastPanel #score>.na{display:none}
-#piratecastPanel #score .why>summary{display:none}
-#piratecastPanel #score .why{color:var(--o-tx)}
-#piratecastPanel #score .why[open]{padding:2px 4px 6px}
-.ps-more{appearance:none;border:0;background:none;padding:0;margin:0 0 0 -2px;width:28px;height:28px;display:inline-grid;place-items:center;color:var(--o-3);cursor:pointer;border-radius:50%;align-self:center;flex:none;-webkit-tap-highlight-color:transparent}
-.ps-more svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
-.ps-more[aria-expanded=true] svg{transform:rotate(180deg)}
-@media (hover:hover){.ps-more:hover{color:var(--o-tx);background:rgba(255,255,255,.06)}}
-/* PirateCast legends live with Score details */
-#pcMore{display:none}
-#piratecastPanel:has(.why[open]) #pcMore{display:block;margin:0 4px 10px;padding-bottom:10px;border-bottom:1px solid var(--o-line)}
-
 .omx-est{color:var(--o-3);font-weight:400;margin-right:1px;cursor:help}
 /* Ocean Metrics: fixed text lines so dragging never changes card heights */
 .omx-v .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1255,74 +1232,8 @@ body[data-state=loading] .forecast .pc-ctl,body[data-state=loading] #score{visib
 .sport-menu b.tone-firing{color:var(--firing)}.sport-menu b.tone-great{color:var(--great)}.sport-menu b.tone-good{color:var(--good)}.sport-menu b.tone-ok{color:var(--ok)}.sport-menu b.tone-maybe{color:var(--maybe)}.sport-menu b.tone-poor{color:var(--muted)}
 .sport-menu b.sm-na{color:var(--faint)}
 
-/* conditions now: one compact row right under the camera (always Now, like the camera) */
-.nowbar{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:4px;margin:8px 0 0;padding:8px 10px 9px;border-radius:12px;background:var(--panel);min-height:52px;box-sizing:border-box}
-.nb-c{display:flex;flex-direction:column;gap:2px;min-width:0}
-.nb-k{display:flex;align-items:center;gap:4px;font-size:9.5px;font-weight:650;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);white-space:nowrap}
-.nb-live{width:5px;height:5px;border-radius:50%;background:var(--sg);box-shadow:0 0 0 2px rgba(111,207,151,.2)}
-.nb-v{display:flex;align-items:center;gap:2px;font-size:14px;font-weight:650;color:var(--text);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
-.nb-v small{font-size:10px;font-weight:500;color:var(--muted);margin:0 1px}
-.nb-v .wxi{width:14px;height:14px;flex:none;color:var(--muted);margin-right:3px}
-.nb-c.rel-offshore .nb-v{color:var(--sg)}.nb-c.rel-onshore .nb-v{color:var(--sr)}.nb-c.rel-cross-shore .nb-v{color:var(--sa)}
-.nb-load{width:46px;height:15px}
-.nb-na{grid-column:1/-1;align-self:center;margin:0;font-size:12.5px;color:var(--muted)}
-@media(max-width:360px){.nowbar{padding:8px 8px 9px;gap:2px}.nb-v{font-size:13px}.nowbar .nb-c:first-child .nb-v small{display:none}}
-
-/* PirateCast, compact by default: score + best time, the day cards and the hourly weather row.
-   "Graph" opens the graph (PirateCast first), its controls and the wind and wave cards. */
-.forecast.pc-closed .pc-graphpart,.forecast.pc-closed svg.daygraph,.forecast.pc-closed .pc-graphs{display:none}
-.pc-foot{display:flex;justify-content:space-between;gap:8px;margin:0;border-top:1px solid #1a2128}
-.pc-tog{appearance:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 2px;border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
-body[data-state=loading] .pc-closed #dayGraph{height:58px}
-/* day cards: shorter — the day on top, its best score beside the waves and wind at that time */
-.pd-row{margin-bottom:8px}
-.pd-day{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:start;column-gap:9px;row-gap:0;padding:6px 10px 7px;min-width:0}
-.pd-day .pd-dn{grid-column:1/-1;margin-bottom:1px}
-.pd-day .pd-sc{grid-column:1;grid-row:2 / span 2;font-size:21px;margin:0}
-.pd-day .pd-ln{grid-column:2;font-size:11.5px;line-height:15px}
-@media (min-width:700px){.pd-day{min-width:116px}}
-
-/* weather details: hour by hour under PirateCast */
-.wx-detail{margin:2px 0 4px}
-.wx-detail[hidden]{display:none}
-.wxd-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:8px 2px 6px;font-size:13.5px;font-weight:650;color:var(--o-tx)}
-.wxd-title span{font-size:11px;font-weight:500;color:var(--o-3)}
-.wxd-head,.wxd-r,.wxd-d{display:grid;grid-template-columns:44px minmax(18px,1fr) 38px 46px 66px 40px;align-items:center;column-gap:6px}
-.wxd-dhead,.wxd-d{grid-template-columns:44px minmax(18px,1fr) 60px 46px 66px 40px}
-.wxd-head{padding:0 6px 4px;font-size:9.5px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:var(--o-3)}
-.wxd-head i{font-style:normal;font-weight:500;text-transform:none;letter-spacing:0}
-.wxd-head span:nth-child(n+3){text-align:right}
-.wxd-rows{display:flex;flex-direction:column}
-.wxd-r,.wxd-d{width:100%;min-height:34px;padding:0 6px;border-top:1px solid var(--o-line);color:var(--o-tx);font-size:13.5px;font-variant-numeric:tabular-nums;box-sizing:border-box}
-.wxd-r{appearance:none;border-left:0;border-right:0;border-bottom:0;background:none;font-family:inherit;text-align:left;cursor:pointer;border-radius:0}
-.wxd-r.nt{background:var(--o-night)}
-.wxd-r.on{background:rgba(120,180,255,.12);box-shadow:inset 3px 0 0 var(--accent)}
-.wxd-d{min-height:40px}
-.wxd-t{font-weight:600;white-space:nowrap}
-.wxd-c{display:flex;align-items:center;gap:6px;min-width:0;color:var(--o-2)}
-.wxd-c .wxi{width:16px;height:16px;flex:none}
-.wxd-c .wxi-sunny,.wxd-c .wxi-clear{color:#f2c94c}
-.wxd-cw{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wxd-n{text-align:right;white-space:nowrap}
-.wxd-p{color:#9cc0da}.wxd-p.wet{color:#6cb8ff;font-weight:650}
-.wxd-th{font-style:normal;margin-left:2px}
-.wxd-g{color:var(--o-2)}
-.wxd-hl i{font-style:normal;color:var(--o-3);margin-left:5px}
-.wxd-d .wxd-p{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
-.wxd-d .wxd-p small{font-size:10px;font-weight:500;color:var(--o-3)}
-.wxd-src{margin:6px 2px 0;font-size:10.5px;line-height:1.35;color:var(--o-3)}
-.wxd-none{margin:8px 2px;font-size:12.5px;color:var(--o-2)}
-@media(max-width:420px){.wxd-cw{display:none}}
-@media(hover:hover){.wxd-r:hover{background:rgba(255,255,255,.04)}.pc-tog:hover{text-decoration:underline;text-underline-offset:3px}}
-
-/* Ocean Metrics now sits between PirateCast and the map */
-#piratecastPanel+#metricsPanel{margin-top:14px}
-#metricsPanel+#oceanPanel{margin-top:12px;padding-top:10px}
-
 /* ===== Dec 2026 (2): camera → Conditions Now → Tide → PirateCast → Ocean Metrics → map → Weather → spectrum/advanced ===== */
-.tidebox,.wxdash{--o-card:#12181e;--o-card2:#182029;--o-line:rgba(255,255,255,.07);--o-tx:#f3f5f7;--o-2:#b9c2ca;--o-3:#8a959f;--o-grid:rgba(255,255,255,.08);--o-night:rgba(140,165,200,.07);--o-mk:#f3f5f7}
-/* Conditions Now: a value that is a forecast fallback (no live station reading) says so */
-.nb-fc{font-style:normal;font-size:8px;font-weight:700;letter-spacing:.4px;color:var(--faint);margin-left:3px}
+.scorebox,.tidebox,.wxdash{--o-card:#12181e;--o-card2:#182029;--o-line:rgba(255,255,255,.07);--o-tx:#f3f5f7;--o-2:#b9c2ca;--o-3:#8a959f;--o-grid:rgba(255,255,255,.08);--o-night:rgba(140,165,200,.07);--o-mk:#f3f5f7}
 
 /* the Tide card: the level now, rising/falling, the next high or low (or the chosen time's level), the
    curve, and the highs and lows in view listed under it (nothing drawn over the line) */
@@ -1489,3 +1400,142 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
 .panel.omx-deep{margin-top:16px}
 .omx-deep .omx-more:first-child{margin-top:0}
 
+
+/* ===== Dec 2026 (3): one mobile experience =====
+   beaches → camera → Skim Score → Tide → Weather → Ocean Metrics → map → spectrum / advanced.
+   Score, Tide and Weather are three cards in one rhythm (title inside each card, 10 px apart, no
+   divider lines); Ocean Metrics' divider starts the deeper part of the page. Every line in these cards
+   has a fixed height: changing the time, loading or switching beaches changes text, never the layout. */
+.panel.scorebox,.panel.tidebox,.panel.wxdash{margin-top:10px;padding-top:0;border-top:0}
+.sx-head,.wd-gh{display:flex;align-items:center;justify-content:space-between;gap:8px;height:28px}
+.sx-head h3,.wd-gh h3{margin:0;font-size:10.5px;font-weight:650;letter-spacing:1px;text-transform:uppercase;color:var(--o-3)}
+
+/* ---- Skim Score: the answer, the best time, the conditions behind it; the forecast opens under it ---- */
+.sx-card.pc-main{padding:10px 14px 0}
+.scorebox .pc-when{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:visible}
+.scorebox .daylabel{justify-content:center;min-width:64px;font-size:12.5px;font-weight:600;color:var(--accent);white-space:nowrap}
+.scorebox .daylabel.is-live{color:var(--o-tx)}
+.scorebox.pc-closed .pc-step{display:none}
+.scorebox .pc-now{margin-left:4px;height:26px}
+.pc-sel.sx-sel{display:block;height:auto;min-height:0;margin:0;overflow:visible;white-space:normal}
+.sx-main{display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px}
+.sx-score{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}
+.sx-num{font-size:44px;font-weight:650;letter-spacing:-1.5px;line-height:1;font-variant-numeric:tabular-nums;color:var(--o-tx)}
+.sx-lbl{font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--o-2)}
+.sx-sel.tone-firing .sx-num,.sx-sel.tone-firing .sx-lbl{color:var(--firing)}.sx-sel.tone-great .sx-num,.sx-sel.tone-great .sx-lbl{color:var(--great)}.sx-sel.tone-good .sx-num,.sx-sel.tone-good .sx-lbl{color:var(--good)}
+.sx-sel.tone-ok .sx-num,.sx-sel.tone-ok .sx-lbl{color:var(--ok)}.sx-sel.tone-maybe .sx-num,.sx-sel.tone-maybe .sx-lbl{color:var(--maybe)}.sx-sel.tone-poor .sx-num,.sx-sel.tone-poor .sx-lbl{color:var(--poor)}
+.sx-sel.low .sx-num{text-decoration:underline dotted;text-decoration-thickness:2px;text-underline-offset:6px;text-decoration-color:rgba(220,229,235,.45)}
+.sx-sel.night .sx-num{opacity:.62}.sx-sel.night .sx-lbl{opacity:.75}
+.sx-moon{align-self:center}.sx-moon[hidden]{display:none}.sx-moon .moon{width:14px;height:14px}
+.sx-score .ps-load{width:150px;height:30px;align-self:center}
+.sx-score .ps-na{font-size:15px;color:var(--o-3)}
+.sx-verdict{flex:none;font-size:16px;font-weight:700;letter-spacing:-.1px;color:var(--o-tx);white-space:nowrap}
+.sx-verdict.v-go,.sx-verdict.v-prime{color:var(--firing)}.sx-verdict.v-wait,.sx-verdict.v-later{color:var(--good)}.sx-verdict.v-best{color:var(--ok)}.sx-verdict.v-weaken{color:var(--maybe)}.sx-verdict.v-dark{color:var(--o-2);font-weight:600}.sx-verdict.v-poor{color:var(--o-2);font-weight:600}
+.sx-best{appearance:none;display:flex;align-items:center;gap:8px;width:100%;height:42px;margin:6px 0 0;padding:0 12px;border:0;border-radius:11px;background:var(--o-card2);color:var(--o-tx);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+.sx-best .sx-k{flex:none;font-size:10px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--o-3)}
+.sx-bw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-bs{flex:none;font-size:15px;font-weight:700;color:var(--o-tx)}
+.sx-bs.tone-firing{color:var(--firing)}.sx-bs.tone-great{color:var(--great)}.sx-bs.tone-good{color:var(--good)}.sx-bs.tone-ok{color:var(--ok)}.sx-bs.tone-maybe{color:var(--maybe)}.sx-bs.tone-poor{color:var(--poor)}
+.sx-chev{flex:none;width:12px;height:12px;fill:none;stroke:var(--o-3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sx-best:disabled{cursor:default}
+.sx-best.sx-none>*{visibility:hidden}
+.sx-best.sx-none:not(.sx-wait){background:none}
+.sx-best:active:not(:disabled){background:#1e2731}
+.sx-facts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.62fr);gap:0 10px;align-items:center;height:54px;margin-top:4px;border-bottom:1px solid var(--o-line)}
+.sx-f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sx-fk{display:flex;align-items:center;gap:4px;height:12px;font-size:9.5px;font-weight:650;letter-spacing:.8px;text-transform:uppercase;color:var(--o-3);white-space:nowrap}
+.sx-fv{display:flex;align-items:center;height:20px;font-size:16px;font-weight:650;color:var(--o-tx);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.sx-fv small{font-size:10.5px;font-weight:500;color:var(--o-3);margin:0 3px 0 2px}
+.sx-ar{width:13px;height:13px;flex:none;fill:currentColor;margin-right:4px}
+.sx-wind .sx-fv{color:var(--o-tx)}.sx-wind.rel-offshore .sx-fv{color:var(--sg)}.sx-wind.rel-onshore .sx-fv{color:var(--sr)}.sx-wind.rel-cross-shore .sx-fv{color:var(--sa)}
+.sx-live{width:5px;height:5px;border-radius:50%;background:var(--sg);box-shadow:0 0 0 2px rgba(111,207,151,.2)}
+.sx-fc{font-style:normal;font-size:8px;font-weight:700;letter-spacing:.4px;color:var(--faint);margin-left:2px}
+.sx-load{width:58px;height:15px}
+.sx-more{appearance:none;display:flex;align-items:center;justify-content:space-between;width:100%;height:44px;padding:0 2px;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sx-more svg{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.sx-more[aria-expanded=true] svg{transform:rotate(180deg)}
+.sx-x{padding:0 0 12px;border-top:1px solid var(--o-line)}
+.scorebox.pc-closed .sx-x{display:none}
+/* the week as small day chips: the day and its best score */
+.scorebox .pd-row{gap:6px;margin:10px -14px 8px;padding:2px 14px;scroll-padding-left:14px}
+.scorebox .pd-day{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:62px;min-width:0;height:48px;padding:0;border-radius:10px;background:var(--o-card2);border:1px solid transparent}
+.scorebox .pd-day .pd-dn{font-size:10px;letter-spacing:.6px;gap:3px;margin:0}
+.scorebox .pd-day .pd-sc{font-size:17px;letter-spacing:-.3px;line-height:1;margin:0}
+.scorebox .pd-day.on{border-color:rgba(220,229,235,.55);background:#1e2731}
+.scorebox .pd-star{font-size:9px}
+.scorebox .pd-skel{width:62px;height:48px}
+@media (min-width:700px){.scorebox .pd-row{margin:10px 0 8px;padding:2px 0}.scorebox .pd-day{flex:1 0 62px}}
+.scorebox .pc-ctl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px}
+.scorebox .pc-ctl .seg{border:0;background:var(--o-card2);padding:3px;gap:0}
+.scorebox .pc-ctl .seg button{color:var(--o-3);font-weight:500;font-size:12px;height:28px;padding:0 12px}
+.scorebox .pc-ctl .seg button[aria-pressed=true]{background:#26303a;color:var(--o-tx);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.scorebox .daygraph-wrap{margin:0 -6px}
+body[data-state=loading] .scorebox #dayGraph{height:170px}
+@media (min-width:500px){body[data-state=loading] .scorebox #dayGraph{height:196px}}
+.scorebox .pc-more{display:block;margin:2px 0 0}
+.scorebox .pc-more .legend{margin:0;font-size:11px}
+#scorePanel #score{background:none;border:0;border-radius:0;padding:0;margin:6px 0 0}
+#scorePanel #score .why>summary{display:flex;align-items:center;gap:6px;min-height:40px;padding:0;font-size:13px;font-weight:600;color:var(--accent)}
+#scorePanel #score .why[open]>summary{color:var(--o-tx)}
+@media (hover:hover){.sx-best:not(:disabled):hover{background:#1e2731}.sx-more:hover .pt-l{text-decoration:underline;text-underline-offset:3px}}
+
+/* ---- Tide: one stable card — fixed header, fixed chart, four fixed high/low slots ---- */
+.tc-card{padding:10px 14px 10px}
+.tc-head .pe-k{height:28px}
+.tc-row{height:52px;min-height:0;margin:0 0 8px;align-items:flex-end}
+.tc-next{justify-content:flex-end;height:52px}
+.tg-ev{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));height:50px;min-height:0;margin:8px 0 0}
+.tg-e{overflow:hidden}
+body[data-state=loading] .tc-card #tideGraph{height:150px}
+
+/* ---- Weather: one card — now, the rain outlook (to the hour), then Hourly · 7 days · Readings ---- */
+#weatherPanel:empty{min-height:294px}
+.wxdash .wd-glance{display:block;min-height:0;padding:10px 14px 0;border-radius:14px;background:var(--o-card)}
+.wxdash .wd-alerts{margin:2px 0 8px}
+.wxdash .wd-glance-now{display:flex;align-items:center;gap:10px;height:56px;border:0;padding:0}
+.wxdash .wd-glance-now .wd-temp{font-size:40px}
+.wxdash .wd-hi .wxi{width:30px;height:30px}
+.wxdash .wd-glance-sky{display:block;min-width:0;font-size:15px;font-weight:650;line-height:1.25;color:var(--o-tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxdash .wd-glance-sky small{display:block;margin-top:3px;font-size:12px;font-weight:400;color:var(--o-2);overflow:hidden;text-overflow:ellipsis}
+.wxdash .wd-glance-source{display:flex;align-items:center;gap:6px;height:18px;margin:4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--o-3)}
+.wxdash .wd-glance-source .wd-tag{flex:none}
+.wd-rain{margin-top:10px;padding-top:10px;border-top:1px solid var(--o-line);min-height:113px;box-sizing:border-box}
+.wd-rk{margin:0 0 6px;font-size:10px;font-weight:650;letter-spacing:.8px;text-transform:uppercase;color:var(--o-3)}
+.wd-rrow{display:flex;align-items:center;gap:12px;height:56px}
+.wxdash .wd-ring{width:52px;height:52px}
+.wxdash .wd-ring b{font-size:15px}
+.wd-rtx{min-width:0}
+.wd-rtx strong{display:block;font-size:14.5px;font-weight:650;line-height:1.3;color:var(--o-tx)}
+.wd-rtx small{display:block;margin-top:3px;font-size:12px;line-height:1.3;color:var(--o-2)}
+.wd-rsrc{margin:4px 0 0;font-size:10.5px;line-height:14px;color:var(--o-3)}
+.wxdash .wd-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:10px -14px 0;padding:0;border-top:1px solid var(--o-line);border-radius:0 0 14px 14px;background:none;overflow:hidden}
+.wxdash .wd-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border-radius:0;background:none;color:var(--accent);font-size:13px;font-weight:600}
+.wxdash .wd-tabs button+button{border-left:1px solid var(--o-line)}
+.wxdash .wd-tabs button[aria-expanded=true]{background:var(--o-card2);color:var(--o-tx)}
+.wxdash .wd-tabs button:disabled{color:var(--o-3);cursor:default}
+.wxdash .wd-tabs svg{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.wxdash .wd-tabs button[aria-expanded=true] svg{transform:rotate(180deg)}
+.wd-glance-wait .wd-glance-now .ps-load{width:160px;height:30px}
+.wd-glance-wait .wd-rain{border-top-color:transparent}
+.wxdash .wd-details{margin-top:8px}
+.wxdash .wd-details>.wd-hours>.wd-sh:first-child,.wxdash .wd-details>.wd-days>.wd-sh:first-child{margin-top:4px}
+@media (hover:hover){.wxdash .wd-tabs button:not(:disabled):not([aria-expanded=true]):hover{background:rgba(255,255,255,.03)}}
+
+/* ---- Ocean Metrics: Weather above has the air; its condition tiles are two by two ---- */
+.omx-cond .omx-t,.omx-cond .omx-t.omx-big{grid-column:span 3}
+@media (min-width:900px){.omx-cond{grid-template-columns:repeat(4,minmax(0,1fr))}.omx-cond .omx-t,.omx-cond .omx-t.omx-big{grid-column:span 1}}
+#weatherPanel+#metricsPanel{margin-top:22px}
+/* first load: Ocean Metrics' charts keep their drawn height (168 px), so the map below doesn't jump when data lands */
+#oceanMetrics.omx-busy .omx-chart{min-height:168px}
+/* small phones: the card title stays on one line; the hour steps give way (the graph and day chips pick times) */
+.sx-head h3,.wd-gh h3{white-space:nowrap}
+@media (max-width:360px){.scorebox .pc-step{display:none}.scorebox .daylabel{min-width:0}}
+/* desktop: Score, Tide and Weather side by side, each about phone width; everything else full width */
+@media (min-width:1000px){
+  main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:16px;align-items:start}
+  main>*{grid-column:1/-1}
+  main>#scorePanel,main>#tidePanel,main>#weatherPanel{grid-column:auto;margin-top:14px}
+  #weatherPanel+#metricsPanel{margin-top:22px}
+}
+#oceanMetrics.omx-busy [data-k=vals]{min-height:84px}
+#oceanMetrics.omx-busy [data-k=cond]{min-height:183px}

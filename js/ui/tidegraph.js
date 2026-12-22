@@ -10,9 +10,10 @@
 // - Drag the chart sideways to move time (finger-locked, no easing; vertical swipes still scroll
 //   the page via `touch-action: pan-y`). Drags elsewhere (PirateCast, dock) move it instantly too;
 //   discrete changes (Weekly Outlook, Now, taps) glide there with easing, unless reduced motion.
-// - Highs and lows are dots on the curve; their heights and times are listed UNDER the chart (the
-//   ones in view), so no label ever covers the line. While dragging, the time and height show under
-//   the marker. Keyboard: ← → 1 h, Shift 15 min.
+// - Highs and lows are dots on the curve; their heights and times are listed UNDER the chart in four
+//   fixed slots (the two before the marker and the two after), so no label ever covers the line and no
+//   box changes size: while a finger drags the curve only their text changes. The time and height show
+//   under the marker during a drag. Keyboard: ← → 1 h, Shift 15 min.
 import { short, time } from './format.js';
 
 const HOUR = 3600e3;
@@ -82,7 +83,7 @@ export function createTideGraph(el, { onPick }) {
       <svg class="tg-strip" width="${SW}" height="${H}" viewBox="0 0 ${SW} ${H}" aria-hidden="true">${s}</svg>
       <div class="tg-center" style="height:${base}px" aria-hidden="true"><i class="tg-dot"></i></div>
       <div class="tg-card" style="height:${axis}px" aria-hidden="true"></div>
-    </div><div class="tg-ev" role="list" aria-label="Highs and lows in view"></div>`;
+    </div><div class="tg-ev" role="list" aria-label="Highs and lows around the selected time">${'<div class="tg-e" role="listitem"><span class="tg-ek"></span><b></b><span class="tg-et"></span></div>'.repeat(4)}</div>`;
     const tlEnd = cond.timeline.at(-1).t.getTime();
     g = { cond, curve, W, H, base, pxMs, start, end, Y, strip: el.querySelector('.tg-strip'), dot: el.querySelector('.tg-dot'), card: el.querySelector('.tg-card'), view: el.querySelector('.tg-view'), ev: el.querySelector('.tg-ev'), evKey: '',
       minT: Math.max(start + 1, cond.now.getTime()), maxT: Math.min(end, tlEnd) };
@@ -113,8 +114,7 @@ export function createTideGraph(el, { onPick }) {
     shownT = t;
     const x = g.W / 2 - (t - g.start) * g.pxMs;
     g.strip.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
-    // The highs/lows cards stay in place while the finger moves. Replacing them mid-gesture
-    // changes nearby layout and makes vertical scrolling feel like the whole page is jumping.
+    // four fixed slots: only their text changes, so this is safe mid-gesture (nothing moves)
     if (updateEvents) listEvents(t);
     const s = g.curve.at(t);
     if (!s) { g.dot.style.opacity = '0'; return; }
@@ -125,18 +125,27 @@ export function createTideGraph(el, { onPick }) {
     g.view.setAttribute('aria-valuetext', `${dayOf.format(d)} ${time(d)}, tide ${s.height.toFixed(1)} feet, ${s.rising ? 'rising' : 'falling'}`);
   }
 
-  // the highs and lows in view, left to right, under the chart (rebuilt only when that set changes)
+  // the two highs/lows before t and the two after, left to right, in the four fixed slots (written
+  // only when that set — or the day they are seen from — changes)
   function listEvents(t) {
-    const a = t - VIEW / 2, b = t + VIEW / 2;
-    const evs = g.curve.events.filter(e => +e.t >= a && +e.t <= b);
+    const ev = g.curve.events;
+    let i = ev.findIndex(e => +e.t > t); if (i < 0) i = ev.length;
+    let a = Math.max(0, i - 2); const b = Math.min(ev.length, a + 4); a = Math.max(0, b - 4);
+    const evs = ev.slice(a, b);
     const key = evs.map(e => +e.t).join(',') + '|' + dayKey(t);
     if (key === g.evKey) return;
     g.evKey = key;
-    g.ev.innerHTML = evs.map(e => {
+    g.ev.querySelectorAll('.tg-e').forEach((box, k) => {
+      const e = evs[k];
+      box.style.visibility = e ? '' : 'hidden';
+      if (!e) return;
       const other = dayKey(+e.t) !== dayKey(t), hi = e.type === 'H';
-      return `<div class="tg-e ${hi ? 'tg-eh' : 'tg-el'}" role="listitem" aria-label="${hi ? 'High' : 'Low'} tide ${e.v.toFixed(1)} feet at ${other ? dowOf.format(e.t) + ' ' : ''}${time(e.t)}">`
-        + `<span class="tg-ek">${hi ? 'High' : 'Low'}</span><b>${e.v < 0 ? '−' : ''}${Math.abs(e.v).toFixed(1)}<small>ft</small></b><span class="tg-et">${other ? dowOf.format(e.t) + ' ' : ''}${short(e.t)}</span></div>`;
-    }).join('') || '<p class="tg-none">No high or low in this window</p>';
+      box.className = `tg-e ${hi ? 'tg-eh' : 'tg-el'}`;
+      box.setAttribute('aria-label', `${hi ? 'High' : 'Low'} tide ${e.v.toFixed(1)} feet at ${other ? dowOf.format(e.t) + ' ' : ''}${time(e.t)}`);
+      box.children[0].textContent = hi ? 'High' : 'Low';
+      box.children[1].innerHTML = `${e.v < 0 ? '−' : ''}${Math.abs(e.v).toFixed(1)}<small>ft</small>`;
+      box.children[2].textContent = `${other ? dowOf.format(e.t) + ' ' : ''}${short(e.t)}`;
+    });
   }
 
   function setOpen(on) {
@@ -163,13 +172,13 @@ export function createTideGraph(el, { onPick }) {
     }
     e.preventDefault();
     const t = clamp(drag.t0 - (e.clientX - drag.x0) / g.pxMs);
-    targetT = t; paint(t, { updateEvents: false }); // preview locally; don't rerender the rest of the page on every movement
+    targetT = t; paint(t); // preview locally (curve, marker card, the four high/low slots); the rest of the page follows on release
   }, { passive: false });
   const end = e => {
     if (!drag || e.pointerId !== drag.id) return;
     const was = drag.active; drag = null;
     el.classList.remove('tg-drag');
-    if (was) { listEvents(targetT); onPick(new Date(targetT), { dragging: false, end: true }); }
+    if (was) onPick(new Date(targetT), { dragging: false, end: true });
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { const original = drag.t0; drag = null; el.classList.remove('tg-drag'); place(original, true); } });

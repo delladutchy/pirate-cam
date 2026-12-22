@@ -1,12 +1,14 @@
-// The Weather section after PirateCast, for the beach being viewed (always Now, like the
-// camera — the PirateCast time doesn't move it):
+// The Weather section, right after the Tide card, for the beach being viewed (always Now, like the
+// camera — the Score card's selected time doesn't move it). The page's one place for weather:
 //   1. NWS alerts for the beach, when there are any;
-//   2. Glance: current weather and an hourly rain outlook, without pretending to predict minutes;
-//   3. On demand: every reading tagged Observed (with its station and time, "old" past a limit), Forecast
-//      (NWS, this hour) or Calculated, plus hourly weather, 7 days, and sources. Only one detail
-//      view is visible, and a forecast is never shown as a station reading.
-// Launch stays light: the section draws only when it comes near the screen, and only then fetches the
-// two things the page doesn't already have — the nearest NWS airport report and the active alerts.
+//   2. the current temperature and conditions (with feels-like), tagged Observed / Forecast;
+//   3. a plainly labelled rain outlook for the next 24 hours from the NWS *hourly* forecast — to the
+//      hour ("from around 7 PM"), never a minute countdown;
+//   4. on tap: Hourly, 7 days, or Readings (every reading tagged Observed with its station and time,
+//      "old" past a limit, Forecast or Calculated, plus sources). One detail view at a time; a forecast
+//      is never shown as a station reading.
+// Launch stays light: the section draws only when it comes on screen (its space is reserved), and only
+// then fetches the two things the page doesn't already have — the nearest NWS airport report and alerts.
 import { weatherNow, nearestStation } from '../engine/wxnow.js';
 import { hourlyWeather, dailyWeather, nextRainOutlook } from '../engine/wxdetail.js';
 import { nwsStationLatest, nwsAlerts } from '../data/noaa.js';
@@ -26,6 +28,12 @@ const hr = t => hourFmt.format(new Date(t)).replace(' AM', 'a').replace(' PM', '
 const ago = m => (m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min ` : ''}ago`);
 const inches = v => (v >= 0.995 ? `${v.toFixed(1)}″` : `${v.toFixed(2)}″`);
 const dayKey = t => new Date(t).toLocaleDateString('en-US', { timeZone: NY });
+/** "7 PM", "7 PM tomorrow", "7 PM Wed" — an hour, never minutes (the NWS grid is hourly). */
+export function aroundHour(t, now) {
+  const h = hourFmt.format(new Date(t));
+  if (dayKey(t) === dayKey(now)) return h;
+  return dayKey(t) === dayKey(+now + 24 * HOUR) ? `${h} tomorrow` : `${h} ${dowFmt.format(new Date(t))}`;
+}
 const TREND = { rising: '↗ rising', 'rising-rapidly': '⇈ rising fast', falling: '↘ falling', 'falling-rapidly': '⇊ falling fast', steady: '→ steady' };
 
 /** The tag that says what a value is. */
@@ -47,7 +55,7 @@ const tile = (k, r, value, sub, cls = '') => `<div class="wd-t${cls ? ' ' + cls 
 const none = (k, why, cls = '') => `<div class="wd-t wd-na${cls ? ' ' + cls : ''}"><div class="wd-k"><span>${k}</span></div><div class="wd-v">–</div><div class="wd-s">${esc(why)}</div></div>`;
 
 export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fetchAlerts = nwsAlerts } = {}) {
-  let cond = null, failed = false, visible = false, daySel = null, expanded = false, view = 'hours';
+  let cond = null, failed = false, visible = false, daySel = null, view = null; // view: null (closed) | 'hours' | 'days' | 'station'
   const stn = { key: '', state: 'idle', data: null, at: 0 }, alr = { key: '', state: 'idle', data: null, at: 0 };
 
   // Only draw and fetch when the reader reaches Weather. Moving it higher on the page must not
@@ -76,10 +84,13 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     want(); paint();
   }
 
+  const TABS = [['hours', 'Hourly'], ['days', '7 days'], ['station', 'Readings']];
   function paint() {
     if (!visible) return;
     if (!cond) {
-      el.innerHTML = `<header class="wd-head"><h3>Weather</h3></header><p class="wd-wait">${failed ? 'Weather temporarily unavailable' : 'Loading weather…'}</p>`;
+      el.innerHTML = `<section class="wd-glance wd-glance-wait" aria-label="Weather"><header class="wd-gh"><h3>Weather</h3></header>`
+        + `<div class="wd-glance-now"><p class="wd-wait">${failed ? 'Weather temporarily unavailable' : '<span class="ps-load" role="status" aria-label="Loading weather"></span>'}</p></div>`
+        + `<p class="wd-glance-source"></p><div class="wd-rain"></div>${tabsHTML(true)}</section>`;
       return;
     }
     const sp = cond.spot, info = nearestStation(sp.lat, sp.lon);
@@ -87,36 +98,40 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     const W = weatherNow(cond, { station, stationInfo: info, now: new Date() });   // reading ages as of this moment
     // a repaint (new data, the airport report or alerts arriving) keeps the hour strip's scroll and open alerts
     const keep = { x: el.querySelector('.wd-scr')?.scrollLeft || 0, hours: el.querySelector('.wd-hours h4')?.textContent, open: new Set([...el.querySelectorAll('.wd-al[open]')].map(d => d.dataset.id)) };
-    const tabs = [['hours', 'Hourly'], ['days', '7 days'], ['station', 'Readings']];
-    el.innerHTML = `<header class="wd-head"><h3>Weather</h3><span class="wd-beach">${esc(sp.fullName || sp.name)}</span></header>`
-      + alertsHTML() + glanceHTML(W)
-      + `<button type="button" class="wd-expand" data-wd="details" aria-expanded="${expanded}" aria-controls="wdDetails">${expanded ? 'Hide weather details' : 'Explore hourly & 7-day weather'} <span aria-hidden="true">${expanded ? '⌃' : '⌄'}</span></button>`
-      + `<div id="wdDetails" class="wd-details"${expanded ? '' : ' hidden'}>${expanded
-        ? `<div class="wd-tabs" role="tablist" aria-label="Weather details">${tabs.map(([key, label]) => `<button type="button" role="tab" data-wd-view="${key}" aria-selected="${view === key}">${label}</button>`).join('')}</div><div role="tabpanel" class="wd-tabpanel">${view === 'hours' ? hoursHTML() : view === 'days' ? daysHTML() : nowHTML(W, info) + footHTML(W, info)}</div>`
-        : ''}</div>`;
+    el.innerHTML = glanceHTML(W)
+      + `<div id="wdDetails" class="wd-details" role="region" aria-label="${view ? TABS.find(x => x[0] === view)[1] + ' weather' : 'Weather details'}"${view ? '' : ' hidden'}>${view === 'hours' ? hoursHTML() : view === 'days' ? daysHTML() : view === 'station' ? nowHTML(W, info) + footHTML(W, info) : ''}</div>`;
     const scr = el.querySelector('.wd-scr');
     if (scr && keep.x && el.querySelector('.wd-hours h4')?.textContent === keep.hours) scr.scrollLeft = keep.x;
     for (const d of el.querySelectorAll('.wd-al')) if (keep.open.has(d.dataset.id)) d.open = true;
   }
+  // Hourly · 7 days · Readings: each opens its view under the card; the open one closes it again
+  const tabsHTML = (off = false) => `<div class="wd-tabs" role="group" aria-label="Weather details">${TABS.map(([key, label]) => `<button type="button" data-wd-view="${key}" aria-controls="wdDetails" aria-expanded="${view === key}"${off ? ' disabled' : ''}>${label}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button>`).join('')}</div>`;
 
-  // The NWS grid is hourly. This is deliberately an *hourly* arrival estimate, never a
-  // minute-by-minute countdown: that would require a separate nowcast feed.
+  // The NWS grid is hourly: this says roughly which HOUR rain becomes possible ("from around 7 PM"),
+  // never a minute — a minute-by-minute countdown would need a separate nowcast feed.
   function rainOutlook() {
-    const rows = hourlyWeather(cond.timeline, +cond.now, +cond.now + 24 * HOUR, { gridAt: cond.gridAt, forecastOnly: true });
+    const now = +cond.now;
+    const rows = hourlyWeather(cond.timeline, now, now + 24 * HOUR, { gridAt: cond.gridAt, forecastOnly: true });
     const { first, peak } = nextRainOutlook(rows);
-    if (!peak) return { chance: null, message: 'Rain timing unavailable' };
-    if (first) return { chance: peak.pop, message: `Rain possible around ${whenFmt.format(first.t)}` };
-    return { chance: peak.pop, message: peak.pop >= 20 ? `Low rain chance · highest around ${whenFmt.format(peak.t)}` : 'Low rain chance through the next 24 hours' };
+    if (!peak) return { chance: null, head: 'Rain outlook not available', sub: 'No NWS hourly rain chances right now' };
+    const p = Math.round(peak.pop);
+    if (first) return { chance: peak.pop, head: `Rain possible from around ${aroundHour(first.t, now)}`, sub: p > Math.round(first.pop) ? `Chance up to ${p}% around ${aroundHour(peak.t, now)}` : `${p}% chance` };
+    if (p >= 20) return { chance: peak.pop, head: 'Low chance of rain', sub: `Up to ${p}% around ${aroundHour(peak.t, now)}` };
+    return { chance: peak.pop, head: 'Rain unlikely', sub: `Highest hourly chance ${p}%` };
   }
 
   function glanceHTML(W) {
     const t = W.temp, sky = W.sky, rain = rainOutlook();
     const chance = rain.chance == null ? 0 : Math.max(0, Math.min(100, Math.round(rain.chance)));
     const temp = t ? deg(t.v) : '–';
-    return `<section class="wd-glance" aria-label="Weather at a glance">
-      <div class="wd-glance-now"><span class="wd-hi">${wxIcon(sky?.text || null, sky?.night)}</span><b class="wd-temp">${temp}</b><span class="wd-glance-sky">${esc(sky?.text || 'Weather unavailable')}<small>${W.feels ? `Feels like ${deg(W.feels.v)} ${W.feels.kind === 'calc' ? '(wind chill)' : '(forecast)'}` : ''}</small></span></div>
-      <div class="wd-glance-rain"><div class="wd-ring" role="img" aria-label="${rain.chance == null ? 'Rain forecast unavailable' : `Highest rain chance ${chance}% in the next 24 hours`}" style="--chance:${chance}%"><b>${rain.chance == null ? '–' : chance + '%'}</b></div><div><strong>${esc(rain.message)}</strong><small>Peak chance in 24 h · NWS hourly forecast</small></div></div>
+    return `<section class="wd-glance" aria-label="Weather now"><header class="wd-gh"><h3>Weather</h3></header>${alertsHTML()}
+      <div class="wd-glance-now"><span class="wd-hi">${wxIcon(sky?.text || null, sky?.night)}</span><b class="wd-temp">${temp}</b><span class="wd-glance-sky">${esc(sky?.text || 'Sky not available')}<small>${W.feels ? `Feels like ${deg(W.feels.v)} ${W.feels.kind === 'calc' ? '(wind chill)' : '(forecast)'}` : ''}</small></span></div>
       <p class="wd-glance-source">${t ? `${tag(t)} Temperature · ${source(t)}` : 'No recent temperature reading'}</p>
+      <div class="wd-rain"><h4 class="wd-rk">Rain · next 24 hours</h4>
+        <div class="wd-rrow"><div class="wd-ring" role="img" aria-label="${rain.chance == null ? 'Rain chance not available' : `Highest hourly rain chance in the next 24 hours: ${chance}%`}" style="--chance:${chance}%"><b>${rain.chance == null ? '–' : chance + '%'}</b></div>`
+      + `<div class="wd-rtx"><strong>${esc(rain.head)}</strong><small>${esc(rain.sub)}</small></div></div>
+        <p class="wd-rsrc">NWS hourly forecast · times to the nearest hour</p></div>
+      ${tabsHTML()}
     </section>`;
   }
 
@@ -140,10 +155,9 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     const stWait = stn.state === 'loading' || stn.state === 'idle';
     const stWhy = stWait ? 'Loading the airport report…' : W.stationStale ? `${info?.id || 'Airport'}: no report in the last 3 h` : `${info?.short || 'Airport station'}: not available`;
     const sky = W.sky;
-    const w = W.wind;
+    // wind is the Score card's (with the reading it scores); the next 24 h of rain is the outlook above
     const tiles = [
-      w ? tile('Wind', w, w.mph < 1 ? 'Calm' : `${fin(w.fromDeg) ? compass(w.fromDeg) + ' ' : ''}${Math.round(w.mph)}<small>mph</small>${fin(w.gustMph) ? `<span class="wd-gu">gusts ${Math.round(w.gustMph)}</span>` : ''}`, source(w)) : none('Wind', 'No reading or forecast'),
-      W.rain ? tile('Rain', W.rain, `${pct(W.rain.v)}<small>this hour</small>`, W.rain.next ? `Next 24 h: up to ${pct(W.rain.next.v)} · ${hr(W.rain.next.t)}${W.rain.thunder >= 10 ? ` · thunder ${pct(W.rain.thunder)}` : ''}` : 'NWS forecast') : none('Rain', 'Forecast not available'),
+      W.rain ? tile('Rain', W.rain, `${pct(W.rain.v)}<small>this hour</small>`, W.rain.thunder >= 10 ? `Thunder ${pct(W.rain.thunder)} · NWS forecast` : 'NWS forecast for this hour') : none('Rain', 'Forecast not available'),
       W.pressure ? tile('Pressure', W.pressure, `${Math.round(W.pressure.v)}<small>hPa</small>${W.pressure.trend ? `<span class="wd-gu">${TREND[W.pressure.trend] || ''}</span>` : ''}`, source(W.pressure)) : none('Pressure', 'No recent reading'),
       W.water ? tile('Water', W.water, deg(W.water.v), source(W.water)) : none('Water', 'No recent reading'),
       W.dew ? tile('Dew point', W.dew, deg(W.dew.v), source(W.dew)) : none('Dew point', W.station ? `${info.id}: not reported` : stWhy),
@@ -211,7 +225,6 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     const by = new Map(), add = (name, f) => { if (!by.has(name)) by.set(name, []); by.get(name).push(f); };
     const shore = src.obsName || 'NOAA';
     if (W.temp?.kind === 'obs') add(shore, 'temperature');
-    if (W.wind?.kind === 'obs') { add(shore, 'wind'); if (W.wind.gustMph != null) add(shore, 'gusts'); }
     if (W.pressure?.kind === 'obs') add(cond.pressure?.station || shore, 'pressure');
     const air = [W.sky?.kind === 'obs' && 'sky', W.dew && 'dew point', W.vis && 'visibility'].filter(Boolean);
     const parts = [
@@ -236,11 +249,10 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
   }
 
   el.addEventListener('click', e => {
-    if (e.target.closest('[data-wd="details"]')) { expanded = !expanded; paint(); el.querySelector('[data-wd="details"]')?.focus({ preventScroll: true }); return; }
     const tab = e.target.closest('[data-wd-view]');
-    if (tab) { view = tab.dataset.wdView; paint(); el.querySelector(`[data-wd-view="${view}"]`)?.focus({ preventScroll: true }); return; }
+    if (tab) { view = view === tab.dataset.wdView ? null : tab.dataset.wdView; paint(); el.querySelector(`[data-wd-view="${tab.dataset.wdView}"]`)?.focus({ preventScroll: true }); return; }
     const d = e.target.closest('[data-day]');
-    if (d) { daySel = d.dataset.day; view = 'hours'; paint(); return; }
+    if (d) { daySel = d.dataset.day; view = 'hours'; paint(); el.querySelector('[data-wd-view="hours"]')?.focus({ preventScroll: true }); return; }
     if (e.target.closest('[data-wd="next24"]')) { daySel = null; paint(); }
   });
 
