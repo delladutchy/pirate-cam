@@ -1,34 +1,39 @@
-# Wind map
+# Map
 
 ## What it is
-A real geographic map (Leaflet 1.9.4, vendored, lazy-loaded) with:
-- **Imagery** (`js/map/provider.js`), no API keys, no cost:
-  - EOX Sentinel-2 cloudless **2016** — CC BY 4.0 (commercial use OK with attribution). Covers ocean + land.
-    Later EOX years are CC BY-NC-SA (non-commercial) — check the license before switching.
-  - USGS The National Map orthoimagery — US public domain; crisp beach detail from zoom 13 (its ocean is empty, so Sentinel shows through).
-  - No label overlay: EOX's OSM-based overlay has unclear reuse terms. Spot markers act as labels.
-- **Spot markers** at the coordinates in `js/config/spots.js`; tapping one calls the app's `select()`.
-- **Animated wind particles** (`js/map/particles.js`) driven by the shared selected time.
+One map (Leaflet 1.9.4, vendored, lazy-loaded; `js/ocean/oceanmap.js`), in two forms:
 
-## Data flow (no duplicated state)
-app `state.results` + `state.selT` → `model.windPoints()` → `windfield.createSpotField()` → `particles.setField()`.
+- **Preview** — the Map section below Ocean Metrics. A still picture of the water around the selected
+  beach: the layer and time it shows (e.g. "Waves · Today 3 PM") and the value off the beach. No
+  animation and no gestures, so a swipe over it scrolls the page. The whole preview is one button.
+- **Full map** — opens over the page (`js/ui/sheet.js`), centred on the beach:
+  **Waves · Wind · Radar** as three labelled choices (Wave period and Sea temp under **More**), the time
+  it shows, a legend with units, the value at the beach ("Off Dewey Beach 2.0 ft · 10 sec · from ESE"),
+  and a tap anywhere on the water for the value there. One finger pans; pinch zooms. Tapping a beach
+  marker selects that beach. Closing returns the page to where it was.
+
+The same map element moves between the two (`invalidateSize`), so opening is instant once the preview
+has loaded.
+
+## Loading
+Nothing of the map (Leaflet, tiles, model data) is fetched for the first screen. Loading starts when the
+preview is about to scroll into view **and** the camera is past connecting, then waits for an idle moment —
+or at once when the map is opened. Model frames for other times are prefetched only in the full map.
+
+## Data
+- Imagery (`js/map/provider.js`), no keys, no cost: EOX Sentinel-2 cloudless 2016 (CC BY 4.0; later EOX
+  years are non-commercial — check before switching), USGS The National Map orthoimagery (public domain),
+  USGS topo for the Map/Light basemap.
+- Waves: NOAA GFS-Wave (WAVEWATCH III). Wind: NOAA GFS. Sea temp: MUR SST (NASA JPL via NOAA CoastWatch).
+  These are **model** values and are labelled so. `js/ocean/sources.js` turns them into one frame shape.
+- Radar: NOAA/NWS MRMS via nowCOAST (`js/map/radar.js`) — **observed**, past → now; it never follows a
+  forecast time. The readout gives the scan time.
 
 ## Direction semantics
-NOAA CO-OPS `wind.d` and NWS `windDirection` give the direction wind blows **from**.
-Particles travel toward `from + 180°` (`model.toVector`). Unit-tested in `tests/map.test.mjs`.
+NOAA CO-OPS `wind.d`, NWS `windDirection` and the model directions are the direction the wind or waves
+come **from**. Motion travels toward `from + 180°` (`js/map/model.js` `toVector`). Unit-tested in
+`tests/map.test.mjs`.
 
-## Honest limitation: spot-based field
-Pirate View loads wind per spot (NWS 2.5 km gridpoint forecast; NOAA CO-OPS observation for "now"),
-not a regional wind grid. `createSpotField` blends those real points with inverse-distance weighting.
-The UI says so under the map.
-
-## Upgrading to a gridded field
-Implement any object with `sample(lat, lon) → { u, v, mph }` (mph, u east, v north, travel direction) and
-pass it to `particles.setField()`. Options: sample a lattice of NWS gridpoints along the coast
-(cache via `data/http.js`), or a NOAA model grid served by a serverless function.
-
-## Performance
-Field sampled to a 22 px screen grid only on map move/zoom or time change; particles do lookups.
-Particle count scales with map area and device (≈150 phone, ≈600+ desktop).
-Paused when the map is off-screen, the tab is hidden, or during pan/zoom.
-Reduced motion: static arrow grid, no animation.
+## Time
+A PirateCast selection moves the map to the nearest model frame. Scrubbing in the full map stays local to
+the map.

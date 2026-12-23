@@ -27,8 +27,7 @@ import { createOceanPanel } from './ui/oceanmetrics.js';
 import { createWeatherDashboard } from './ui/wxdash.js';
 import { resolveSelection, stepHourTarget } from './engine/timeline.js';
 import { recommendFor } from './engine/recommend.js';
-import { createOceanMap, loadLeaflet } from './ocean/oceanmap.js';
-import { createWindMap } from './map/windmap.js';
+import { createOceanMap } from './ocean/oceanmap.js';
 import { esc } from './ui/format.js';
 import { reducedMotion, countUp } from './ui/motion.js';
 import { prefs } from './prefs.js';
@@ -441,24 +440,11 @@ const oceanPanel = createOceanPanel($('#oceanMetrics'), { onPick: (t, o = {}) =>
 const wxDash = createWeatherDashboard($('#weatherPanel'));
 const tideGraph = createTideGraph($('#tideGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }) });
 const oceanMap = createOceanMap($('#oceanPanel'), { onSelectSpot: id => select(id) });
-const windMap = createWindMap($('#oceanPanel .wm-box'), { onSelectSpot: id => select(id), loadLeaflet });
-// Ocean | Wind: two complementary views in ONE map area (the Wind view is built the first time it's chosen)
-function setMapView(v) {
-  prefs.mapView = v;
-  for (const b of document.querySelectorAll('[data-map]')) b.setAttribute('aria-pressed', String(b.dataset.map === v));
-  oceanMap.setShown(v === 'ocean');
-  windMap.setShown(v === 'wind');
-  $('#oceanPanel .om-credits:not(.wm-credits)').hidden = v !== 'ocean';
-  $('#oceanPanel .wm-credits').hidden = v !== 'wind';
-  $('#oceanPanel').dataset.mapview = v;
-}
-document.querySelector('.mapsel').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) setMapView(b.dataset.map); });
 const dayGraph = createDayGraph($('#dayGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging, step: o.step || 0 }) });
 function updateMap() {
   const r = current();
   const data = { spots, results: viewResults(), spotId: state.spotId, t: state.selT, label: r ? timeLabel(state.selT, r) : 'Now' };
   oceanMap.update(data);
-  windMap.update(data);
 }
 let mapT = 0; // while scrubbing, refresh the map at most ~6×/s
 function scheduleMap() { if (!mapT) mapT = setTimeout(() => { mapT = 0; updateMap(); }, 160); }
@@ -618,13 +604,12 @@ function renderShop() {
 }
 
 // Test hook, only with ?debug in the URL.
-if (new URLSearchParams(location.search).has('debug')) window.__pv = { state, windMap, oceanMap, tideGraph, setTime, setMapView, prefs, get outlook() { return outlook; } };
+if (new URLSearchParams(location.search).has('debug')) window.__pv = { state, oceanMap, wxDash, tideGraph, setTime, prefs, get outlook() { return outlook; } };
 
 // ---------- start ----------
 const first = initialRoute(), firstView = VIEWS[location.hash] || 'forecast';
 state.view = firstView; // before select(): a #favorites / #shop link keeps its address
 select(first.spotId, first.cam);
-setMapView(prefs.mapView);
 syncFavorite();
 showView(firstView);
 if (prefs.camOnly) prefs.camOnly = false; // "Cam only" was retired: full screen does that job
