@@ -12,7 +12,7 @@ one Vercel serverless function.
 | `js/data/` | Fetching (timeouts, caching) and NOAA normalisation |
 | `js/engine/` | Tide curve, sunrise/sunset, Skim Score, best window, timeline |
 | `js/ui/` | Camera player + bug, Weekly Skim Outlook, PirateCast graph + weather row, floating time controller, interactive tide graph, score card, motion helpers |
-| `js/map/` | Wind map: `provider.js` (imagery), `model.js` (markers + wind points, FROM→TO conversion), `windfield.js` (spot-based field), `particles.js` (canvas renderer), `windmap.js` (Leaflet view) — see `docs/MAP.md` |
+| `js/map/` | Map helpers: `provider.js` (imagery), `model.js` (markers, FROM→TO conversion), `gestures.js`, `radar.js`; the map itself is `js/ocean/oceanmap.js` — a preview on the page, the full map in a sheet — see `docs/MAP.md` |
 | `vendor/leaflet/` | Leaflet 1.9.4 (BSD-2), lazy-loaded |
 | `api/buoy.js` | Proxies NDBC buoy 44084 (NDBC has no CORS) |
 | `vendor/hls.light.min.js` | hls.js 1.7.4 (Apache-2.0) for the DelDOT inlet streams |
@@ -34,7 +34,7 @@ Northside are starting estimates. **Conquest Road Beach** is intentionally uncon
 ## Interaction
 One selected forecast time drives everything: tap a day in the **Weekly Skim Outlook** (it switches to
 that day's best rated spot and time), drag or tap **PirateCast** or the floating time controller
-(← → keys too), or tap / **drag the tide graph**. The wind map, score card, wind arrow, tide playhead,
+(← → keys too), or tap / **drag the tide graph**. The map, score card, wind arrow, tide playhead,
 weather row and readout all follow it. Forecast times live inside **skim hours** — 1 h after sunrise to
 1 h before sunset, per spot and day; night is outside the skim forecast, never "POOR". The live camera
 never reloads when the forecast time changes.

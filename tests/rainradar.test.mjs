@@ -1,5 +1,5 @@
 // The Weather card's rain answer and radar: plain words to the hour (never minutes), and radar that is
-// centred on the beach, kept out of the launch bundle, and fetched only when the rain outlook is opened.
+// centred on the beach, kept out of the launch bundle, and fetched only when the Rain sheet is opened.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rainSummary } from '../js/ui/wxdash.js';
@@ -12,7 +12,7 @@ const start = Math.floor(NOW / H) * H;      // this hour, 12 PM
 const rowsOf = pops => pops.map((pop, i) => ({ t: new Date(start + i * H), pop }));
 const MINUTES = /\b\d{1,2}:\d\d\b|\bminutes?\b|\bmin\b/i;
 
-test('rain answer: rain unlikely says until when, not the number again (the ring shows it)', () => {
+test('rain answer: rain unlikely says until when', () => {
   const r = rainSummary(rowsOf(Array(24).fill(3)), NOW);
   assert.equal(r.head, 'Rain unlikely');
   assert.equal(r.sub, 'Through 12 PM tomorrow');
@@ -61,12 +61,12 @@ test('radar view is centred on the beach and scaled to the box', () => {
   assert.ok(s.px > 0 && s.px <= 320 * 0.3 && [1, 2, 5, 10, 20, 25, 50, 100].includes(s.mi));
 });
 
-test('radar code is not in the launch bundle and is fetched only when the rain outlook opens', () => {
+test('radar code is not in the launch bundle and is fetched only when the Rain sheet opens', () => {
   const graph = moduleGraph();
   assert.ok(!graph.includes('/js/ui/wxradar.js'), 'wxradar.js is not statically imported');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('wxradar.js'), 'and not preloaded');
   const dash = readFileSync(new URL('../js/ui/wxdash.js', import.meta.url), 'utf8');
   assert.match(dash, /import\('\.\/wxradar\.js'\)/, 'loaded with a dynamic import');
-  assert.match(dash, /if \(!rainOpen \|\| !slot \|\| !spotNow\) \{ radar\?\.hide\(\); return; \}/, '…only while the rain outlook is open');
+  assert.match(dash, /if \(!sheet\?\.isOpen \|\| kind !== 'rain' \|\| !spotNow\) \{ radar\?\.hide\(\); return; \}/, '…only while the Rain sheet is open');
 });

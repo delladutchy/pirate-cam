@@ -1,8 +1,17 @@
-// OCEAN MAP — the environmental map section. One engine for every variable:
+// OCEAN MAP — the Map section. On the page it is a compact PREVIEW below Ocean Metrics: the map around
+// the selected beach (still — no animation, no gestures, so a swipe over it scrolls the page), the layer
+// and time it shows and the value off the beach. Tapping it opens the FULL map over the page (a sheet,
+// ui/sheet.js), centred on the beach: Waves · Wind · Radar (period and sea temperature under More), the
+// time it shows, a legend with units, the value at the beach, and taps anywhere for the value there.
+// The same map element moves between the two, so opening is instant once the preview has loaded.
+// One engine for every variable:
 //   basemap (Satellite by default | Map, Dark | Light) + scalar colour field + directional motion
 //   + Pirate View spots + optional buoy observations + point inspector, with two small panels:
 //   Forecast (time, timeline, previous / play / next — collapsible) and Info (layer, legend,
-//   source and model run or observation time). It shares its area with the simple Wind map.
+//   source and model run or observation time).
+// Loading never competes with the camera or the first screen: nothing (Leaflet, tiles, model data) is
+// fetched until the preview is about to scroll into view and the camera is past connecting, or the map
+// is opened.
 // Data arrive as normalized frames (sources.js); the UI never depends on which model made them.
 // Radar is NOAA/NWS MRMS (via NOAA nowCOAST) through the radar module — OBSERVED, past → now, it never
 // follows a forecast time.
@@ -14,7 +23,7 @@
 import { createField } from './field.js';
 import { createBase } from './base.js';
 import { createFlow } from './flow.js';
-import { createTimeline, chipLabel, clockET } from './timeline.js';
+import { createTimeline, chipLabel, clockET, dayKey } from './timeline.js';
 import { freshness, delayedLabel, UNAVAILABLE, ageText } from './freshness.js';
 import { SCALES, cssColor } from './scales.js';
 import { createSources, frameList, nearestFrame, sampleField, sampleDir, nearestFilled, SOURCES } from './sources.js';
@@ -22,6 +31,7 @@ import { BASE, DETAIL, TOPO } from '../map/provider.js';
 import { mapMarkers, breaksBounds, BREAK_PAD } from '../map/model.js';
 import { mapOptions, setupGestures, isCoarse } from '../map/gestures.js';
 import { createRadar } from '../map/radar.js';
+import { createSheet } from '../ui/sheet.js';
 import { reducedMotion } from '../ui/motion.js';
 import { prefs } from '../prefs.js';
 import { compass, esc, MOON } from '../ui/format.js';
@@ -44,7 +54,9 @@ const LAYERS = {
   radar: { label: 'Radar', scale: SCALES.radar, kind: 'radar' },
   sst: { label: 'Sea temp', scale: SCALES.sst, kind: 'sst', field: 'temp', water: true },
 };
-const ORDER = ['wind', 'waves', 'period', 'radar', 'sst'];
+const MAIN = ['waves', 'wind', 'radar'];   // the three choices on the map; the others are under More
+const MORE = ['period', 'sst'];
+const READ = { waves: 'Waves', period: 'Wave period', wind: 'Wind', radar: 'Radar', sst: 'Sea temp' };
 
 const SVG = (d, extra = '') => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
 const ICONS = {
@@ -86,10 +98,14 @@ const utcDay = t => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: '
 const utcHM = t => new Date(t).toISOString().slice(11, 16) + ' UTC';
 /** "Run 18Z Nov 23" — model cycles are named in UTC, as NOAA names them. */
 const runLabel = ms => `Run ${new Date(ms).toISOString().slice(11, 13)}Z ${utcDay(ms)}`;
+const nyFmt = o => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...o });
+const wdFmt = nyFmt({ weekday: 'short' }), hFmt = nyFmt({ hour: 'numeric' }), hmFmt = nyFmt({ hour: 'numeric', minute: '2-digit' });
+/** "Today 3 PM", "Wed 9 AM" — the preview's time label (the full map spells it out with the date and zone). */
+const shortWhen = t => `${dayKey(t) === dayKey(Date.now()) ? 'Today' : wdFmt.format(t)} ${hFmt.format(t)}`;
 
 export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sources: injected = null } = {}) {
-  const wrap = section.querySelector('.om-wrap'), mapEl = section.querySelector('.om-map');
-  const creditsEl = section.querySelector('.om-credits');
+  const slot = section.querySelector('.om-slot'), wrap = section.querySelector('.om-wrap'), mapEl = section.querySelector('.om-map');
+  const creditsEl = section.querySelector('.om-credits'), openBtn = section.querySelector('.om-open');
   const saved = prefs.ocean;
   const ui = {
     layer: LAYERS[saved.layer] ? saved.layer : 'waves', // Waves first; a layer the user picked is kept
@@ -109,30 +125,33 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   let tiles = { map: null, sat: [] }, markers = {}, icons = {}, buoyMarkers = {}, pinMarker = null;
   let latest = null, lastT = undefined, lastSpot = null, onScreen = false;
   let runs = null, runsErr = false, frames = [], idx = 0, selT = Date.now(), frame = null, frameErr = false, loadingIdx = -1;
-  let playing = false, playTimer = 0, pin = null, rstate = { status: 'off' }, gen = 0, shown = true;
-  // `stale`: the selected time or layer changed while the Ocean view was hidden → sync on open
-  let stale = false;
+  let playing = false, playTimer = 0, pin = null, rstate = { status: 'off' }, gen = 0;
+  let full = false, sheet = null, sheetCredits = null, starting = null;
 
   // ---------- chrome (built once; map-independent) ----------
+  wrap.classList.add('om-pv'); wrap.inert = true;   // the preview is a picture: the button over it is the control
   wrap.insertAdjacentHTML('beforeend', `
     <div class="om-top">
+      <div class="om-layers" role="group" aria-label="Map layer">${MAIN.map(k => `<button type="button" data-layer="${k}" aria-pressed="false">${LAYERS[k].label}</button>`).join('')}</div>
       <div class="om-right">
         <div class="om-menuwrap">
-          <button type="button" class="om-pill om-layerbtn" aria-haspopup="true" aria-expanded="false"><span class="ic"></span><span class="nm"></span><span class="ud">${ICONS.updown}</span></button>
+          <button type="button" class="om-pill om-layerbtn" aria-haspopup="true" aria-expanded="false" aria-label="More layers and map options"><span class="nm">More</span><span class="ud">${ICONS.updown}</span></button>
           <div class="om-menu" role="menu" hidden>
-            ${ORDER.map(k => `<button type="button" role="menuitemradio" data-layer="${k}"><span class="ic">${ICONS[k]}</span>${LAYERS[k].label}</button>`).join('')}
+            ${MORE.map(k => `<button type="button" role="menuitemradio" data-layer="${k}"><span class="ic">${ICONS[k]}</span>${READ[k]}</button>`).join('')}
             <div class="om-sep"></div>
             <label class="om-row"><span class="ic">${ICONS.buoys}</span>Buoys<input type="checkbox" class="om-buoys"><i class="sw" aria-hidden="true"></i></label>
             <label class="om-row"><span class="ic">${ICONS.wind}</span>Motion<input type="checkbox" class="om-motion"><i class="sw" aria-hidden="true"></i></label>
             <div class="om-seg" role="group" aria-label="Appearance"><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></div>
             <div class="om-seg" role="group" aria-label="Basemap"><button type="button" data-base="map">Map</button><button type="button" data-base="sat">Satellite</button></div>
+            <div class="om-sep"></div>
+            <button type="button" class="om-row om-infoitem"><span class="ic">${ICONS.info}</span>About this layer</button>
           </div>
         </div>
-        <button type="button" class="om-sq om-infobtn" aria-label="Map info: layer, legend and source" aria-expanded="false">${ICONS.info}</button>
-        <button type="button" class="om-sq om-locate" aria-label="Recenter on the selected spot">${ICONS.locate}</button>
+        <button type="button" class="om-sq om-locate" aria-label="Center on the selected beach">${ICONS.locate}</button>
         ${coarse ? '' : `<div class="om-zoom"><button type="button" class="om-sq om-zin" aria-label="Zoom in">${ICONS.plus}</button><button type="button" class="om-sq om-zout" aria-label="Zoom out">${ICONS.minus}</button></div>`}
       </div>
     </div>
+    <div class="om-key" aria-live="polite"><div class="om-read"></div><div class="om-leg"></div></div>
     <div class="om-info" role="dialog" aria-label="Map info" hidden>
       <div class="om-ih"><span class="ic"></span><b class="om-inm"></b><button type="button" class="om-x om-iclose" aria-label="Close info">${ICONS.close}</button></div>
       <div class="om-legbody"></div>
@@ -142,21 +161,26 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     <div class="om-insp" hidden></div>
     <div class="om-time"></div>`);
   const $ = s => wrap.querySelector(s);
-  const topEl = wrap.querySelector(':scope > .om-top'); // the Wind view (same area) has its own top bar
-  const menu = $('.om-menu'), layerBtn = $('.om-layerbtn'), info = $('.om-info'), infoBtn = $('.om-infobtn'), legBody = $('.om-legbody'), insp = $('.om-insp'), srcEl = $('.om-src');
+  const topEl = wrap.querySelector(':scope > .om-top');
+  const menu = $('.om-menu'), layerBtn = $('.om-layerbtn'), info = $('.om-info'), infoBtn = $('.om-infoitem'), legBody = $('.om-legbody'), insp = $('.om-insp'), srcEl = $('.om-src');
+  const readEl = $('.om-read'), legEl = $('.om-leg');
+  const pvKey = openBtn?.querySelector('.om-pv-k'), pvRead = openBtn?.querySelector('.om-pv-v');
   const timeline = createTimeline($('.om-time'), { onPick: (i, o) => pickIndex(i, o), onPlay: () => togglePlay(), onStep: d => step(d), open: ui.timeOpen, onToggle: on => { ui.timeOpen = on; save(); } });
 
-  // one panel at a time: the layer menu and Info never overlap (the Forecast panel sits at the bottom)
+  // one panel at a time: the More menu and Info never overlap (the Forecast panel sits at the bottom)
   const openMenu = on => { menu.hidden = !on; layerBtn.setAttribute('aria-expanded', String(on)); if (on) openInfo(false); };
-  const openInfo = on => { info.hidden = !on; infoBtn.setAttribute('aria-expanded', String(on)); infoBtn.classList.toggle('on', on); if (on) openMenu(false); };
+  const openInfo = on => { info.hidden = !on; if (on) openMenu(false); };
   layerBtn.addEventListener('click', e => { e.stopPropagation(); openMenu(menu.hidden); });
-  infoBtn.addEventListener('click', e => { e.stopPropagation(); openInfo(info.hidden); });
-  $('.om-iclose').addEventListener('click', e => { e.stopPropagation(); openInfo(false); infoBtn.focus(); });
+  infoBtn.addEventListener('click', e => { e.stopPropagation(); openInfo(true); info.querySelector('.om-iclose').focus({ preventScroll: true }); });
+  $('.om-iclose').addEventListener('click', e => { e.stopPropagation(); openInfo(false); layerBtn.focus({ preventScroll: true }); });
   document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('.om-menuwrap')) openMenu(false); });
-  document.addEventListener('keydown', e => {
+  // Escape closes the menu or Info first (and is then used up, so it doesn't also close the map)
+  wrap.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (!menu.hidden) { openMenu(false); layerBtn.focus(); } else if (!info.hidden) { openInfo(false); infoBtn.focus(); }
+    if (!menu.hidden) { e.preventDefault(); e.stopPropagation(); openMenu(false); layerBtn.focus(); }
+    else if (!info.hidden) { e.preventDefault(); e.stopPropagation(); openInfo(false); layerBtn.focus(); }
   });
+  $('.om-layers').addEventListener('click', e => { const b = e.target.closest('[data-layer]'); if (b && b.dataset.layer !== ui.layer) setLayer(b.dataset.layer); });
   menu.addEventListener('click', e => {
     const b = e.target.closest('[data-layer]'); if (b) { setLayer(b.dataset.layer); openMenu(false); return; }
     const t = e.target.closest('[data-theme]'); if (t) { ui.theme = t.dataset.theme; save(); applyLook(); return; }
@@ -164,22 +188,30 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   });
   $('.om-buoys').addEventListener('change', e => { ui.buoys = e.target.checked; save(); drawBuoys(); });
   $('.om-motion').addEventListener('change', e => { ui.motion = e.target.checked; save(); flow?.setMotion(ui.motion); });
-  $('.om-locate').addEventListener('click', () => recenter(true));
+  $('.om-locate').addEventListener('click', () => centerOnBeach(true));
   $('.om-zin')?.addEventListener('click', () => map?.zoomIn());
   $('.om-zout')?.addEventListener('click', () => map?.zoomOut());
-  [menu, info, insp, topEl, $('.om-time')].forEach(el => ['pointerdown', 'dblclick', 'wheel', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation(), { passive: true })));
+  [menu, info, insp, topEl, $('.om-key'), $('.om-time')].forEach(el => ['pointerdown', 'dblclick', 'wheel', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation(), { passive: true })));
+  openBtn?.addEventListener('click', () => openFull());
+  renderCredits();
 
   // ---------- lazy init ----------
-  // start watching only once the app has laid the page out (while it's loading the page is short
-  // and everything looks "near")
-  // Start the map before it enters the viewport so its libraries, coast and first model frame
-  // can arrive during the scroll. Keep it below the camera's initial viewport on phones.
-  const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); init(); } }, { rootMargin: `${coarse ? 900 : 600}px 0px` });
+  // The preview starts loading when it is about a screen away — after the app has laid the page out
+  // (while it's loading the page is short and everything looks "near") and once the camera is past
+  // connecting — so its libraries, tiles and first model frame never compete with the camera.
+  const cameraSettled = () => new Promise(res => {
+    const t0 = Date.now(), check = () => { const s = document.getElementById('media')?.dataset.camState; if ((s && s !== 'connecting') || Date.now() - t0 > 8000) res(); else setTimeout(check, 400); };
+    check();
+  });
+  const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 200)));
+  const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); cameraSettled().then(idle).then(start); } }, { rootMargin: '600px 0px' });
   let watching = false;
+  const start = () => (starting ||= init());
 
   async function init() {
     try { [L, coast] = await Promise.all([loadLeaflet(), loadCoast()]); } catch { mapEl.innerHTML = '<p class="na">Map temporarily unavailable</p>'; return; }
     map = L.map(mapEl, mapOptions({ minZoom: 6, maxZoom: 14, zoomSnap: 0.25 }));
+    setInteractive(full);
     homeFit();
     tiles.map = L.tileLayer(TOPO.url, { ...TOPO.options, className: 'om-basemap' });
     tiles.sat = [L.tileLayer(BASE.url, { ...BASE.options, className: 'om-sat' }), L.tileLayer(DETAIL.url, { ...DETAIL.options, className: 'om-sat' })];
@@ -188,19 +220,78 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     flow = createFlow(map, L, { reduced: reducedMotion, isWater: (x, y) => field.isWater(x, y) });
     flow.setMotion(ui.motion); flow.setTheme(ui.theme);
     applyLook();
-    setupGestures(map, mapEl, { host: topEl });
-    map.on('click', e => { if (ui.layer === 'radar') return; setPin(e.latlng); });
+    setupGestures(map, mapEl);
+    map.on('click', e => { if (ui.layer === 'radar' || !full) return; setPin(e.latlng); });
     map.on('zoomend', () => { mapEl.classList.toggle('om-far', map.getZoom() < 10); placeInspector(); });
     map.on('move', placeInspector);
     mapEl.classList.toggle('om-far', map.getZoom() < 10);
     new IntersectionObserver(es => {
       onScreen = es.some(e => e.isIntersecting);
-      flow.setActive(onScreen && shown && ui.layer !== 'radar' && ui.layer !== 'sst');
+      syncActive();
       if (!onScreen && playing) stopPlay();
     }, { threshold: 0.05 }).observe(mapEl);
     if (latest) applyApp();
     drawBuoys();
     setLayer(ui.layer, true);
+  }
+  /** Animation only in the full map; radar scans are fetched only while the map can be seen. */
+  function syncActive() {
+    if (!map) return;
+    flow.setActive(full && onScreen && ui.layer !== 'radar' && ui.layer !== 'sst');
+    if (ui.layer === 'radar' && radar) { if (full || onScreen) radar.enable(); else radar.disable(); }
+  }
+  /** Preview: a picture (no pan, zoom or taps — the page scrolls over it). Full: every gesture. */
+  function setInteractive(on) {
+    if (!map) return;
+    for (const h of ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard']) if (map[h]) on ? map[h].enable() : map[h].disable();
+  }
+
+  // ---------- preview ⇄ full map ----------
+  function ensureSheet() {
+    if (sheet) return sheet;
+    sheet = createSheet({ cls: 'sheet-map', label: 'Map' });
+    sheetCredits = document.createElement('p'); sheetCredits.className = 'om-credits om-credits-sheet';
+    sheet.on('close', () => { stopPlay(); openMenu(false); openInfo(false); hidePin(); });
+    sheet.on('closed', closeFull);
+    return sheet;
+  }
+  function openFull() {
+    const s = ensureSheet();
+    if (s.isOpen) return;
+    const sp = latest?.spots.find(x => x.id === latest.spotId);
+    s.open(openBtn, { title: 'Map', sub: sp ? `Around ${sp.fullName || sp.name}` : '', anchor: section });
+    full = true;
+    s.body.append(wrap, sheetCredits);
+    wrap.classList.remove('om-pv'); wrap.classList.add('om-full'); wrap.inert = false;
+    renderCredits();
+    start().then(() => {
+      if (!full || !map) return;
+      setInteractive(true);
+      map.invalidateSize({ animate: false });
+      centerOnBeach(false);
+      syncActive(); renderTime();
+    });
+    if (map) { setInteractive(true); map.invalidateSize({ animate: false }); centerOnBeach(false); syncActive(); }
+  }
+  function closeFull() {
+    if (!full) return;
+    full = false;
+    slot.prepend(wrap);
+    wrap.classList.remove('om-full'); wrap.classList.add('om-pv'); wrap.inert = true;
+    if (!map) return;
+    setInteractive(false);
+    map.invalidateSize({ animate: false });
+    centerOnBeach(false);
+    syncActive();
+  }
+  /** Centre on the selected beach, close enough to read the beach names around it. */
+  function centerOnBeach(animate) {
+    if (!map || !latest) return;
+    const sp = latest.spots.find(x => x.id === latest.spotId);
+    if (!sp) return;
+    const s = map.getSize(); if (!s.x || !s.y) return;
+    const z = Math.min(full ? 11.5 : 10.75, map.getBoundsZoom(L.latLngBounds(breaksBounds(sp)), false));
+    map.setView([sp.lat, sp.lon], z, { animate: !!animate && !reducedMotion() });
   }
 
   // Fit the Delmarva home view once the map has a real size. Built while hidden (the Wind view is
@@ -208,9 +299,10 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   let homed = false;
   function homeFit() {
     if (homed || !map) return;
-    const sel = latest?.spots.find(x => x.id === latest.spotId), B = breaksBounds(sel);   // open on the breaks, names readable
-    const s = map.getSize(); if (!s.x || !s.y) { map.setView(L.latLngBounds(B).getCenter(), 11, { animate: false }); return; }
-    homed = true; map.fitBounds(B, { ...BREAK_PAD, animate: false });
+    const sel = latest?.spots.find(x => x.id === latest.spotId), B = breaksBounds(sel);   // open on the beach, names readable
+    const s = map.getSize(); if (!s.x || !s.y) { map.setView(sel ? [sel.lat, sel.lon] : L.latLngBounds(B).getCenter(), 11, { animate: false }); return; }
+    homed = true;
+    if (sel) centerOnBeach(false); else map.fitBounds(B, { ...BREAK_PAD, animate: false });
   }
 
   // ---------- look: appearance + basemap ----------
@@ -235,26 +327,26 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     const prevKind = LAYERS[ui.layer]?.kind;
     ui.layer = k; save();
     const lay = LAYERS[k];
-    layerBtn.querySelector('.ic').innerHTML = ICONS[k];
-    layerBtn.querySelector('.nm').textContent = lay.label;
+    wrap.querySelectorAll('.om-layers [data-layer]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layer === k)));
+    layerBtn.querySelector('.nm').textContent = MORE.includes(k) ? READ[k] : 'More';
+    layerBtn.classList.toggle('on', MORE.includes(k));
     info.querySelector('.ic').innerHTML = ICONS[k];
     info.querySelector('.om-inm').textContent = lay.label;
     menu.querySelectorAll('[data-layer]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.layer === k)));
     wrap.classList.toggle('om-radar', k === 'radar');
-    renderLegend();
+    renderLegend(); renderRead();
     if (!map) return;
     stopPlay();
     if (k === 'radar') {
       field.clear(); flow.set(null); flow.setActive(false); hidePin(false);
       if (!radar) radar = createRadar(map, L, { reduced: reducedMotion, onState: s => { rstate = s; renderRadarTime(); } });
-      if (shown) radar.enable(); else stale = true; // hidden: no radar polling until the map is opened
+      syncActive(); // scans are fetched only while the map can be seen
       renderRadarTime();
       return;
     }
     radar?.disable();
-    flow.setActive(onScreen && shown && k !== 'sst');
+    syncActive();
     if (lay.kind !== prevKind || initial || !frames.length) { frames = []; frame = null; }
-    if (!shown) { stale = true; renderTime(); return; } // hidden: nothing is fetched until the map is opened
     loadLayer();
   }
 
@@ -297,7 +389,7 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
       if (my !== gen || loadingIdx !== i) return;
       frame = f; frameErr = false; loadingIdx = -1;
       showFrame();
-      if (shown) src.prefetch(lay.kind, run, frames, i, playing ? 5 : 3);
+      if (full) src.prefetch(lay.kind, run, frames, i, playing ? 5 : 3); // the preview shows one frame: no prefetch
     } catch {
       if (my !== gen || loadingIdx !== i) return;
       loadingIdx = -1; frameErr = true;
@@ -310,7 +402,7 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     if (!frame || !lay.field) return;
     field.set({ frame, field: lay.field, scale: lay.scale, water: lay.water });
     flow.set(motionFor(frame, ui.layer));
-    renderTime(); renderInspector(); renderSource();
+    renderTime(); renderInspector(); renderSource(); renderRead();
   }
 
   function motionFor(f, k) {
@@ -361,22 +453,25 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
 
   // ---------- rendering: time strip, source, legend ----------
   /** The Forecast panel, and the same valid / observed time spelled out in Info. */
-  function setTl(o) { timeline.set(o); info.querySelector('.om-ivalid').textContent = o.chipTitle || ''; }
+  function setTl(o) {
+    timeline.set(o); info.querySelector('.om-ivalid').textContent = o.chipTitle || '';
+    if (pvKey) pvKey.innerHTML = `<b>${esc(READ[ui.layer])}</b>${o.short ? ` · ${esc(o.short)}` : ''}`;
+  }
   function renderTime() {
     if (ui.layer === 'radar') return renderRadarTime();
     const lay = LAYERS[ui.layer];
     if (runsErr && !frame) {
-      setTl({ frames: [], index: 0, mode: 'single', chip: `${lay.label} · ${UNAVAILABLE}`, unavailable: true, disabled: true });
+      setTl({ frames: [], index: 0, mode: 'single', chip: `${lay.label} · ${UNAVAILABLE}`, short: 'not available', unavailable: true, disabled: true });
       renderSource();
       return;
     }
-    if (!frames.length || (lay.kind !== 'sst' && !runs)) { setTl({ frames: [], index: 0, mode: 'single', chip: 'Loading…', loading: true, disabled: true }); return; }
+    if (!frames.length || (lay.kind !== 'sst' && !runs)) { setTl({ frames: [], index: 0, mode: 'single', chip: 'Loading…', short: 'loading…', loading: true, disabled: true }); return; }
     if (lay.kind === 'sst') {
       const t = frames[0].t;
       const fr = t ? freshness('sst', t) : null;
       setTl({
         frames, index: 0, mode: 'single', loading: !frame,
-        chip: t ? `Sea temp · Analysis ${utcDay(t)} · ${fr.age} old` : 'Loading…',
+        chip: t ? `Sea temp · Analysis ${utcDay(t)} · ${fr.age} old` : 'Loading…', short: t ? `analysis ${utcDay(t)}` : 'loading…',
         chipNote: fr?.delayed ? delayedLabel(fr.ageMs) : 'satellite analysis',
         chipTitle: t ? `MUR SST daily analysis for ${utcDay(t)} ${utcHM(t)} — not a live reading` : '',
         unavailable: !!fr?.delayed,
@@ -387,7 +482,7 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     const st = modelStatus();
     setTl({
       frames, index: idx, mode: 'forecast', playing,
-      chip: chipLabel(f.t),
+      chip: `Forecast · ${chipLabel(f.t)}`, short: shortWhen(f.t),
       chipNote: frameErr ? 'not available' : loadingIdx === idx ? 'loading…' : st.delayed ? delayedLabel(st.ageMs) : '',
       chipTitle: `Forecast valid ${chipLabel(f.t)} · ${runLabel(f.t - f.fh * 3600e3)} (+${f.fh} h)`,
       loading: loadingIdx === idx, unavailable: frameErr || st.delayed,
@@ -417,9 +512,9 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     if (late?.delayed && rstate.status !== 'unavailable') note = delayedLabel(late.ageMs);
     setTl({
       frames: fr.length ? fr : [], index: rstate.frame ?? 0, mode: 'observed', playing: !!rstate.playing,
-      chip, chipNote: note, chipTitle: title, unavailable: rstate.status === 'unavailable' || !!late?.delayed, loading: rstate.status === 'loading', disabled: rstate.status === 'unavailable' || !fr.length,
+      chip, chipNote: note, chipTitle: title, short: rstate.t ? `observed ${hmFmt.format(rstate.t)}` : rstate.status === 'unavailable' ? 'not available' : 'loading…', unavailable: rstate.status === 'unavailable' || !!late?.delayed, loading: rstate.status === 'loading', disabled: rstate.status === 'unavailable' || !fr.length,
     });
-    renderSource();
+    renderSource(); renderRead();
   }
 
   function renderSource() {
@@ -444,7 +539,7 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     } else if (runsErr) late = UNAVAILABLE;
     srcEl.innerHTML = html + (late ? ` <em class="om-late">${esc(late)}</em>` : '');
     srcEl.classList.toggle('late', !!late);
-    infoBtn.classList.toggle('late', !!late); // a small dot: something is delayed — details in Info
+    layerBtn.classList.toggle('late', !!late); // a small dot: something is delayed — details in About this layer
   }
 
   function renderLegend() {
@@ -452,6 +547,49 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     const steps = sc.legend;
     legBody.innerHTML = `<div class="om-legh">${esc(sc.units)}</div><div class="om-legrow">`
       + steps.map((v, i) => `<div class="om-legs" style="--c:${cssColor(sc, sc.discrete ? v : (i < steps.length - 1 ? (v + steps[i + 1]) / 2 : v + 1))}"><span>${v}${i === steps.length - 1 ? '+' : ''}</span></div>`).join('') + '</div>';
+    // the full map's always-visible key: the same colours with their values and units (radar in words)
+    const cells = steps.map((v, i) => `<i style="--c:${cssColor(sc, sc.discrete ? v : (i < steps.length - 1 ? (v + steps[i + 1]) / 2 : v + 1))}">${ui.layer === 'radar' ? '' : `${v}${i === steps.length - 1 ? '+' : ''}`}</i>`).join('');
+    legEl.innerHTML = ui.layer === 'radar'
+      ? `<span class="om-lgw">Light</span><span class="om-lgr">${cells}</span><span class="om-lgw">Heavy</span>`
+      : `<span class="om-lgr">${cells}</span><span class="om-lgu">${esc(sc.units)}</span>`;
+  }
+
+  // ---------- the value at the selected beach (the full map's key and the preview) ----------
+  // Waves, period and sea temperature are sampled just off the beach (the model's sea cells, a few
+  // km out — the beach itself is on the land side of the grid); wind at the beach. Radar: the scan time.
+  function beachValue() {
+    const sp = latest?.spots.find(x => x.id === latest.spotId);
+    if (!sp) return null;
+    const name = sp.fullName || sp.name;
+    if (ui.layer === 'radar') {
+      if (rstate.status === 'unavailable') return { where: name, text: `Radar ${UNAVAILABLE.toLowerCase()}` };
+      if (!rstate.t) return { where: name, text: 'Loading radar…' };
+      return { where: name, text: rstate.empty ? `No rain or snow in view · ${hmFmt.format(rstate.t)}` : `Observed ${hmFmt.format(rstate.t)} · rain and snow in colour` };
+    }
+    if (!frame || frame.kind !== LAYERS[ui.layer].kind) return { where: name, text: 'Loading…' };
+    const g = frame.grid, F = frame.fields;
+    const sea = f => { for (const dx of [0, 0.04, 0.08, 0.13, 0.2, 0.3]) { const v = sampleField(g, f, sp.lat, sp.lon + dx); if (v === v) return [v, dx]; } return [NaN, 0]; };
+    if (frame.kind === 'wave') {
+      const [h, dx] = sea(F.height); if (h !== h) return { where: name, text: 'No model waves here' };
+      const p = sampleField(g, F.period, sp.lat, sp.lon + dx), d = sampleDir(g, F.dir, sp.lat, sp.lon + dx);
+      const bits = ui.layer === 'period' ? [`${Math.round(p)} sec`, `${h.toFixed(1)} ft`] : [`${h.toFixed(1)} ft`, p === p ? `${Math.round(p)} sec` : null];
+      return { where: `Off ${name}`, text: [...bits, d === d ? `from ${compass(d)}` : null].filter(Boolean).join(' · '), short: bits[0] };
+    }
+    if (frame.kind === 'wind') {
+      const v = sampleField(g, F.speed, sp.lat, sp.lon), d = sampleDir(g, F.dir, sp.lat, sp.lon), gu = F.gust ? sampleField(g, F.gust, sp.lat, sp.lon) : NaN;
+      if (v !== v) return { where: name, text: 'No model wind here' };
+      return { where: name, text: [`${Math.round(v)} mph`, d === d ? `from ${compass(d)}` : null, gu === gu && gu >= v + 3 ? `gusts ${Math.round(gu)}` : null].filter(Boolean).join(' · '), short: `${Math.round(v)} mph${d === d ? ' ' + compass(d) : ''}` };
+    }
+    if (frame.kind === 'sst') {
+      const [v] = sea(F.temp); if (v !== v) return { where: name, text: 'No sea temp here' };
+      return { where: `Off ${name}`, text: `${Math.round(v)}°F · satellite analysis`, short: `${Math.round(v)}°F` };
+    }
+    return null;
+  }
+  function renderRead() {
+    const v = beachValue();
+    readEl.innerHTML = v ? `<b>${esc(v.where)}</b> ${esc(v.text)}${ui.layer === 'radar' ? '' : ' <i class="om-tag">Model</i>'}` : '';
+    if (pvRead) pvRead.textContent = v?.short ? `${v.where} · ${v.short}` : '';
   }
 
   function renderCredits() {
@@ -459,9 +597,10 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
       ? '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · USGS'
       : 'Map: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>';
     // a short line stays visible (the imagery credit is required while Satellite is on); the full list opens
-    const short = ui.base === 'sat' ? 'Sentinel-2 cloudless by EOX · ' : '';
-    creditsEl.innerHTML = `<details class="om-cred"><summary>${short}NOAA · NASA JPL · USGS · Natural Earth <span class="om-more">Sources</span></summary>
-      <span>${base} · Coastline: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · Waves: NOAA GFS-Wave (WAVEWATCH III) · Wind: NOAA GFS · Sea temp: MUR SST (NASA JPL) via NOAA CoastWatch ERDDAP · Buoys: NOAA NDBC · Radar: NOAA/NWS MRMS via <a href="https://nowcoast.noaa.gov" target="_blank" rel="noopener">NOAA nowCOAST</a>. Regional model guidance — not a nearshore surf forecast; map data does not feed Pirate Score.</span></details>`;
+    const short = ui.base === 'sat' ? 'Imagery: Sentinel-2 cloudless by <a href="https://eox.at" target="_blank" rel="noopener">EOX</a> · ' : 'Map: USGS · ';
+    // the page: one short line under the preview (it never opens); the full map: the whole list
+    if (creditsEl) creditsEl.innerHTML = `${short}NOAA · NASA JPL · Natural Earth`;
+    if (sheetCredits) sheetCredits.innerHTML = `<span>${base} · Coastline: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · Waves: NOAA GFS-Wave (WAVEWATCH III) · Wind: NOAA GFS · Sea temp: MUR SST (NASA JPL) via NOAA CoastWatch ERDDAP · Buoys: NOAA NDBC · Radar: NOAA/NWS MRMS via <a href="https://nowcoast.noaa.gov" target="_blank" rel="noopener">NOAA nowCOAST</a>. Regional model guidance — not a nearshore surf forecast; map data does not feed Pirate Score.</span>`;
   }
 
   // ---------- inspector ----------
@@ -499,7 +638,7 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     return null;
   }
   function renderInspector() {
-    if (!pin || ui.layer === 'radar') { insp.hidden = true; return; }
+    if (!pin || ui.layer === 'radar' || !full) { insp.hidden = true; return; }
     const d = inspectorLines();
     if (!d) { insp.hidden = true; return; }
     insp.innerHTML = `<button type="button" class="om-x" aria-label="Close">${ICONS.close}</button>
@@ -569,16 +708,15 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
       icons[m.id] = html;
       markers[m.id].setZIndexOffset(m.id === spotId ? 1000 : 0);
     }
-    // switching beaches moves the map only when the new beach is off screen (then: its breaks)
-    if (lastSpot && spotId !== lastSpot) { const sp = spots.find(x => x.id === spotId); if (sp && !map.getBounds().pad(-0.08).contains([sp.lat, sp.lon])) map.fitBounds(breaksBounds(sp), { ...BREAK_PAD, animate: !reducedMotion() }); }
+    // another beach: the preview follows it (always centred on the selected beach); the full map moves only
+    // when the new beach is off screen (a beach tapped on the map is already in view)
+    if (lastSpot && spotId !== lastSpot) {
+      const sp = spots.find(x => x.id === spotId);
+      if (!full) centerOnBeach(false);
+      else if (sp && !map.getBounds().pad(-0.08).contains([sp.lat, sp.lon])) map.setView([sp.lat, sp.lon], map.getZoom(), { animate: !reducedMotion() });
+      if (sp && sheet?.isOpen) sheet.setTitle('Map', `Around ${sp.fullName || sp.name}`);
+    }
     lastSpot = spotId;
-  }
-  function recenter(force) {
-    if (!map || !latest) { map?.fitBounds(HOME); return; }
-    const sp = latest.spots.find(s => s.id === latest.spotId);
-    const home = L.latLngBounds(HOME);
-    if (force) { map.fitBounds(breaksBounds(sp), BREAK_PAD); return; }
-    if (sp && !map.getBounds().pad(-0.05).contains([sp.lat, sp.lon])) map.setView([sp.lat, sp.lon], Math.max(map.getZoom(), 9), { animate: !reducedMotion() });
   }
 
   // SHARED TIME: PirateCast → map. A new PirateCast selection moves the map to the nearest real
@@ -588,20 +726,10 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   function followApp(t) {
     const want = t ? t.getTime() : Date.now();
     selT = want;
-    if (!shown) { stale = true; return; } // hidden: catch up when opened (no forecast requests meanwhile)
     if (!map || ui.layer === 'radar' || ui.layer === 'sst' || !frames.length) return;
     stopPlay();
     const i = nearestFrame(frames, want);
     if (i !== idx || !frame) showIndex(i);
-  }
-
-  /** Opened after being hidden: catch up with the app's beach and selected time, reusing cached frames. */
-  function syncOnOpen() {
-    if (latest) applyApp();
-    if (ui.layer === 'radar') { radar?.enable(); stale = false; return; }
-    const was = stale; stale = false;
-    if (!frames.length || frame == null && loadingIdx < 0 || (ui.layer !== 'sst' && was && !runs)) { loadLayer(); return; }
-    if (was && ui.layer !== 'sst') { const i = nearestFrame(frames, selT); if (i !== idx || !frame) showIndex(i); }
   }
 
   return {
@@ -610,18 +738,13 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
       if (!watching && document.body.dataset.state !== 'loading') { watching = true; requestAnimationFrame(() => near.observe(section)); }
       const tKey = data.t ? data.t.getTime() : null;
       if (tKey !== lastT) { lastT = tKey; followApp(data.t); }
-      applyApp();
+      applyApp(); renderRead();
     },
-    /** The Ocean view is the one on screen (false while the Wind view shares the area). */
-    setShown(on) {
-      shown = on;
-      for (const el of [mapEl, topEl, $('.om-time'), info, insp]) el.classList.toggle('om-off', !on);
-      if (!on) { stopPlay(); openMenu(false); openInfo(false); radar?.disable(); gen++; loadingIdx = -1; } // gen++: drop in-flight loads
-      if (map) {
-        flow.setActive(on && onScreen && ui.layer !== 'radar' && ui.layer !== 'sst');
-        if (on) { map.invalidateSize(); homeFit(); syncOnOpen(); }
-      }
-    },
+    /** Open the full map over the page (the preview's tap does the same). */
+    open: () => openFull(),
+    close: () => sheet?.close(),
+    get full() { return full; },
+    get sheet() { return sheet; },
     get ready() { return !!map; },
     get map() { return map; },
     get radar() { return radar; },
