@@ -1,5 +1,5 @@
 // The Weather card's rain answer and radar: plain words to the hour (never minutes), and radar that is
-// centred on the beach, kept out of the launch bundle, and fetched only when the Rain sheet is opened.
+// centred on the beach, kept out of the launch bundle, and fetched only when Radar is opened from the Rain sheet.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rainSummary } from '../js/ui/wxdash.js';
@@ -61,12 +61,12 @@ test('radar view is centred on the beach and scaled to the box', () => {
   assert.ok(s.px > 0 && s.px <= 320 * 0.3 && [1, 2, 5, 10, 20, 25, 50, 100].includes(s.mi));
 });
 
-test('radar code is not in the launch bundle and is fetched only when the Rain sheet opens', () => {
+test('radar code is not in the launch bundle and is fetched only when Radar is opened', () => {
   const graph = moduleGraph();
   assert.ok(!graph.includes('/js/ui/wxradar.js'), 'wxradar.js is not statically imported');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('wxradar.js'), 'and not preloaded');
   const dash = readFileSync(new URL('../js/ui/wxdash.js', import.meta.url), 'utf8');
   assert.match(dash, /import\('\.\/wxradar\.js'\)/, 'loaded with a dynamic import');
-  assert.match(dash, /if \(!sheet\?\.isOpen \|\| kind !== 'rain' \|\| !spotNow\) \{ radar\?\.hide\(\); return; \}/, '…only while the Rain sheet is open');
+  assert.match(dash, /if \(!sheet\?\.isOpen \|\| kind !== 'radar' \|\| !spotNow\) \{ radar\?\.hide\(\); return; \}/, '…only while the Radar view (from the Rain sheet) is open');
 });

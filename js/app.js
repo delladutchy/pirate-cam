@@ -251,6 +251,12 @@ $('#sportMenu').addEventListener('click', e => {
   lastDayKey = ''; renderSpotNav(); renderConditions();
 });
 document.addEventListener('pointerdown', e => { if (!$('#sportMenu').hidden && !e.target.closest('#sportPick')) sportMenu(false); });
+// iOS Safari shows a control's :active (pressed) look only when the page listens for touches
+document.addEventListener('touchstart', () => {}, { passive: true });
+// focus rings on the page's controls only for keyboard use: a finger that closes a sheet gets focus back on
+// what it tapped (for VoiceOver and keys) without a ring drawn around it
+addEventListener('keydown', e => { if (e.key === 'Tab') document.documentElement.classList.add('kbd'); }, true);
+addEventListener('pointerdown', () => document.documentElement.classList.remove('kbd'), true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sportMenu').hidden) { sportMenu(false); $('#sportBtn').focus(); } });
 
 /** Days + each day's skim window and DAY'S BEST, computed once per loaded result. The same

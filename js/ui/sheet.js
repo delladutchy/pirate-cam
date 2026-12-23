@@ -8,8 +8,11 @@
 // outside the panel, or a drag down on its top bar. Built on <dialog> (showModal): focus moves into
 // the sheet, the page behind is inert, and focus returns to what opened it (without scrolling to it).
 // While a sheet is open the page itself cannot scroll (html.sh-lock), so a swipe in the sheet never
-// moves the page underneath.
+// moves the page underneath. A sheet can show another view in place (show(), with a Back button:
+// setBack()) — e.g. Rain → Radar — without closing. Opening again while one is still sliding away
+// finishes that close first, so a quick close-and-reopen never leaves the panel half way.
 const X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>';
+const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>';
 const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 let seq = 0;
 
@@ -19,22 +22,33 @@ export function createSheet({ cls = '', label = '' } = {}) {
   d.className = `sheet${cls ? ' ' + cls : ''}`;
   d.setAttribute('aria-labelledby', `${id}-t`);
   d.innerHTML = `<div class="sh-panel"><header class="sh-head"><span class="sh-grab" aria-hidden="true"></span>`
-    + `<div class="sh-tt"><h2 class="sh-title" id="${id}-t" tabindex="-1">${label}</h2><p class="sh-sub"></p></div>`
+    + `<button type="button" class="sh-back" aria-label="Back" hidden>${BACK}</button><div class="sh-tt"><h2 class="sh-title" id="${id}-t" tabindex="-1">${label}</h2><p class="sh-sub"></p></div>`
     + `<button type="button" class="sh-x" aria-label="Close">${X}</button></header><div class="sh-body"></div></div>`;
   document.body.appendChild(d);
   const panel = d.querySelector('.sh-panel'), head = d.querySelector('.sh-head'), body = d.querySelector('.sh-body');
-  const title = d.querySelector('.sh-title'), sub = d.querySelector('.sh-sub');
+  const title = d.querySelector('.sh-title'), sub = d.querySelector('.sh-sub'), back = d.querySelector('.sh-back');
   const modal = typeof d.showModal === 'function';
-  let isOpen = false, opener = null, anchor = null, anchorTop = 0, savedY = 0, refocus = null, timer = 0;
+  let isOpen = false, opener = null, anchor = null, anchorTop = 0, savedY = 0, refocus = null, timer = 0, onBack = null;
   const handlers = { open: [], close: [], closed: [] };
   const emit = k => handlers[k].forEach(f => { try { f(); } catch (e) { console.warn('sheet:', e); } });
 
   function setTitle(t, s = '') { title.textContent = t || ''; sub.textContent = s || ''; sub.hidden = !s; }
+  /** A Back button left of the title (fn), or none (null). */
+  function setBack(fn, label = 'Back') { onBack = fn || null; back.hidden = !onBack; back.setAttribute('aria-label', label); }
+  /** Another view in the open sheet: new title, the body from its top, focus on the title. */
+  function show({ title: t, sub: s } = {}) {
+    if (t !== undefined) setTitle(t, s);
+    body.scrollTop = 0;
+    title.focus({ preventScroll: true });
+  }
+  /** A close still sliding away: finish it now. */
+  function settle() { if (timer) { clearTimeout(timer); finish(); } }
 
   function open(from = null, { title: t, sub: s, anchor: a = null, focus = null } = {}) {
+    if (isOpen) { if (t !== undefined) setTitle(t, s); return; }
+    settle();
     if (t !== undefined) setTitle(t, s);
-    if (isOpen) return;
-    isOpen = true; clearTimeout(timer);
+    isOpen = true;
     opener = from; refocus = focus;
     anchor = a || from?.closest?.('section.panel') || from || null;
     anchorTop = anchor?.getBoundingClientRect?.().top ?? 0;
@@ -42,11 +56,11 @@ export function createSheet({ cls = '', label = '' } = {}) {
     document.documentElement.classList.add('sh-lock');
     panel.style.transform = '';
     if (modal) d.showModal(); else d.setAttribute('open', '');
-    body.scrollTop = 0;
+    d.scrollTop = 0; body.scrollTop = 0;
     title.focus({ preventScroll: true });
     emit('open');
     if (reduced()) d.classList.add('in');
-    else requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('in')));
+    else requestAnimationFrame(() => requestAnimationFrame(() => { if (isOpen) d.classList.add('in'); }));   // (closed again within a frame: stay closed)
   }
 
   function close() {
@@ -55,24 +69,29 @@ export function createSheet({ cls = '', label = '' } = {}) {
     d.classList.remove('in');
     panel.style.transform = '';
     emit('close');
-    const done = () => {
+    if (reduced()) finish(); else timer = setTimeout(finish, 240);
+  }
+  function finish() {
+    timer = 0;
+    {   // the close itself (also run at once when the sheet is opened again while still sliding away)
       if (modal && d.open) d.close(); else d.removeAttribute('open');
       if (!document.querySelector('dialog.sheet[open]')) document.documentElement.classList.remove('sh-lock');
       // back to the same place: the opening section where it was on screen (or the same scroll offset)
       const top = anchor?.isConnected ? anchor.getBoundingClientRect().top : null;
       if (top != null && Math.abs(top - anchorTop) > 1) window.scrollTo(0, window.scrollY + top - anchorTop);
       else if (top == null && Math.abs(window.scrollY - savedY) > 1) window.scrollTo(0, savedY);
-      const back = (refocus && refocus()) || (opener?.isConnected ? opener : null);
-      back?.focus?.({ preventScroll: true });
+      const to = (refocus && refocus()) || (opener?.isConnected ? opener : null);
+      to?.focus?.({ preventScroll: true });
       opener = anchor = refocus = null;
+      setBack(null);
       emit('closed');
-    };
-    if (reduced()) done(); else timer = setTimeout(done, 240);
+    }
   }
 
   d.addEventListener('cancel', e => { e.preventDefault(); close(); });          // Escape
   d.addEventListener('click', e => { if (e.target === d) close(); });          // the dimmed page around the panel
   d.querySelector('.sh-x').addEventListener('click', close);
+  back.addEventListener('click', () => onBack?.());
 
   // drag the top bar down to close (it follows the finger; let go past ~90 px, or flick, to close)
   let drag = null;
@@ -98,7 +117,7 @@ export function createSheet({ cls = '', label = '' } = {}) {
 
   return {
     el: d, body, panel,
-    open, close, setTitle,
+    open, close, setTitle, setBack, show, settle,
     get isOpen() { return isOpen; },
     on(k, f) { handlers[k]?.push(f); return this; },
   };
