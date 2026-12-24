@@ -1339,12 +1339,18 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
 .sx-bs.tone-firing{color:var(--firing)}.sx-bs.tone-great{color:var(--great)}.sx-bs.tone-good{color:var(--good)}.sx-bs.tone-ok{color:var(--ok)}.sx-bs.tone-maybe{color:var(--maybe)}.sx-bs.tone-poor{color:var(--poor)}
 .sx-chev{flex:none;width:12px;height:12px;fill:none;stroke:var(--o-3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sx-best:disabled{cursor:default}
-/* the next three days under the best time: always this height (COMPACT_H in daygraph.js), drawn or not */
-.sx-graph{height:92px;margin:10px 0 0;overflow:hidden}
-.sx-graph:empty{border-radius:8px;background:rgba(255,255,255,.035)}
-.sx-graph .daygraph{display:block;width:100%;height:92px}
-.dg-compact .dg-dayl{font-size:10.5px;fill:var(--o-2)}
-.dg-compact .dg-dayl.dg-edge{fill:var(--o-tx)}
+/* the six days (under the best time on the card, and in the Score sheet): one row of equal tiles, no scrolling,
+   always this height (filled or not); on the card each tile sits above the card's own button, and a swipe that
+   starts on one still scrolls the page */
+.scorebox .pd-row.sx-days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;height:56px;margin:10px 0 0;padding:0;overflow:visible;scroll-snap-type:none}
+.sx-detail .pd-row.sx-days{margin:0 0 12px}
+.scorebox .sx-days .pd-day{position:relative;z-index:2;width:auto;height:56px;touch-action:manipulation}
+.scorebox .sx-days .pd-skel{width:auto}
+.scorebox .sx-days .pd-msg{grid-column:1/-1;align-self:center;position:relative;z-index:2;pointer-events:none}
+.pd-dt{font-size:9.5px;line-height:1;letter-spacing:.1px;color:var(--o-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pd-day.on .pd-dt{color:var(--o-2)}
+.scorebox .pd-day.low .pd-sc{text-underline-offset:3px}   /* the "less certain" dots clear of the date under them */
+.scorebox .pd-dt{margin-top:2px}
 .dg-wk{font-weight:700}
 .sx-best.sx-none>*{visibility:hidden}
 .sx-best.sx-none:not(.sx-wait){background:none}
@@ -1361,12 +1367,12 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
 .sx-load{width:58px;height:15px}
 /* the week as small day chips: the day and its best score */
 .scorebox .pd-row{gap:6px;margin:10px -14px 8px;padding:2px 14px;scroll-padding-left:14px}
-.scorebox .pd-day{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:62px;min-width:0;height:48px;padding:0;border-radius:10px;background:var(--o-card2);border:1px solid transparent}
+.scorebox .pd-day{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:62px;min-width:0;height:56px;padding:0;border-radius:10px;background:var(--o-card2);border:1px solid transparent}
 .scorebox .pd-day .pd-dn{font-size:10px;letter-spacing:.6px;gap:3px;margin:0}
 .scorebox .pd-day .pd-sc{font-size:17px;letter-spacing:-.3px;line-height:1;margin:0}
 .scorebox .pd-day.on{border-color:rgba(220,229,235,.55);background:#1e2731}
 .scorebox .pd-star{font-size:9px}
-.scorebox .pd-skel{width:62px;height:48px}
+.scorebox .pd-skel{width:62px;height:56px}
 @media (min-width:700px){.scorebox .pd-row{margin:10px 0 8px;padding:2px 0}.scorebox .pd-day{flex:1 0 62px}}
 .scorebox .pc-ctl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px}
 .scorebox .pc-ctl .seg{border:0;background:var(--o-card2);padding:3px;gap:0}

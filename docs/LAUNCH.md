@@ -103,3 +103,25 @@ is drawn, so drawing it moves nothing.
   forecast arrives); iOS Simulator Safari, Dewey cold
   1.4–1.6 s → 1.3–1.6 s. Nothing below the camera moved after the first paint (Chrome and WebKit; data held back 5 s; a beach
   switch).
+
+## 24 Dec 2026 (later): the Score card shows the six days instead of the graph
+
+The card's three-day graph is gone. In its place, under the score and the best time, is the week's row of day tiles
+(`#cardDays`, `createDayCards` in `js/ui/week.js`). That row used to be only in the Score sheet. Each tile shows the day,
+its best score and its date. There are six of them: today and the next five, or tomorrow and the five after it once
+today's skim hours are over. The forecast's waves currently reach the sixth day.
+- **Layout:** the row is one grid of six (no scrolling), 56 px tall from the first paint, with six quiet tiles while the
+  forecast loads. The Score sheet's row now uses the same six-across grid, so its sixth day isn't cut off. The card is
+  218 px tall (214 px before the graph, 254 px with it).
+- **Camera:** the tiles are drawn with the rest of the forecast, from the same `spotOutlook()` the sheet already used,
+  so the graph's wait for the camera is gone too. First picture, pre-graph code → this change (medians, alternating
+  runs):
+
+  | Camera and condition | Pre-graph code | This change |
+  |---|---|---|
+  | Dewey, cold, CPU ×4 | 1.75 s | 1.76 s |
+  | Southside, CPU ×4 | 1.12 s | 1.04 s |
+  | Dewey, WebKit | 1.57 s | 1.56 s |
+
+- **No layout jumps:** nothing below the camera moved after the first paint (Chrome and WebKit, data held back 5 s,
+  beach switch). Chrome's layout-shift score is 0.0018 on both, all of it from the card header's existing text.
