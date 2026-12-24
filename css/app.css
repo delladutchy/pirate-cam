@@ -792,6 +792,11 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
   .camcol .viewer:not(.is-fs):not(.pseudo-fs){margin-left:-14px;margin-right:-14px;border-radius:0;border-left:0;border-right:0}
   .viewer:not(.is-fs):not(.pseudo-fs) #media{aspect-ratio:3/2;overflow:hidden}
   .viewer:not(.is-fs):not(.pseudo-fs) #media iframe{position:absolute;top:0;left:-9.259%;width:118.519%;height:100%}
+  /* YouTube's player is shown whole and unmodified (its controls and logo sit at the edges): it letterboxes the
+     picture itself, and the box keeps its 3:2 size (no jump when switching beaches). A player its real size also
+     starts at the quality that fits it: cropped, 118% wide, it started a size up (720p instead of 480p on a 2× phone
+     screen) and its first picture came 0.3–0.6 s later on a slow connection (measured Dec 2026). */
+  .viewer:not(.is-fs):not(.pseudo-fs) #media[data-kind=youtube] iframe{left:0;width:100%}
   .viewer:not(.is-fs):not(.pseudo-fs) #media video,.viewer:not(.is-fs):not(.pseudo-fs) #media .cam-held{object-fit:cover}
   /* our badge sits flush left so it still covers the provider's logo, which moves left with the crop */
   .viewer:not(.is-fs):not(.pseudo-fs) .pv-bug{left:0;border-top-left-radius:0;border-bottom-left-radius:0}

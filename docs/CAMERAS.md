@@ -101,3 +101,65 @@ The launch camera is created by a small script at the top of `index.html` before
 docs/LAUNCH.md); `renderMedia` in `js/ui/camera.js` adopts that iframe only when it is the same camera address and no camera
 is on screen yet, so the supervisor watches it from the start exactly as one it made itself (its load, or an already
 loaded page reported at once). Any other camera — a different beach in the address, a switch — is built as before.
+
+## Start-up speed (24 Dec 2026)
+
+Measured as **time to the first decoded video frame** (`requestVideoFrameCallback` on the `<video>` inside the provider's
+player, and a second time once the picture has moved 0.2 s), never the iframe's `load` event. Each camera was compared with
+the provider's own player alone in a bare page (same iframe attributes, or stock hls.js for DelDOT) under the same
+conditions: cold start (empty cache), reload, a switch from another beach, Chrome and WebKit, and a slow phone-like
+connection (4 Mbps down, 150 ms, CPU ×4). The app was served over HTTP/2 with brotli like Vercel; an HTTP/1.1 test server
+makes 80 modules queue behind six connections and invents a ~3 s Inlet delay that production doesn't have.
+
+What the app was adding, and what was done:
+
+* **Phones, YouTube (Ocean City):** the 3:2 side crop made YouTube's player 118 % wide, so YouTube started a size up
+  (1280-wide instead of 854 on a 2× screen) and the first picture came 0.3–0.6 s later on the slow connection. YouTube's
+  player is now shown at its real size (it letterboxes the picture itself; the box keeps its 3:2 size).
+* **Switching to an Inlet camera:** hls.js (~125 KB) was only downloaded at the tap — on the slow connection the stream was
+  asked for ~0.42 s after the tap, now ~0.11 s. It is fetched into the cache (fetched, not run, never a stream) 12 s after an
+  Angelcam / YouTube camera's page has loaded, and not with Save-Data; the switch then reads it from disk (checked in Chrome
+  and in WebKit with a persistent profile, as Safari and the Home Screen app have). 3 s after the load was too soon: on the
+  slow connection it landed in Bethany South's first segment and put its picture 0.6 s later.
+* **Ocean City Downtown** pointed at a stream that ended on 2026-11-26 ("Video unavailable"). It now uses the owner's
+  channel embed (`embed/live_stream?channel=…`), which plays whatever that channel has live (verified live and moving in
+  Chrome and WebKit).
+
+Checked and **not** an app delay: the launch camera's iframe is made ~0.2 s after navigation by `index.html`, before the
+app's code; Angelcam cold starts match Angelcam's own player; over HTTP/2 the Inlet player asks for the stream ~10 ms after
+hls.js arrives (starting it before the app's code saved nothing, so it wasn't kept). On a slow connection the app's own
+scripts and data share the bandwidth with the camera (~0.3 s for the scripts the page needs to run at all, 0.15–0.4 s for the
+other beaches' forecasts, which the beach chips show). For the Inlet cameras it is ~1–1.4 s at 4 Mbps, because hls.js itself
+arrives with the app's ~800 KB of start-up files (~1.35–1.5 s instead of ~0.6 s alone); Vercel shares the connection evenly
+(a `fetchpriority` hint changed nothing), and on a fast connection the gap is ~0.1 s. Deferring any of it would slow the
+rest of the page, so it stays.
+
+Limited by the providers (nothing in the page can change these):
+
+* **Angelcam (Dewey, Bethany):** a chain of player page (~0.5 s to first byte), its scripts, the playlist, then a whole
+  6 s segment before anything is drawn. Bethany Ocean is a 3840-wide stream at ~6 Mbps (4–4.7 MB a segment), Bethany North /
+  South 1920-wide at ~4 Mbps; Dewey is a single rendition that is sometimes 1920-wide at ~4 Mbps (~3 MB a segment) and
+  sometimes 256-wide at ~1.4 Mbps — on a slow connection that alone is the difference between ~3.5 s and ~10 s. No lower
+  quality is offered for slow connections. Keyframes come every ~2 s (Angelcam's recommended 1–2 s), but segments don't
+  start on one: the first keyframe is up to 1.4–1.8 s into a segment. Idle cameras are not slow to wake: after 10 min with
+  no viewer Angelcam restarts the session with a short 3 s first segment and answers the playlist in ~0.25 s.
+  The setting that would materially shorten start-up is the camera owner's: a lower broadcast bitrate / resolution (e.g.
+  1080p at ~2 Mbps, or 720p) with a fixed 1–2 s keyframe interval (no dynamic GOP / Zipstream). These are public broadcasts we
+  don't control, and no other public embed of the same views was found.
+* **DelDOT (Inlet):** segment sizes vary from ~350 to ~900 KB, which sets the first picture on a slow connection.
+* **YouTube:** ~1 MB of player scripts before the stream is asked for.
+
+Seconds to the first picture, Pirate View before → after this change, and the provider's own player (24 Dec 2026, two runs
+each; a range where the runs differed; the occasional ~10 s run of either version was DelDOT or Angelcam holding the first
+segment or player page):
+
+| Camera | Cold, fast (Chrome) | Cold, slow 4 Mbps | Switch from Dewey, slow |
+|---|---|---|---|
+| Dewey | 1.5 → 1.4 · 1.5 | 3.2–3.4 → 3.2 · 3.2–9.6 | — |
+| Bethany · Ocean | 2.3 → 2.2 · 2.3 | 12.7–13.1 → 12.8–13.3 · 11.1–12.9 | 10.5 → 10.4 · 10.5 |
+| Bethany · North / South | 1.6–1.8 → 1.6–1.7 · 1.7 | 8.8–9.8 → 9.3–9.8 · 8.1–9.0 | — |
+| Southside / Northside | 0.5–0.6 → 0.5–0.7 · 0.5 | 3.2 → 3.2 · 1.8–2.2 | 3.6–4.5 → 2.4 · 3.0–3.7 |
+| OC Downtown | unavailable → 0.8 · 1.4–1.9 | — → 4.5 · 3.6–3.7 | — |
+| OC Midtown | 0.8 → 0.8 · 0.8 | 5.3–5.5 → 4.7–5.0 · 3.7 | 3.9 → 3.5 · 3.6 |
+
+Not measured here: a real iPhone (Home Screen launch, mobile network).

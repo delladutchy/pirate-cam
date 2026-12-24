@@ -47,11 +47,14 @@ test('Ocean City spots are NOT RATED: no calibration invented or copied', () => 
 test('OC cameras: official YouTube embeds, direct links, correct defaults', () => {
   const dt = cams.find(c => camSlug(c) === 'commander-hotel-14th-st');
   const mt = cams.find(c => camSlug(c) === 'econo-lodge-29th-st');
-  for (const [c, id] of [[dt, 'zCEiot7sEWY'], [mt, 'zGima24vRHM']]) {
-    assert.equal(c.kind, 'youtube');
-    assert.equal(c.src, `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0`);
-    assert.equal(c.href, `https://www.youtube.com/watch?v=${id}`);
-  }
+  assert.equal(mt.kind, 'youtube');
+  assert.equal(mt.src, 'https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0');
+  assert.equal(mt.href, 'https://www.youtube.com/watch?v=zGima24vRHM');
+  // the Commander Hotel's owner starts new streams (the old one, zCEiot7sEWY, ended 2026-11-26): its channel's live embed
+  assert.equal(dt.kind, 'youtube');
+  assert.equal(dt.src, 'https://www.youtube.com/embed/live_stream?channel=UCtUDoNuFU5NPWJlMfPHKoZw&autoplay=1&mute=1&playsinline=1&rel=0');
+  assert.equal(dt.href, 'https://www.youtube.com/channel/UCtUDoNuFU5NPWJlMfPHKoZw/live');
+  assert.ok(!cams.some(c => /zCEiot7sEWY/.test(c.src + c.href)), 'the ended stream is gone');
   const slugs = cams.map(camSlug);
   assert.deepEqual(resolveHash('#oc-downtown', slugs), { spotId: 'oc-downtown', cam: 'commander-hotel-14th-st' });
   assert.deepEqual(resolveHash('#oc-midtown', slugs), { spotId: 'oc-midtown', cam: 'econo-lodge-29th-st' });
