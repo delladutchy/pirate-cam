@@ -44,12 +44,14 @@ test('every card is one tap target with a chevron that opens a sheet; nothing on
   const page = html.slice(html.indexOf('id="scorePanel"') - 40, html.indexOf('<div class="sh-src"'));   // the cards (the beach and sport pickers above are menus)
   for (const id of ['scoreOpen', 'tideOpen']) assert.match(page, new RegExp(`<button type="button" class="gl-hit" id="${id}" aria-haspopup="dialog"`), id);
   assert.match(page, /id="scorePanel"[\s\S]*?class="gl-chev"/);
-  assert.match(src('js/ui/conditions.js'), /NOAA prediction<\/span>\$\{GL_CHEV\}/, 'the tide card header ends with the chevron');
+  assert.match(src('js/ui/conditions.js'), /Tide\$\{GL_CHEV\}<\/div>/, 'the tide card header ends with the chevron');
   assert.match(src('js/ui/oceanmetrics.js'), /<button type="button" class="om-tile ot-\$\{k\}" data-om="\$\{k\}" aria-haspopup="dialog" disabled>/);
   assert.match(page, /class="om-open" aria-haspopup="dialog"/, 'the map preview opens the map');
-  assert.doesNotMatch(page.slice(0, page.indexOf('<footer')), /<details|aria-expanded="false" aria-controls/, 'no disclosure on the page itself');
-  // the three new sheets are the same size as Weather's, and what they hold is drawn only while open
-  assert.equal((app.match(/createSheet\(\{ cls: 'sheet-wx sheet-glance/g) || []).length, 3);
+  // no disclosure on the page itself (the map's credits open OVER the preview: nothing on the page moves)
+  assert.doesNotMatch(page.slice(0, page.indexOf('<footer')).replace(/<button type="button" class="om-cred-btn" aria-expanded="false" aria-controls="omCred"/, ''), /<details|aria-expanded="false" aria-controls/);
+  assert.match(css, /\.om-cred-pop\{position:absolute;/);
+  // the new sheets (Score, Tide, Ocean Metrics, Sources) are the same size as Weather's, and what they hold is drawn only while open
+  assert.equal((app.match(/createSheet\(\{ cls: 'sheet-wx sheet-glance/g) || []).length, 4);
   assert.match(app, /if \(tideSheet\.isOpen\) \{\n    tideGraph\.render/);
   assert.match(app, /isOpen: \(\) => omSheet\.isOpen/);
   assert.match(src('js/ui/oceanmetrics.js'), /if \(isOpen\(\)\) paint\(x, G\);/);
@@ -74,6 +76,9 @@ test('readings: the beach wave height, wind with how it meets the beach, the wat
   assert.match(g.wind.take, /<b>SE 18 mph<\/b>, gusts 25 — onshore: blowing from the sea onto the beach, which roughens the surface\. Surface: choppy \(estimate\)\. Lighter by \d+ (AM|PM) \(8 mph\)\./);
   assert.equal(g.water.v, '50<u>°F</u>'); assert.equal(g.water.s, '+0.4° in 24 h');
   assert.match(g.water.take, /<b>50 °F — cold\.<\/b> Up 0\.4° in the last 24 h\. The sea is 0\.3 ft above the tide tables right now\./);
+  // when it was measured, when the reading says
+  const wt = glanceParts(R({ current: { water: { f: 50.4, t: new Date('2026-12-23T17:50:00Z'), where: 'Buoy 44084' } } }), s, M, { isNow: true });
+  assert.match(wt.water.take, /^<b>50 °F — cold\.<\/b> Measured at Buoy 44084 at 12:50 PM\. Up 0\.4°/);
   // offshore wind: smooths the waves
   const off = glanceParts(R(), { ...s, wind: { mph: 9, fromDeg: 300 } }, M, { isNow: true });
   assert.equal(off.wind.rel, 'offshore'); assert.match(off.wind.take, /offshore: blowing from the land out to sea, which smooths the waves/);
@@ -89,34 +94,46 @@ test('readings: a chosen time says so, water stays the latest reading; missing v
   assert.equal(none.waves.s, 'not available');
 });
 
-// ---- the Tide sheet: a sentence, then the highs and lows by day; the card's still curve ----
-import { renderTideDetail, renderTideMini } from '../js/ui/conditions.js';
-const box = () => ({ innerHTML: '', textContent: '', dataset: {}, clientWidth: 340 });
+// ---- the Tide sheet: a sentence, the level at the chosen time in its own line, the highs and lows by day ----
+import { renderTideDetail, renderTideCard, renderTideAt } from '../js/ui/conditions.js';
+const box = () => ({ innerHTML: '', textContent: '', dataset: {}, clientWidth: 340, classList: { on: new Set(), toggle(k, v) { v ? this.on.add(k) : this.on.delete(k); }, contains(k) { return this.on.has(k); } }, setAttribute(k, v) { this[k] = v; }, getAttribute(k) { return this[k]; } });
 const TNOW = new Date('2026-12-23T18:00:00Z');   // 1 PM in Delaware
 const E = (h, type, v) => ({ t: new Date(+TNOW + h * 3600e3), type, v });
 const curve = { events: [E(-6, 'H', 4.1), E(0.45, 'L', -0.5), E(6.6, 'H', 3.6), E(12.8, 'L', -1.1), E(19, 'H', 5.4), E(25, 'L', -0.6), E(31, 'H', 3.6)],
   at: t => ({ height: +t === +TNOW ? -0.4 : 2.2, rising: +t !== +TNOW }) };
 const TC = { now: TNOW, tideCurve: curve, spot: { id: 'dewey', sources: { tideName: 'Rehoboth Beach' } } };
 
-test('Tide sheet: rising or falling now, the next turn in minutes, the one after; a chosen time is said apart', () => {
-  const b = { take: box(), days: box(), src: box() };
+test('Tide sheet: rising or falling now, the next turn in minutes, the one after; the chosen time has its own line', () => {
+  const b = { take: box(), at: box(), days: box(), src: box() };
   renderTideDetail(b, TC);
-  assert.equal(b.take.innerHTML, '<b>Falling now, −0.4 ft.</b> Low tide −0.5 ft at 1:27 PM, in 27 min; then up to a high of 3.6 ft at 7:36 PM.');
+  const take = '<b>Falling now, −0.4 ft.</b> Low tide −0.5 ft at 1:27 PM, in 27 min; then up to a high of 3.6 ft at 7:36 PM.';
+  assert.equal(b.take.innerHTML, take);
+  assert.match(b.at.innerHTML, /^<b>−0\.4<\/b><small>ft<\/small><span class="tc-dir down">↓ Falling<\/span>$/);
+  assert.equal(b.at.classList.contains('is-sel'), false);
   const rows = b.days.innerHTML.split('<div class="td-day">').slice(1);
   assert.equal(rows.length, 2);
   assert.match(rows[0], /^<span class="td-dn">Today<\/span><span class="td-e h past"><i>High<\/i><b>4\.1<small>ft<\/small><\/b><span>7a<\/span><\/span><span class="td-e l">/);
   assert.match(rows[1], /^<span class="td-dn">Tomorrow<\/span>/);
-  assert.match(b.src.textContent, /^NOAA CO-OPS tide predictions for Rehoboth Beach; heights in feet above mean lower low water \(MLLW\)\.$/);
-  renderTideDetail(b, TC, { selT: new Date(+TNOW + 3 * 3600e3), label: 'Wed 4 PM' });
-  assert.match(b.take.innerHTML, /<span class="sd-at">At Wed 4 PM: 2\.2 ft, rising\.<\/span>$/);
+  assert.match(b.src.textContent, /^Sources: NOAA CO-OPS tide predictions for Rehoboth Beach; heights in feet above mean lower low water \(MLLW\)\.$/);
+  // a chosen time: the sentence above the chart stays the same (nothing under it moves); the level line says it
+  renderTideDetail(b, TC, { selT: new Date(+TNOW + 3 * 3600e3) });
+  assert.equal(b.take.innerHTML, take);
+  assert.match(b.at.innerHTML, /^<b>2\.2<\/b><small>ft<\/small><span class="tc-dir up">↑ Rising<\/span>$/);
+  assert.equal(b.at.classList.contains('is-sel'), true);
+  renderTideAt(b.at, TC, null); assert.match(b.at.innerHTML, /^<b>−0\.4<\/b>/);   // a drag's preview, back to now
   renderTideDetail(b, { now: TNOW, _pending: ['tide'] });
-  assert.equal(b.take.innerHTML, 'Loading the tide…'); assert.equal(b.days.innerHTML, '');
+  assert.equal(b.take.innerHTML, 'Loading the tide…'); assert.equal(b.days.innerHTML, ''); assert.equal(b.at.innerHTML, '');
 });
 
-test('the Tide card curve is drawn once per beach, time and width', () => {
+test('the Tide card: the level now and the next high or low with its time — nothing else, whatever time is chosen', () => {
   const el = box();
-  renderTideMini(el, TC);
-  assert.match(el.innerHTML, /^<svg /); assert.match(el.innerHTML, /class="tm-line"/); assert.match(el.innerHTML, /class="tm-dot"/);
-  el.innerHTML = 'kept'; renderTideMini(el, TC); assert.equal(el.innerHTML, 'kept', 'not redrawn for the same beach and time');
-  renderTideMini(el, null); assert.equal(el.innerHTML, '');
+  renderTideCard(el, TC);
+  assert.match(el.innerHTML, /<div class="pe-k"><i class="pd-sw tide"><\/i>Tide<svg class="gl-chev"/);
+  assert.match(el.innerHTML, /<b>−0\.4<\/b><span class="u">ft<\/span><span class="tc-dir down">↓ Falling<\/span>/);
+  assert.match(el.innerHTML, /<span>Next low<\/span><b>1:27 PM<\/b><span>−0\.5 ft · in 27 min<\/span>/);
+  assert.doesNotMatch(el.innerHTML, /NOAA|Rehoboth|<svg viewBox/, 'no source and no curve on the card');
+  assert.equal(el['aria-label'], 'Tide now −0.4 feet, falling; next low −0.5 feet at 1:27 PM, in 27 min');
+  assert.equal(renderTideCard.length, 2, 'it takes no chosen time (element and conditions only)');
+  renderTideCard(el, null); assert.match(el.innerHTML, /Loading tide/);
+  assert.doesNotMatch(src('index.html'), /tideMini|tc-mini/);
 });

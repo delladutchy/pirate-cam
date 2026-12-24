@@ -26,7 +26,7 @@ const dayKey = t => new Date(t).toLocaleDateString('en-US', { timeZone: TZ });
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const ease = k => 1 - Math.pow(1 - k, 3);
 
-export function createTideGraph(el, { onPick }) {
+export function createTideGraph(el, { onPick, onPreview = null }) {
   // g: { cond, curve, W, H, pxMs, start, end, Y, minT, maxT }
   let g = null, shownT = 0, targetT = 0, anim = 0, open = false, drag = null;
 
@@ -172,7 +172,7 @@ export function createTideGraph(el, { onPick }) {
     }
     e.preventDefault();
     const t = clamp(drag.t0 - (e.clientX - drag.x0) / g.pxMs);
-    targetT = t; paint(t); // preview locally (curve, marker card, the four high/low slots); the rest of the page follows on release
+    targetT = t; paint(t); onPreview?.(new Date(t)); // preview locally (curve, marker card, the four high/low slots, the level line); the rest follows on release
   }, { passive: false });
   const end = e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -181,7 +181,7 @@ export function createTideGraph(el, { onPick }) {
     if (was) onPick(new Date(targetT), { dragging: false, end: true });
   };
   el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { const original = drag.t0; drag = null; el.classList.remove('tg-drag'); place(original, true); } });
+  el.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { const original = drag.t0, was = drag.active; drag = null; el.classList.remove('tg-drag'); place(original, true); if (was) onPreview?.(new Date(original)); } });
 
   el.addEventListener('keydown', e => {
     if (!g) return;

@@ -20,7 +20,7 @@
 // Launch stays light: the card draws only when it comes on screen (its space is reserved). Its small
 // requests — the nearest NWS airport report, alerts and the next-hour forecast — go out a little earlier,
 // once the camera is past connecting, so an alert doesn't arrive after the card is drawn and push it down.
-import { weatherNow, nearestStation, rainTotal } from '../engine/wxnow.js';
+import { weatherNow, nearestStation, rainTotal, alertBrief } from '../engine/wxnow.js';
 import { hourlyWeather, dailyWeather, nextRainOutlook } from '../engine/wxdetail.js';
 import { nwsStationLatest, nwsAlerts } from '../data/noaa.js';
 import { NWS_OFFICES } from '../config/wxstations.js';
@@ -145,6 +145,8 @@ const DOWN = '<svg class="fd-cv" viewBox="0 0 12 12" aria-hidden="true"><path d=
 const DROP = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6C7.4 6.6 5 9.4 5 12.3a5 5 0 0 0 10 0c0-2.9-2.4-5.7-5-9.7z"/></svg>';
 // the radar's footprint while its code loads (same classes, so the same size: nothing moves when it lands)
 const RADAR_SLOT = '<div class="wd-radar-slot"><div class="wr"><div class="wr-box"></div><div class="wr-ctl"></div><p class="wr-leg"></p></div></div>';
+// the end of the Forecast, Rain and Radar views: where their data comes from is one tap away (Details, with Back)
+const SRC_LINK = `<button type="button" class="sh-srclink" data-wd-view="details">Sources &amp; readings${'<svg class="wc-cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>'}</button>`;
 const RADAR_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18.4 5.6"/><circle class="dot" cx="15.5" cy="9" r="1.6"/></svg>';
 // The card: one fixed frame. Heading (with the alert pill's slot), the two rows, the footer.
 const CARD = '<div class="wc wc-wait"><header class="wd-gh wc-head"><h3>Weather</h3><span class="wc-alslot"></span></header>'
@@ -333,9 +335,10 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     return alr.data.filter(a => !a.ends || +a.ends > now);
   }
   const alertId = a => String(a.id || a.event);
-  const alertWhen = a => {
-    const now = Date.now(), until = a.ends ? `until ${whenFmt.format(a.ends)}` : '', from = a.onset && +a.onset > now ? `from ${whenFmt.format(a.onset)}` : '';
-    return [from, until].filter(Boolean).join(' ');
+  // "In effect now until Thu 5:00 PM", "Thu 7:00 AM to Thu 7:00 PM" (NWS times, Delaware time)
+  const alertSpan = a => {
+    const now = Date.now(), on = a.onset && +a.onset > now ? whenFmt.format(a.onset) : null, end = a.ends ? whenFmt.format(a.ends) : null;
+    return on && end ? `${on} to ${end}` : on ? `From ${on}` : end ? `In effect now, until ${end}` : '';
   };
   // the most severe first (NWS order), its name in the pill, "+1" for each other one; tap: all of them
   function alertPillHTML() {
@@ -348,16 +351,21 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
   }
   function alertsTitle() {
     const list = activeAlerts(), name = cond.spot.fullName || cond.spot.name;
-    return list.length === 1 ? [list[0].event, alertWhen(list[0])] : ['Weather alerts', list.length ? `${list.length} for ${name}` : name];
+    return list.length === 1 ? [list[0].event, name] : ['Weather alerts', list.length ? `${list.length} for ${name}` : name];   // the timing is the alert's first line
   }
   function alertParts() {
     const list = activeAlerts();
     if (!list.length) return [['none', '<p class="wd-wait">No active NWS alerts for this beach now.</p>']];
     const one = list.length === 1;
-    return list.map((a, i) => [`a${i}`, `<section class="fs-sec wd-alx">${one ? '' : `<h3 class="fs-h">${esc(a.event)}<span>${esc(alertWhen(a))}</span></h3>`}`
-      + `${a.headline && a.headline.trim().toLowerCase() !== a.event.trim().toLowerCase() ? `<p class="wd-al-h">${esc(a.headline)}</p>` : ''}`
-      + `${a.description ? `<p>${esc(a.description).replace(/\n\n+/g, '</p><p>').replace(/\n/g, ' ')}</p>` : ''}`
-      + `${a.instruction ? `<p class="wd-al-x">${esc(a.instruction).replace(/\n+/g, ' ')}</p>` : ''}<p class="wd-al-s">${esc(a.sender || 'National Weather Service')}</p></section>`]);
+    return list.map((a, i) => {
+      const b = alertBrief(a), span = alertSpan(a), when = span || b.when;
+      const full = `${a.headline && a.headline.trim().toLowerCase() !== a.event.trim().toLowerCase() ? `<p class="wd-al-h">${esc(a.headline)}</p>` : ''}`
+        + `${a.description ? `<p>${esc(a.description).replace(/\n\n+/g, '</p><p>').replace(/\n/g, ' ')}</p>` : ''}`
+        + `${a.instruction ? `<p class="wd-al-x">${esc(a.instruction).replace(/\n+/g, ' ')}</p>` : ''}<p class="wd-al-s">${esc(a.sender || 'National Weather Service')}</p>`;
+      return [`a${i}`, `<section class="fs-sec wd-alx">${one ? '' : `<h3 class="fs-h">${esc(a.event)}</h3>`}`
+        + `<div class="al-brief sev-${esc(String(a.severity || '').toLowerCase())}">${b.hazard ? `<p class="al-hz">${esc(b.hazard)}</p>` : ''}${when ? `<p class="al-when"><b>When</b>${esc(when)}</p>` : ''}</div>`
+        + (b.hazard || when ? `<details class="al-full"><summary>Full NWS alert${DOWN}</summary><div class="al-txt">${full}</div></details>` : `<div class="al-txt">${full}</div>`) + '</section>'];
+    });
   }
 
   // ---------- sheets ----------
@@ -370,21 +378,23 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
       const d = e.target.closest('[data-day]');
       if (d) { daySel = daySel === d.dataset.day ? null : d.dataset.day; paintSheet(); revealDay(); return; }
       const v = e.target.closest('[data-wd-view]');
-      if (v) openSheet(v.dataset.wdView);
+      if (v) openSheet(v.dataset.wdView, null, { back: kind });
     });
     return sheet;
   }
   /** Open a view: over the page, or in place of the one already open (Rain → Radar, with Back). */
-  function openSheet(k, from = null) {
+  function openSheet(k, from = null, { back = null } = {}) {
     if (!cond) return;
     const s = ensureSheet(), name = cond.spot.fullName || cond.spot.name;
     if (s.isOpen && kind === k) return;
+    if (k === 'radar') back = 'rain';
     s.settle();                        // a close still sliding away finishes first (its reset must not undo this)
     kind = k; parts.clear(); delete s.body.dataset.keys; s.body.innerHTML = '';
     const titles = { forecast: ['Forecast', name], rain: ['Rain', name], radar: ['Radar', `Around ${name} · observed`], details: ['Weather details', name] };
     const [t, sub] = k === 'alerts' ? alertsTitle() : titles[k] || ['Weather', name];
     s.el.dataset.kind = k;
-    s.setBack(k === 'radar' ? () => openSheet('rain') : null, 'Back to Rain');
+    const BACKS = { rain: 'Back to Rain', forecast: 'Back to Forecast', radar: 'Back to Radar' };
+    s.setBack(back && BACKS[back] ? () => openSheet(back) : null, BACKS[back] || 'Back');
     if (s.isOpen) s.show({ title: t, sub });
     else s.open(from, { title: t, sub, anchor: el, focus: () => el.querySelector(`[data-wd-open="${k === 'radar' ? 'rain' : k}"]`) });
     paintSheet();
@@ -423,7 +433,7 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     return [
       ['today', `<section class="fs-sec" aria-label="${esc(title)}, hour by hour"><h3 class="fs-h">${esc(title)}</h3>${stripHTML(today, 'today')}</section>`],
       ['days', days.length ? `<section class="fs-sec" aria-label="7-day forecast"><h3 class="fs-h">7 days<span>Tap a day for its hours</span></h3>${daysHTML(days)}</section>` : ''],
-      ['note', `<p class="wd-note">${esc(officeName())} forecast for this beach · Delaware time · rain chance shown from 10%</p>`],
+      ['src', SRC_LINK],
     ];
   }
   /** Hour columns: time, sky (with the rain chance under it), temperature. Scrolls sideways. */
@@ -479,7 +489,7 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
       // while Apple's answer is on its way the circle's place is kept, so the sheet doesn't shift when it lands
       ['minute', r.m ? circleSection(r.m, r.tx, r.now) : checking ? '<section class="fs-sec rs-min"><div class="rc-wait" aria-hidden="true"></div></section>' : ''],
       ...(r.m ? [['radarbtn', radarBtn], ['hours', hours]] : [['hours', hours], ['radarbtn', radarBtn]]),
-      ['src', `<p class="wd-note">${r.m ? 'Next hour: Apple Weather, minute by minute. ' : ''}Hourly chances: ${esc(officeName())}.</p>`],
+      ['src', SRC_LINK],
     ];
   }
   // The next hour from Apple Weather as a circle: 12 o'clock is now and it runs clockwise to an hour from now.
@@ -497,7 +507,8 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
   function radarParts() {
     return [
       ['radar', RADAR_SLOT],
-      ['src', '<p class="wd-note">NOAA/NWS MRMS radar via NOAA nowCOAST — observed scans only: radar shows where rain and snow are, it doesn\'t forecast where they go.</p>'],
+      ['note', '<p class="wd-note">Observed scans only: radar shows where rain and snow are, it doesn\'t forecast where they go.</p>'],
+      ['src', SRC_LINK],
     ];
   }
   // 24 bars, one per hour: the NWS chance of rain (⚡ where thunder is 10 % or more), the highest labelled.
@@ -577,7 +588,7 @@ export function createWeatherDashboard(el, { fetchStation = nwsStationLatest, fe
     const minute = m ? `${appleMark(m)} next-hour forecast${fin(read) ? `, as of ${time(new Date(read))}` : ''} · ${appleLink(m)}.`
       : !nhOn ? 'not set up — rain times are to the nearest hour.' : d?.reason === 'not-offered' ? 'Apple Weather has none for this beach — rain times are to the nearest hour.' : 'not available right now — rain times are to the nearest hour.';
     const lines = [
-      `<b>Forecast</b> ${esc(officeName())} gridpoint forecast for this beach${gi.updated ? `, issued ${whenFmt.format(gi.updated)}` : ''}.`,
+      `<b>Forecast</b> ${esc(officeName())} gridpoint forecast for this beach${gi.updated ? `, issued ${whenFmt.format(gi.updated)}` : ''}; hourly rain chances from 10% are shown. All times are Delaware time.`,
       observedLine(W, info, src),
       `<b>Minute by minute</b> ${minute}`,
       `<b>Alerts</b> ${al}. <b>Sun</b> calculated for this beach. <b>Radar</b> NOAA/NWS MRMS via NOAA nowCOAST.`,

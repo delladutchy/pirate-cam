@@ -431,7 +431,7 @@ html.pseudo-fs-on,html.pseudo-fs-on body{overflow:hidden}
 .row{display:grid;grid-template-columns:130px 1fr;padding:8px 0;border-bottom:1px solid rgba(36,44,52,.6);font-size:13px;align-items:baseline}
 .row .k{color:var(--muted)}.row .s{grid-column:2;font-size:11px;color:var(--faint);margin-top:2px}
 
-.help{margin-top:22px;padding-top:12px;border-top:1px solid var(--line);font-size:10.5px;color:#5b6670;line-height:1.55}
+.help{margin-top:22px;padding-top:4px;border-top:1px solid var(--line);font-size:10.5px;color:#5b6670;line-height:1.55}
 
 /* spot switch: quick fade, nothing more */
 .fadein{animation:fadein 220ms ease-out}
@@ -569,10 +569,6 @@ body:not([data-view=forecast]) main>:not(.top):not(.view):not(.help){display:non
 .om-time:not(.open) .om-ctrls,.om-time:not(.open) .om-strip{display:none}
 .om-time:not(.open) .om-chip{bottom:10px;max-width:calc(100% - 20px)}
 .om-time.single .om-chipbtn{display:none}
-.help summary{cursor:pointer;list-style:none}
-.help summary::-webkit-details-marker{display:none}
-.help .more{margin-left:4px;text-decoration:underline;text-underline-offset:2px}
-.help details[open] .more{display:none}
 .om-wrap:has(> .om-top .om-zoom) .om-info{right:54px} /* desktop: beside the +/− column, never under it */
 .om-top>.om-right{pointer-events:none}.om-right>*{pointer-events:auto} /* the row's empty space never blocks the map or a panel */
 
@@ -1042,11 +1038,6 @@ html.no-element-fs #media[data-kind=iframe]+.fs-btn{display:none}
 .daylabel.is-live{color:var(--text)}
 .pc-live{width:7px;height:7px;border-radius:50%;background:var(--sg);box-shadow:0 0 0 3px rgba(111,207,151,.18)}
 /* Map credits (both views): one tiny line under the map, never on it; Ocean Metrics follows closely */
-#oceanPanel .om-credits{margin:3px 2px 0;font-size:8.5px;line-height:1.3;color:#59636c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#oceanPanel .om-credits .om-cred[open]{white-space:normal}
-#oceanPanel .om-credits .om-cred[open]>span{white-space:normal}
-#oceanPanel .om-credits a{color:#6d7880}
-#oceanPanel .om-credits[hidden]{display:none}
 #oceanPanel .om-cred summary{opacity:1}
 #oceanPanel+#metricsPanel{margin-top:4px;padding-top:0;border-top:0}
 
@@ -1408,7 +1399,9 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
   /* the three side by side are one height: the row's tallest (Weather) */
   main>#scorePanel,main>#tidePanel,main>#weatherPanel{align-self:stretch;display:flex;flex-direction:column}
   main>#scorePanel>.gl-card,main>#tidePanel>.gl-card,main>#weatherPanel>.wc{flex:1 1 auto}
-  main>#tidePanel .tc-mini{margin-top:auto}
+  main>#tidePanel>.tc-card{display:flex;flex-direction:column}
+  main>#tidePanel .tc-head{flex:1;display:flex;flex-direction:column}
+  main>#tidePanel .tc-row{margin:auto 0}
 }
 #oceanMetrics.omx-busy [data-k=vals]{min-height:84px}
 #oceanMetrics.omx-busy [data-k=cond]{min-height:183px}
@@ -1638,7 +1631,7 @@ button.wc-row:focus-visible,.wc-more:focus-visible,.wc-al:focus-visible{outline:
 .om-open{appearance:none;position:absolute;inset:0;z-index:5;display:block;width:100%;height:100%;padding:0;border:0;border-radius:12px;background:linear-gradient(to bottom,rgba(6,10,16,.45),transparent 30%,transparent 62%,rgba(6,10,16,.62));color:#eaf1f7;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .om-open:active{background-color:rgba(255,255,255,.05)}
 .om-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.om-pv-k{position:absolute;left:10px;top:9px;max-width:calc(100% - 20px);padding:4px 9px;border-radius:999px;background:rgba(9,17,28,.84);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.om-pv-k{position:absolute;left:10px;top:9px;max-width:calc(100% - 64px);padding:4px 9px;border-radius:999px;background:rgba(9,17,28,.84);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 .om-pv-k b{font-weight:700}
 .om-pv-v{position:absolute;left:12px;bottom:13px;max-width:calc(100% - 132px);font-size:13px;font-weight:650;line-height:18px;text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .om-pv-k:empty,.om-pv-v:empty{display:none}
@@ -1774,17 +1767,8 @@ html:not(.kbd) .gl-hit:focus-visible{outline:none}
 .gl-when{display:inline-flex;align-items:center;gap:8px;min-width:0}
 .scorebox .gl-when .daylabel{min-width:0}
 .sx-card.pc-main.gl-card{padding:10px 14px 14px}
-/* Tide: the level now, the next turn, and a still curve of the day */
-.tc-head .pe-k .gl-chev{margin-left:8px}
-.tc-mini{height:58px;margin:-2px -2px 0}
-.tc-mini svg{display:block;overflow:visible}
-.tm-area{fill:rgba(108,184,255,.11)}
-.tm-line{fill:none;stroke:#6cb8ff;stroke-width:2;stroke-linejoin:round}
-.tm-ev{fill:#6cb8ff}
-.tm-t{font-size:10px;font-weight:600;fill:var(--o-3);font-variant-numeric:tabular-nums}
-.tm-t.h{fill:#9dccff}
-.tm-now{stroke:rgba(243,245,247,.45);stroke-width:1;stroke-dasharray:2 3}
-.tm-dot{fill:#f3f5f7;stroke:#12181e;stroke-width:2}
+/* Tide: the level now and the next turn with its time (the curve and the rest are in its sheet) */
+.tc-head .pe-k .gl-chev{margin-left:auto}
 /* Ocean Metrics on the page: three readings */
 .om-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .om-tile{appearance:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;height:98px;min-width:0;padding:11px 12px 11px;border:0;border-radius:14px;background:var(--o-card);color:var(--o-tx);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:background-color .18s ease}
@@ -1843,7 +1827,7 @@ html:not(.kbd) .om-tile:focus-visible{outline:none}
 .td-e b small{font-size:10px;font-weight:500;color:var(--o-3);margin-left:1px}
 .td-e span{font-size:11.5px;color:var(--o-2)}
 .td-e.past{opacity:.42}
-@media (max-width:359px){.td-day{grid-template-columns:62px repeat(4,minmax(0,1fr));padding:6px 8px}.td-e b{font-size:13px}}
+@media (max-width:359px){.td-day{grid-template-columns:68px repeat(4,minmax(0,1fr));gap:3px;padding:6px 8px}.td-dn{font-size:12.5px}.td-e b{font-size:13px}.td-e b small{font-size:9px}}
 /* Ocean Metrics sheet: one view in three parts, a bar at the top to move between them */
 .sheet-om .sh-body{padding-top:0}
 .om-detail{--o-card:#151b22;--o-card2:#1b232c}
@@ -1882,3 +1866,168 @@ html:not(.kbd) .om-tile:focus-visible{outline:none}
 .omx-svg .wt-ar{fill:rgba(95,211,230,.12)}
 .omx-svg .wt-ln{fill:none;stroke:#5fd3e6;stroke-width:2.2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .omx-svg .wt-now{fill:#5fd3e6;stroke:var(--o-card);stroke-width:2}
+
+/* ===== Dec 2026 (8): the glance page, refined =====
+   Sheets say which beach and which day and time they are for, in the line under the title (never scrolled away). */
+.sheet-glance .sh-sub{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:13px;color:var(--o-2)}
+.sheet-glance .sh-sub[hidden]{display:none}
+.sh-sub .sh-beach{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--o-2)}
+.sh-sub .sh-when{flex:none;display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.07);font-size:12px;font-weight:650;color:var(--o-tx);font-variant-numeric:tabular-nums}
+.sh-sub .sh-when.is-sel{background:rgba(242,183,5,.14);color:var(--accent)}
+.sh-sub .sh-when .pc-live{display:inline-block;flex:none;margin:0}
+/* Tide card: the next turn's time is the big value */
+.tc-next b{font-variant-numeric:tabular-nums}
+/* Tide sheet: the level at the chosen time, in one fixed line under the time steps */
+.td-at{display:flex;align-items:baseline;justify-content:center;gap:4px;height:30px;margin:-4px 0 6px;font-variant-numeric:tabular-nums;color:var(--o-tx)}
+.td-at b{font-size:22px;font-weight:650;letter-spacing:-.3px}
+.td-at small{font-size:12px;color:var(--o-3);margin-right:8px}
+.td-at .tc-dir{font-size:13px}
+.td-at.is-sel b{color:var(--accent)}
+/* Map: a taller preview on phones; its credits behind a small information control on the picture */
+.om-slot{height:236px}
+@media (max-width:359px){.om-slot{height:216px}}
+@media (min-width:1000px){.om-slot{height:300px}}
+.om-cred-btn{appearance:none;position:absolute;top:6px;right:6px;z-index:6;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;color:#dfe7ee;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.om-cred-btn::before{content:'';position:absolute;inset:-6px}   /* a 44 px target */
+.om-cred-btn svg{width:22px;height:22px;padding:3px;border-radius:50%;background:rgba(9,17,28,.78);fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;box-sizing:content-box}
+.om-cred-btn svg .dot{fill:currentColor;stroke:none}
+.om-cred-btn[aria-expanded=true] svg{background:#eaf1f7;color:#0a0d10}
+.om-cred-btn:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+html:not(.kbd) .om-cred-btn:focus-visible{outline:none}
+.om-cred-pop{position:absolute;top:44px;right:8px;left:8px;z-index:6;max-height:calc(100% - 52px);overflow-y:auto;padding:9px 11px;border-radius:10px;background:rgba(9,17,28,.94);box-shadow:0 6px 24px rgba(0,0,0,.4);font-size:11.5px;line-height:1.45;color:#c4cdd5}
+.om-cred-pop[hidden]{display:none}
+.om-cred-pop p{margin:0}
+.om-cred-pop p+p{margin-top:5px}
+.om-cred-pop b{color:#eaf1f7;font-weight:650}
+.om-cred-pop a{color:#9fc9ef;text-decoration:none}
+@media (min-width:700px){.om-cred-pop{left:auto;width:360px}}
+/* Weather symbols: the sun warm, the moon pale, clouds grey (a little dimmer at night), rain blue, a storm's
+   bolt amber, snow white: quiet colours that let a row of hours be read at a glance */
+.wxi .wxi-s{color:#f2c94c}
+.wxi .wxi-m{color:#c9d0ef}
+.wxi.wxi-nt .wxi-c{color:#8e99a5}
+.wxi .wxi-r{color:#6cb8ff}
+.wxi .wxi-b{color:#f5b04f}
+.wxi .wxi-f{color:#e9eef8}
+.wxi-cloudy .wxi-c,.wxi-fog .wxi-c{color:#a9b3bd}
+/* the end of a Weather view: where its data comes from, one tap away */
+.sh-srclink{appearance:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:10px 0 0;padding:0;border:0;background:none;color:var(--o-3);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sh-srclink:active{color:var(--o-2)}
+.sh-srclink:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.sh-srclink .wc-cv{width:10px;height:10px}
+/* an alert: the hazard and when, first; the full official text one tap further */
+.al-brief{padding:12px 14px;border-radius:12px;background:rgba(227,179,91,.1);box-shadow:inset 3px 0 0 #e3b35b}
+.al-brief.sev-extreme,.al-brief.sev-severe{background:rgba(235,87,87,.1);box-shadow:inset 3px 0 0 #eb5757}
+.wd-alx .al-hz{margin:0;font-size:15px;line-height:1.45;font-weight:600;color:var(--o-tx)}
+.wd-alx .al-when{display:flex;gap:8px;margin:8px 0 0;font-size:13.5px;line-height:1.4;color:var(--o-2)}
+.al-when b{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;line-height:19px;color:var(--o-3)}
+.al-full{margin-top:6px}
+.al-full>summary{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13.5px;font-weight:600;color:var(--accent);cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+.al-full>summary::-webkit-details-marker{display:none}
+.al-full[open]>summary{color:var(--o-tx)}
+.al-full[open]>summary .fd-cv{transform:rotate(180deg)}
+.al-txt{padding-top:2px}
+/* the page's last line: Sources (the caveat and every provider open over the page) */
+.help-src{appearance:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 2px;border:0;background:none;color:var(--o-3,#8a959f);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.help-src svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.help-src:active{color:#b9c2ca}
+.help-src:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+html:not(.kbd) .help-src:focus-visible{outline:none}
+.src-list{margin:0;display:flex;flex-direction:column;gap:2px}
+.src-list>div{padding:10px 12px;border-radius:12px;background:var(--o-card)}
+.src-list dt{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--o-3)}
+.src-list dd{margin:3px 0 0;font-size:13.5px;line-height:1.45;color:var(--o-2)}
+.src-list a{color:#9fc9ef;text-decoration:none}
+/* Ocean Metrics, one level deeper: the insets and the water reading open larger views in the same sheet */
+.omx-zbtn{appearance:none;display:block;padding:0;border:0;border-radius:12px;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.omx-zbtn>*{pointer-events:none}
+.omx-zbtn:active{filter:brightness(1.12)}
+.omx-zbtn:focus-visible,.omx-tbtn:focus-visible,.omx-hist:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html:not(.kbd) :is(.omx-zbtn,.omx-tbtn,.omx-hist):focus-visible{outline:none}
+.omx-zic{position:absolute;right:5px;bottom:5px;z-index:2;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(9,17,28,.8)}
+.omx-zic svg{width:11px;height:11px;fill:none;stroke:#eaf1f7;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.omx-tbtn{appearance:none;display:block;border:0;text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.omx-tbtn>*{display:flex;pointer-events:none}
+.omx-tbtn .omx-k .gl-chev{margin-left:auto}
+.omx-tbtn:active{background:var(--o-card2)}
+.omx-hist{appearance:none;display:inline-flex;align-items:center;gap:4px;min-height:32px;margin:-6px -4px -6px auto;padding:0 4px;border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.omx-hist .gl-chev{stroke:currentColor}
+.omx-wtc .omx-chart{cursor:pointer}
+/* day boundaries in the longer charts: a clear line at midnight and the new day's name and date after it */
+.omx-svg .dayl.d{stroke:rgba(220,229,235,.26);stroke-width:1;vector-effect:non-scaling-stroke}
+.omx-svg .tx.ds{text-anchor:start;fill:var(--o-2);font-weight:650}
+.omx-svg .tx.d{font-weight:650}
+.omx-light .omx-svg .dayl.d{stroke:rgba(20,30,40,.28)}
+/* the larger views */
+.om-zoomv{padding-bottom:30vh}
+.om-zoomv[hidden]{display:none}
+.zd-fig{display:flex;justify-content:center;margin:4px 0 10px}
+.zd{position:relative;border-radius:16px;overflow:hidden;background:#0d2230}
+.zd-sat{position:absolute;inset:0}
+.zd-sat img{position:absolute;width:256px;height:256px;max-width:none;user-select:none;filter:saturate(1.05) brightness(.92) contrast(1.05)}
+.zd-ov,.zd-svg{position:absolute;inset:0;width:100%;height:100%}
+.zd-svg{overflow:visible}
+.zd-ring{fill:rgba(6,12,20,.18);stroke:rgba(255,255,255,.78);stroke-width:1.4}
+.zd-tk{stroke:rgba(255,255,255,.55);stroke-width:1}
+.zd-tk.m{stroke:rgba(255,255,255,.9);stroke-width:1.6}
+.zd-pt rect{fill:rgba(9,17,28,.78)}
+.zd-pt text{fill:#dce5eb;font-size:11px;font-weight:600;text-anchor:middle}
+.zd-pt.card text{fill:#fff;font-weight:750}
+.zd-coast{stroke:rgba(242,214,160,.85);stroke-width:1.6;stroke-dasharray:5 4}
+.zd-side{fill:rgba(242,214,160,.95);font-size:11px;font-weight:700;letter-spacing:.6px;text-anchor:middle;text-transform:uppercase;paint-order:stroke;stroke:rgba(9,17,28,.75);stroke-width:3px}
+.zd-spot{fill:#fff;stroke:#0a0d10;stroke-width:2}
+.zd-sw{fill:currentColor;stroke:currentColor;stroke-linecap:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));transition:opacity .15s}
+.zd-sw.dim{opacity:.28}
+.zd-n{stroke:#0a0d10;stroke-width:2}
+.zd-nt{fill:#0a0d10;stroke:none;font-size:12px;font-weight:800;text-anchor:middle}
+.zd-how{margin:0 0 12px;font-size:13px;line-height:1.45;color:var(--o-3)}
+.zd-how b{font-weight:650}
+.zd-rows{display:flex;flex-direction:column;gap:6px}
+.zd-row{appearance:none;display:grid;grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;width:100%;min-height:56px;padding:8px 12px;border:0;border-radius:12px;background:var(--o-card);box-shadow:inset 3px 0 0 var(--c);color:var(--o-tx);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s,background-color .15s}
+.zd-row>*{pointer-events:none}
+.zd-row.on{background:var(--o-card2)}
+.zd-row.dim{opacity:.5}
+.zd-no{grid-row:1/3;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c);color:#0a0d10;font-size:12.5px;font-weight:800}
+.zd-rt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.zd-rt b{font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+.zd-rt b i{font-style:normal;font-size:11px;font-weight:500;color:var(--o-3);margin:0 2px 0 1px}
+.zd-rt span{font-size:12.5px;color:var(--o-2)}
+.zd-aim{grid-column:2;font-size:12.5px;color:var(--o-3)}
+.zd-sec{fill:none;stroke-width:9;stroke-linecap:butt;opacity:.85}
+.zd-sec.off{stroke:var(--sg)}.zd-sec.on{stroke:var(--sr)}.zd-sec.cr{stroke:var(--sa);opacity:.55}
+.zd-sl{font-size:10.5px;font-weight:700;letter-spacing:.4px;text-anchor:middle;paint-order:stroke;stroke:rgba(9,17,28,.8);stroke-width:3px}
+.zd-sl.off{fill:var(--sg)}.zd-sl.on{fill:var(--sr)}
+.zd-wa{fill:currentColor;stroke:currentColor;stroke-linecap:round;color:#eaf1f7;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65))}
+.zd-wa.rel-offshore{color:var(--sg)}.zd-wa.rel-onshore{color:var(--sr)}.zd-wa.rel-cross-shore{color:var(--sa)}
+.zd-spd rect{fill:rgba(9,17,28,.84)}
+.zd-spd text{fill:#fff;font-size:12px;font-weight:700;text-anchor:middle}
+.om-zoomv .om-take b.rel-offshore,.zd-how b.rel-offshore{color:var(--sg)}.om-zoomv .om-take b.rel-onshore,.zd-how b.rel-onshore{color:var(--sr)}.om-zoomv .om-take b.rel-cross-shore,.zd-how b.rel-cross-shore{color:var(--sa)}
+.zd-hh2{display:flex;justify-content:space-between;align-items:baseline}
+.zd-hh2 span{font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--o-3)}
+.zd-hrs{display:flex;gap:6px;margin:0 -16px;padding:2px 16px 4px;overflow-x:auto;scroll-padding-left:16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.zd-hrs::-webkit-scrollbar{display:none}
+.zd-hr{appearance:none;flex:none;display:grid;grid-template-rows:16px 26px 18px;justify-items:center;align-items:center;width:52px;padding:8px 0;border:0;border-radius:12px;background:var(--o-card);color:var(--o-tx);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+.zd-hr>*{pointer-events:none}
+.zd-hr.on{background:#2b3641;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.zd-hh{font-size:11.5px;color:var(--o-3)}
+.zd-hr svg{width:18px;height:18px;fill:#b9c2ca}
+.zd-hr.rel-offshore svg{fill:var(--sg)}.zd-hr.rel-onshore svg{fill:var(--sr)}.zd-hr.rel-cross-shore svg{fill:var(--sa)}
+.zd-hr b{font-size:14px;font-weight:650}
+.zd-calm{width:6px;height:6px;border-radius:50%;background:var(--o-3)}
+.zw-now{display:flex;align-items:center;gap:14px;margin:4px 0 14px}
+.zw-now>b{font-size:44px;font-weight:650;letter-spacing:-1px;line-height:1;color:var(--o-tx);font-variant-numeric:tabular-nums}
+.zw-now>b small{font-size:16px;font-weight:500;color:var(--o-3);margin-left:2px}
+.zw-now span{font-size:13px;line-height:1.45;color:var(--o-2)}
+.zw-now strong{display:block;font-size:15px;font-weight:650;color:var(--o-tx)}
+.zw-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.zw-stats>div{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:12px;background:var(--o-card);min-width:0}
+.zw-stats span{font-size:10.5px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;color:var(--o-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zw-stats b{font-size:16px;font-weight:650;color:var(--o-tx);font-variant-numeric:tabular-nums;white-space:nowrap}
+.zw-stats small{font-size:11px;color:var(--o-3);white-space:nowrap}
+.zw-read{height:20px;margin:0 0 4px;font-size:13px;color:var(--o-2);font-variant-numeric:tabular-nums}
+.zw-read b{color:#5fd3e6;font-weight:650}
+.zw-chart{padding:8px 6px 4px;border-radius:14px;background:var(--o-card);touch-action:pan-y;cursor:crosshair}
+.zw-chart .omx-svg{display:block;width:100%;height:190px}
+.zw-mk{stroke:var(--o-tx);stroke-width:1;vector-effect:non-scaling-stroke}
+.zw-dot{fill:#5fd3e6;stroke:var(--o-card);stroke-width:2}
+@media (prefers-reduced-motion:reduce){.zd-sw,.zd-row{transition:none}}

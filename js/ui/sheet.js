@@ -32,12 +32,18 @@ export function createSheet({ cls = '', label = '' } = {}) {
   const handlers = { open: [], close: [], closed: [] };
   const emit = k => handlers[k].forEach(f => { try { f(); } catch (e) { console.warn('sheet:', e); } });
 
-  function setTitle(t, s = '') { title.textContent = t || ''; sub.textContent = s || ''; sub.hidden = !s; }
+  /** The title, and the line under it: plain text, or { html } (trusted markup, e.g. the beach and the time). */
+  function setTitle(t, s = '') {
+    if (title.textContent !== (t || '')) title.textContent = t || '';
+    if (s && typeof s === 'object') { if (sub.innerHTML !== s.html) sub.innerHTML = s.html; }
+    else if (sub.textContent !== (s || '') || sub.children.length) sub.textContent = s || '';
+    sub.hidden = !s;
+  }
   /** A Back button left of the title (fn), or none (null). */
   function setBack(fn, label = 'Back') { onBack = fn || null; back.hidden = !onBack; back.setAttribute('aria-label', label); }
   /** Another view in the open sheet: new title, the body from its top, focus on the title. */
   function show({ title: t, sub: s } = {}) {
-    if (t !== undefined) setTitle(t, s);
+    if (t !== undefined) { if (s === undefined) title.textContent = t; else setTitle(t, s); }   // no new sub: the line under the title stays
     body.scrollTop = 0;
     title.focus({ preventScroll: true });
   }

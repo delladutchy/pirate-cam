@@ -105,7 +105,7 @@ const shortWhen = t => `${dayKey(t) === dayKey(Date.now()) ? 'Today' : wdFmt.for
 
 export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sources: injected = null } = {}) {
   const slot = section.querySelector('.om-slot'), wrap = section.querySelector('.om-wrap'), mapEl = section.querySelector('.om-map');
-  const creditsEl = section.querySelector('.om-credits'), openBtn = section.querySelector('.om-open');
+  const creditsEl = section.querySelector('.om-cred-pop'), credBtn = section.querySelector('.om-cred-btn'), openBtn = section.querySelector('.om-open');
   const saved = prefs.ocean;
   const ui = {
     layer: LAYERS[saved.layer] ? saved.layer : 'waves', // Waves first; a layer the user picked is kept
@@ -193,6 +193,12 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
   $('.om-zout')?.addEventListener('click', () => map?.zoomOut());
   [menu, info, insp, topEl, $('.om-key'), $('.om-time')].forEach(el => ['pointerdown', 'dblclick', 'wheel', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation(), { passive: true })));
   openBtn?.addEventListener('click', () => openFull());
+  // the preview's information control: the credits over the picture (nothing on the page moves); a tap
+  // outside it, Escape, or the control again closes them
+  const showCred = on => { if (!creditsEl || !credBtn) return; creditsEl.hidden = !on; credBtn.setAttribute('aria-expanded', String(on)); };
+  credBtn?.addEventListener('click', e => { e.stopPropagation(); showCred(creditsEl.hidden); });
+  document.addEventListener('pointerdown', e => { if (creditsEl && !creditsEl.hidden && !e.target.closest('.om-cred-pop, .om-cred-btn')) showCred(false); }, true);
+  section.addEventListener('keydown', e => { if (e.key === 'Escape' && creditsEl && !creditsEl.hidden) { showCred(false); credBtn.focus({ preventScroll: true }); } });
   renderCredits();
 
   // ---------- lazy init ----------
@@ -603,10 +609,9 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     const base = ui.base === 'sat'
       ? '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · USGS'
       : 'Map: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>';
-    // a short line stays visible (the imagery credit is required while Satellite is on); the full list opens
-    const short = ui.base === 'sat' ? 'Imagery: Sentinel-2 cloudless by <a href="https://eox.at" target="_blank" rel="noopener">EOX</a> · ' : 'Map: USGS · ';
-    // the page: one short line under the preview (it never opens); the full map: the whole list
-    if (creditsEl) creditsEl.innerHTML = `${short}NOAA · NASA JPL · Natural Earth`;
+    // the page: the preview's information control holds the whole credit (the imagery credit is required while
+    // Satellite is on); the full map: the whole list under it
+    if (creditsEl) creditsEl.innerHTML = `<p><b>${ui.base === 'sat' ? 'Imagery' : 'Basemap'}</b> ${base}</p><p><b>Data</b> Coastline: Natural Earth · Waves: NOAA GFS-Wave · Wind: NOAA GFS · Sea temperature: MUR SST (NASA JPL) via NOAA CoastWatch · Buoys: NOAA NDBC · Radar: NOAA/NWS MRMS via NOAA nowCOAST.</p>`;
     if (sheetCredits) sheetCredits.innerHTML = `<span>${base} · Coastline: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · Waves: NOAA GFS-Wave (WAVEWATCH III) · Wind: NOAA GFS · Sea temp: MUR SST (NASA JPL) via NOAA CoastWatch ERDDAP · Buoys: NOAA NDBC · Radar: NOAA/NWS MRMS via <a href="https://nowcoast.noaa.gov" target="_blank" rel="noopener">NOAA nowCOAST</a>. Regional model guidance — not a nearshore surf forecast; map data does not feed Pirate Score.</span>`;
   }
 
