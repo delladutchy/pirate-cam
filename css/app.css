@@ -1339,6 +1339,13 @@ body[data-state=loading] .tc-card #tideGraph{height:150px}
 .sx-bs.tone-firing{color:var(--firing)}.sx-bs.tone-great{color:var(--great)}.sx-bs.tone-good{color:var(--good)}.sx-bs.tone-ok{color:var(--ok)}.sx-bs.tone-maybe{color:var(--maybe)}.sx-bs.tone-poor{color:var(--poor)}
 .sx-chev{flex:none;width:12px;height:12px;fill:none;stroke:var(--o-3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sx-best:disabled{cursor:default}
+/* the next three days under the best time: always this height (COMPACT_H in daygraph.js), drawn or not */
+.sx-graph{height:92px;margin:10px 0 0;overflow:hidden}
+.sx-graph:empty{border-radius:8px;background:rgba(255,255,255,.035)}
+.sx-graph .daygraph{display:block;width:100%;height:92px}
+.dg-compact .dg-dayl{font-size:10.5px;fill:var(--o-2)}
+.dg-compact .dg-dayl.dg-edge{fill:var(--o-tx)}
+.dg-wk{font-weight:700}
 .sx-best.sx-none>*{visibility:hidden}
 .sx-best.sx-none:not(.sx-wait){background:none}
 .sx-best:active:not(:disabled){background:#1e2731}

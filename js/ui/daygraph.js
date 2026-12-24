@@ -55,15 +55,39 @@ export function weatherAt(timeline, t) {
 const GRAD = (id, c, a = 0.42) => `<linearGradient id="dgf-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity="0.03"/></linearGradient>`;
 const GRADS = `<defs>${GRAD('g', '#6fcf97')}${GRAD('a', '#e3b35b')}${GRAD('r', '#c4776b')}${GRAD('c', '#6fcf97', 0.55)}${GRAD('f', '#5aa7e0', 0.55)}${GRAD('x', '#c4776b', 0.55)}${GRAD('n', '#7d8790', 0.45)}</defs>`;
 
-export function createDayGraph(el, { onPick }) {
+/** The Score card's graph height (CSS reserves the same in .sx-graph, so drawing it never moves the page). */
+export const COMPACT_H = 92;
+
+/** The first of the `n` days the card graph shows. `home` is the day the card opens on (today, or tomorrow once
+ *  today's skim hours are over), `i` the chosen time's day: the span stays put while that day is inside it, and
+ *  otherwise shows it in the middle; never past the end of the forecast (`len` days). */
+export function spanStart(home, i, len, n = 3) {
+  const last = Math.max(0, len - n);
+  if (i < home) return Math.min(i, last);
+  if (i <= home + n - 1) return Math.min(home, last);
+  return Math.max(0, Math.min(i - 1, last));
+}
+
+/** A day's label under its stretch of a multi-day graph, `px` wide: weekday and date ("Fri Dec 25") when they fit,
+ *  then "Fri 25", then "Fri" — today is "Today Dec 24", else "Today" — and nothing rather than a collision. */
+export function dayLabelFor(d, px) {
+  const num = String(d.sub || '').split(' ').pop();
+  const forms = d.index === 0 ? [`${d.label} ${d.sub}`, d.label] : [`${d.label} ${d.sub}`, `${d.label} ${num}`, d.label];
+  return forms.find(f => f.length * 5.4 + 6 <= px) || '';   // ~5.4 px a character at the graph's 10–11 px type
+}
+
+/** opts.compact: the Score card's glance — fixed height, a fixed 0–10 scale, no axis numbers or words, not a
+ *  control of its own (the card is one button: app.js maps a tap to a time with timeAt). */
+export function createDayGraph(el, { onPick, compact = false } = {}) {
   let geo = null, drag = null;
 
   /** opts.mode: 'score' (Pirate Score) | 'waves' (NWPS wave height, coloured by estimated
    *  surface quality). range may be one day or several (5 Days). */
   function render(cond, day, selT, range, opts = {}) {
     const mode = opts.mode === 'waves' ? 'waves' : 'score';
-    const W = Math.max(300, Math.round(el.clientWidth || 640)), H = W < 500 ? 170 : 196; // ~150 px of graph on a phone
-    const padL = opts.mode === 'waves' ? 24 : 18, padR = 2, top = 12, bottom = 18, base = H - bottom;
+    const W = Math.max(compact ? 200 : 300, Math.round(el.clientWidth || 640)), H = compact ? COMPACT_H : W < 500 ? 170 : 196; // ~150 px of graph on a phone
+    const padL = compact ? 8 : opts.mode === 'waves' ? 24 : 18, padR = compact ? 8 : 2,   // the card: room for the marker's dot at either end
+      top = compact ? 4 : 12, bottom = compact ? 20 : 18, base = H - bottom;
     if (!range) {
       el.innerHTML = `<p class="na">No forecast hours on this day.</p>`;
       geo = null; return;
@@ -83,13 +107,14 @@ export function createDayGraph(el, { onPick }) {
     const nice = v => (v <= 3 ? Math.ceil(v * 2) / 2 : Math.ceil(v));
     const wMax = Math.max(1.5, nice(top0 * 1.3));
     const sMax = Math.min(10, Math.max(4, 2 * Math.ceil((top0 + 1.5) / 2)));   // even: 4, 6, 8 or 10
-    const yMax = mode === 'waves' ? wMax : sMax;
+    const yMax = mode === 'waves' ? wMax : compact ? 10 : sMax;   // the card: one scale, so a poor stretch stays low
     const Y = v => top + (1 - Math.min(v, yMax) / yMax) * (base - top);
     const face = cond.spot.profile?.shoreFacingDeg ?? null;
     const surf = s => surfaceQuality(face, s.wind, s.waves)?.cls || 'none';
 
     const what = mode === 'waves' ? 'Nearshore wave height (NOAA NWPS), coloured by estimated surface quality' : 'Pirate Score, 0 to 10; night is shaded';
-    let svg = `<svg class="daygraph${mode === 'waves' ? ' waves' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="slider" tabindex="0" aria-label="${what} — drag or use arrow keys to choose any time">`;
+    let svg = compact ? `<svg class="daygraph dg-compact" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false">`
+      : `<svg class="daygraph${mode === 'waves' ? ' waves' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="slider" tabindex="0" aria-label="${what} — drag or use arrow keys to choose any time">`;
     svg += GRADS;
     svg += `<rect x="${padL}" y="${top}" width="${W - padL - padR}" height="${base - top}" class="dg-day"/>`;
     // night (outside the PirateCast day hours): a darker ground and a small moon — the line goes on
@@ -108,9 +133,9 @@ export function createDayGraph(el, { onPick }) {
     const guides = mode === 'waves'
       ? [0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15, 20].filter(v => v < wMax - 0.01).filter((v, i, a) => a.length <= 3 || v >= 1 && v % 2 === 0).slice(-3)
       : sMax >= 8 ? [MIN_FAIR, MIN_GOOD] : [2, 4, 6].filter(v => v < sMax);
-    for (const v of guides) svg += `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" class="dg-guide major"/><text x="${padL - (Number.isInteger(v) ? 4 : 2)}" y="${Y(v) + 3.5}" class="dg-axis" text-anchor="end">${v}${mode === 'waves' ? '′' : ''}</text>`;
-    // the top of the scale, so a stretched small day is never mistaken for a big one
-    svg += `<text x="${padL - 4}" y="${top + 7}" class="dg-axis dg-ymax" text-anchor="end">${yMax}${mode === 'waves' ? '′' : ''}</text>`;
+    for (const v of compact ? [MIN_FAIR, MIN_GOOD] : guides) svg += `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" class="dg-guide major"/>` + (compact ? '' : `<text x="${padL - (Number.isInteger(v) ? 4 : 2)}" y="${Y(v) + 3.5}" class="dg-axis" text-anchor="end">${v}${mode === 'waves' ? '′' : ''}</text>`);
+    // the top of the scale, so a stretched small day is never mistaken for a big one (the card's scale is always 0–10)
+    if (!compact) svg += `<text x="${padL - 4}" y="${top + 7}" class="dg-axis dg-ymax" text-anchor="end">${yMax}${mode === 'waves' ? '′' : ''}</text>`;
     // past (today)
     if (nowMs > t0) { const a = X(Math.min(nowMs, t1)); svg += `<rect x="${padL}" y="${top}" width="${a - padL}" height="${base - top}" class="dg-past"/>`; }
     // genuinely missing forecast data (not night): shaded and labelled, never filled in
@@ -122,7 +147,8 @@ export function createDayGraph(el, { onPick }) {
       if (b - a < 30 * 60e3) return;
       const x0 = X(a), x1 = X(Math.min(b, t1));
       svg += `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${base - top}" class="dg-nodata"/>`;
-      if (x1 - x0 > 54 && !cond._pending?.length) svg += `<text x="${(x0 + x1) / 2}" y="${(top + base) / 2 + 4}" class="dg-note" text-anchor="middle">No data</text>`;
+      if (x1 - x0 > 54 && !cond._pending?.length && cond.score?.reason !== 'not-configured') svg +=   // an unrated beach says so once, below
+        `<text x="${(x0 + x1) / 2}" y="${(top + base) / 2 + 4}" class="dg-note" text-anchor="middle">No data</text>`;
     };
     for (let t = from; t <= t1; t += 9e5) { const ok = t < t1 && has(t); if (!ok && gapA == null) gapA = t; else if (ok && gapA != null) { gap(gapA, t); gapA = null; } }
     if (gapA != null) gap(gapA, t1);
@@ -137,7 +163,7 @@ export function createDayGraph(el, { onPick }) {
         const a = X(Math.max(w.start.getTime(), t0)), b = X(Math.min(w.end.getTime(), t1));
         const good = q === 'good' || q === 'decent', txt = good ? 'BEST' : 'BEST AVAILABLE';
         svg += `<rect x="${a}" y="${top}" width="${Math.max(2, b - a)}" height="${base - top}" class="dg-best${good ? '' : ' weak'}"/>`;
-        if (!multi) { const c = (a + b) / 2, half = good ? 16 : 40; svg += `<text x="${Math.min(Math.max(c, padL + half), W - padR - half)}" y="${top + 10}" class="dg-bestlbl${good ? '' : ' weak'}" text-anchor="middle">${txt}</text>`; }
+        if (!multi && !compact) { const c = (a + b) / 2, half = good ? 16 : 40; svg += `<text x="${Math.min(Math.max(c, padL + half), W - padR - half)}" y="${top + 10}" class="dg-bestlbl${good ? '' : ' weak'}" text-anchor="middle">${txt}</text>`; }
       }
     }
     // the curve: filled columns + line per 15-min segment, muted at night; gaps only where there is no value
@@ -167,8 +193,10 @@ export function createDayGraph(el, { onPick }) {
       for (const d of (opts.days || []).filter(d => d.end > range.start && d.start < range.end)) {
         const x = X(d.start.getTime());
         if (d.start.getTime() > t0) svg += `<line x1="${x}" x2="${x}" y1="${top}" y2="${base}" class="dg-daysep"/>`;
-        const mid = X(Math.min(t1, d.end.getTime()) / 2 + Math.max(t0, d.start.getTime()) / 2);
-        svg += `<text x="${mid}" y="${H - 6}" class="dg-axis dg-dayl${d.index === day.index ? ' dg-edge' : ''}" data-day="${d.index}" text-anchor="middle">${d.index === 0 ? 'Today' : d.label}</text>`;
+        // the day and its date, centred under that day's own stretch, so every peak is plainly that day's
+        const a = Math.max(t0, d.start.getTime()), b = Math.min(t1, d.end.getTime()), mid = X(a / 2 + b / 2);
+        const txt = dayLabelFor(d, X(b) - X(a) - 4);
+        if (txt) svg += `<text x="${mid.toFixed(1)}" y="${H - 6}" class="dg-axis dg-dayl${d.index === day.index ? ' dg-edge' : ''}" data-day="${d.index}" text-anchor="middle"><tspan class="dg-wk">${d.label}</tspan>${txt.slice(d.label.length)}</text>`;
       }
     } else {
       const pxh = (W - padL - padR) / (span / HOUR), hstep = [1, 2, 3, 4, 6].find(k => k * pxh >= 36) || 6;
@@ -242,6 +270,7 @@ export function createDayGraph(el, { onPick }) {
     const t = geo.t0 + (x - geo.padL) / (geo.W - geo.padL - geo.padR) * (geo.t1 - geo.t0);
     return new Date(Math.min(geo.maxT, Math.max(geo.minT, Math.round(t / 9e5) * 9e5)));
   };
+  if (compact) return { render, place, timeAt: x => (geo ? timeAt(x) : null), get dragging() { return false; } };
   el.addEventListener('pointerdown', e => {
     if (!geo || !e.target.closest('svg.daygraph')) return;
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, active: e.pointerType === 'mouse' };
