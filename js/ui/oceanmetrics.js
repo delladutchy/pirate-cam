@@ -1,13 +1,16 @@
-// Ocean Metrics panel (under the wind map). Follows the selected beach and the app's ONE shared time
-// (the bottom dock / PirateCast / tide chart): taps on its charts report a time to the app exactly like
-// the other graphs do — no own time state, no network on interaction.
+// Ocean Metrics. Follows the selected beach and the app's ONE shared time (the Score and Tide sheets' hour
+// steps, the graphs): taps on its charts report a time to the app exactly like the other graphs do — no own
+// time state, no network on interaction.
 //
-// Consumer first: numbers first, labels second, explanations behind ⓘ / Advanced.
-//   Swell        satellite inset with each swell's arrow + compact rows (height · period · direction)
-//   Wave power   near the beach vs offshore, swell / wind-sea split, 24 h (or multi-day) chart
-//   Swells       each tracked swell's height over the same span
-//   Conditions   water · air · surface · water level · pressure tiles
-//   Directional spectrum and Advanced metrics: collapsed, in `deepEl` (the very bottom of the page) when given
+// On the page: three readings, Waves · Wind · Water (`tilesEl`), each a button. They open ONE view (a sheet,
+// `el`), at that reading's part; the whole dashboard is in it, in three parts, each starting with a sentence:
+//   Waves   swell (satellite inset with each swell's arrow + rows), wave power near the beach vs offshore with
+//           its chart, each tracked swell's height over the same span
+//   Wind    the wind at the beach (arrow over the satellite inset, speed · gusts · direction · how it meets
+//           this beach), its forecast over the same span, surface and pressure
+//   Water   water temperature (with its last 3 days at the buoy), water level vs the tide tables
+//   then Directional spectrum and Advanced metrics (collapsed: the technical readings and sources).
+// The dashboard is drawn only while its sheet is open (`isOpen`); the readings on the page always.
 // One color per tracked swell system everywhere; local wind sea is neutral grey. Nothing here enters a rating.
 import { oceanMetrics, oceanSeries } from '../engine/oceanmetrics.js';
 import { systemsAt, colorMeasured } from '../engine/swelltrack.js';
@@ -18,6 +21,8 @@ import { BUOYS } from '../config/buoys.js';
 import { BASE } from '../map/provider.js';
 import { OCEAN_METRICS_CONFIG as CFG } from '../config/oceanmetrics.js';
 import { compass, esc, time } from './format.js';
+import { windRelation } from '../engine/score.js';
+import { sizeWords } from '../engine/surf.js';
 
 const FT = 3.28084, HOUR = 3600e3, MIN = 60e3;
 export const SWELL_COLORS = ['#6cb8ff', '#ff9f6e', '#b79cff', '#5fd3bc', '#f2d16b', '#ff7fb0'];
@@ -127,16 +132,107 @@ export function drawSpectrum(canvas, ds, { facing = null, marks = [] } = {}) {
 }
 
 
+// ---------------- the readings on the page, and each part's opening sentence ----------------
+const REL_WORD = { offshore: 'offshore', 'cross-shore': 'cross-shore', onshore: 'onshore', calm: 'calm' };
+const REL_SAYS = {
+  offshore: 'blowing from the land out to sea, which smooths the waves',
+  'cross-shore': 'blowing along the beach',
+  onshore: 'blowing from the sea onto the beach, which roughens the surface',
+};
+const waterWord = f => (f < 50 ? 'very cold' : f < 58 ? 'cold' : f < 65 ? 'cool' : f < 72 ? 'mild' : 'warm');
+const cap = w => (w ? w[0].toUpperCase() + w.slice(1) : '');
+/** What the three page readings show and what each part of the sheet opens with, for the selected sample
+ *  `s` (r.timeline sample) and the metrics `m` (oceanMetrics). Missing values stay missing. */
+export function glanceParts(r, s, m, { isNow = true, label = 'Now', future = [] } = {}) {
+  const facing = r?.spot?.profile?.shoreFacingDeg ?? null, at = isNow ? '' : `At ${label}: `;
+  const out = {};
+  // waves: the beach's wave height (the same value as the score uses), its period and direction
+  const v = s?.waves, C = m?.waves?.components || [], main = C[0] || null;
+  const ft = v && finite(v.ft) ? v.ft : null, per = v && finite(v.periodS) ? Math.round(v.periodS) : null;
+  const vdir = finite(v?.fromDeg) ? v.fromDeg : finite(main?.fromDeg) ? main.fromDeg : null;
+  const tr = m?.trend;
+  out.waves = ft == null ? { v: null, s: 'not available', aria: 'Waves not available', take: `${at}No wave forecast for this time.` } : {
+    v: `${ft.toFixed(1)}<u>ft</u>`, dir: vdir,
+    s: [per ? `${per} s` : '', vdir != null ? compass(vdir) : ''].filter(Boolean).join(' · ') || sizeWords(ft),
+    aria: `Waves ${ft.toFixed(1)} feet${per ? ` every ${per} seconds` : ''}${vdir != null ? ` from ${compass(vdir)}` : ''}`,
+    take: `${at}About <b>${ft.toFixed(1)} ft</b> at the beach (${sizeWords(ft)})${per ? `, every ${per} s` : ''}.`
+      + (main ? ` Mostly ${kindWord(main)} from the ${compass(main.fromDeg)}${C.length === 2 ? ', plus a smaller one' : C.length > 2 ? `, plus ${C.length - 1} smaller ones` : ''}.` : '')
+      + (tr ? ` Wave power is ${tr.word} over the next ${tr.hours} h.` : ''),
+  };
+  // wind: speed, gusts, direction and how it meets this beach
+  const w = s?.wind, mph = w && finite(w.mph) ? Math.round(w.mph) : null;
+  const rel = windRelation(facing, w), gust = w && finite(w.gustMph) && w.gustMph > w.mph + 0.5 ? Math.round(w.gustMph) : null;
+  let later = '';
+  if (mph != null && future.length) {   // the next 6 h: a clear change in speed is worth a sentence
+    const nx = future.filter(x => x.wind && finite(x.wind.mph) && new Date(x.t).getUTCMinutes() === 0 && +x.t > +(s.t || 0) && +x.t <= +(s.t || 0) + 6 * HOUR);
+    const lo = nx.reduce((a, x) => (!a || x.wind.mph < a.wind.mph ? x : a), null), hi = nx.reduce((a, x) => (!a || x.wind.mph > a.wind.mph ? x : a), null);
+    if (lo && mph - lo.wind.mph >= Math.max(4, 0.3 * mph)) later = ` Lighter by ${time(new Date(lo.t)).replace(':00', '')} (${Math.round(lo.wind.mph)} mph).`;
+    else if (hi && hi.wind.mph - mph >= Math.max(4, 0.3 * mph)) later = ` Stronger by ${time(new Date(hi.t)).replace(':00', '')} (${Math.round(hi.wind.mph)} mph).`;
+  }
+  const surf = m?.surface;
+  out.wind = mph == null ? { v: null, s: 'not available', aria: 'Wind not available', take: `${at}No wind reading or forecast for this time.` } : {
+    v: mph < 1 ? 'Calm' : `${mph}<u>mph</u>`, dir: mph >= 1 && finite(w.fromDeg) ? w.fromDeg : null, rel: rel || 'none',
+    s: mph < 1 ? 'calm' : [finite(w.fromDeg) ? compass(w.fromDeg) : '', rel && rel !== 'calm' ? (rel === 'cross-shore' ? 'cross' : REL_WORD[rel]) : ''].filter(Boolean).join(' '),
+    aria: `Wind ${mph < 1 ? 'calm' : `${finite(w.fromDeg) ? compass(w.fromDeg) + ' ' : ''}${mph} miles per hour`}${rel && rel !== 'calm' ? `, ${REL_WORD[rel]}` : ''}`,
+    take: mph < 1 ? `${at}<b>Calm.</b>${later}` : `${at}<b>${finite(w.fromDeg) ? compass(w.fromDeg) + ' ' : ''}${mph} mph</b>${gust ? `, gusts ${gust}` : ''}`
+      + (rel && REL_SAYS[rel] ? ` — ${REL_WORD[rel]}: ${REL_SAYS[rel]}` : rel === 'calm' ? ' — light' : '')
+      + `.${surf ? ` Surface: ${surf.label.toLowerCase()} (estimate).` : ''}${later}`,
+  };
+  // water: the latest reading (water is measured, not forecast)
+  const wt = r?.current?.water, f = wt && finite(wt.f) ? Math.round(wt.f) : null, tdF = m?.sst?.trend?.dF;
+  const L = m?.waterLevel;
+  out.water = f == null ? { v: null, s: 'not available', aria: 'Water temperature not available', take: 'No recent water temperature reading.' } : {
+    v: `${f}<u>°F</u>`, s: finite(tdF) && Math.abs(tdF) >= 0.1 ? `${tdF > 0 ? '+' : '−'}${Math.abs(tdF).toFixed(1)}° in 24 h` : waterWord(f),
+    aria: `Water ${f} degrees, ${waterWord(f)}`,
+    take: `<b>${f} °F — ${waterWord(f)}.</b>`
+      + (finite(tdF) && Math.abs(tdF) >= 0.1 ? ` ${tdF > 0 ? 'Up' : 'Down'} ${Math.abs(tdF).toFixed(1)}° in the last ${m.sst.trend.hours} h.` : '')
+      + (isNow && L && finite(L.ft) && Math.abs(L.ft) >= 0.1 ? ` The sea is ${Math.abs(L.ft).toFixed(1)} ft ${L.ft > 0 ? 'above' : 'below'} the tide tables right now.` : '')
+      + (isNow ? '' : ' Water is measured, not forecast: this is the latest reading.'),
+  };
+  return out;
+}
+
 // ---------------- the panel ----------------
 const NEAR_COLOR = '#5fd3e6', OFF_COLOR = '#c7d0d9';
-// deepEl: where Directional spectrum and Advanced metrics go (their own section at the very bottom of the
-// page); without it they stay at the end of the panel.
-export function createOceanPanel(el, { onPick, deepEl = null } = {}) {
-  if (!el) return { render() {}, reset() {} };
+const SPAN_SEG = '<div class="omx-seg" role="group" aria-label="Chart span"><button type="button" data-span="24h">Day</button><button type="button" data-span="multi">5 days</button></div>';
+const TILE_CHEV = '<svg class="gl-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+/** A wind arrow over the satellite inset: from where the wind comes, through the beach, the way it blows. */
+function windArrow(fromDeg, rel, size = INSET) {
+  const RING = size * 0.4;
+  let svg = `<svg viewBox="0 0 ${size} ${size}" class="omx-satsvg" aria-hidden="true"><circle class="ring" cx="${BX}" cy="${BY}" r="${RING}"/>`;
+  for (const [d, l] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) { const [x, y] = pt(BX, BY, RING + 7, d); svg += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}">${l}</text>`; }
+  if (finite(fromDeg)) {
+    const [sx, sy] = pt(BX, BY, RING - 4, fromDeg), [ex, ey] = pt(BX, BY, RING - 16, fromDeg + 180);
+    const [hx1, hy1] = pt(ex, ey, 13, fromDeg + 180 - 152), [hx2, hy2] = pt(ex, ey, 13, fromDeg + 180 + 152);
+    svg += `<g class="wi-arw rel-${rel || 'none'}"><line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke-width="5"/><path d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${hx1.toFixed(1)} ${hy1.toFixed(1)}L${hx2.toFixed(1)} ${hy2.toFixed(1)}Z"/></g>`;
+  }
+  return svg + `<circle class="spot" cx="${BX}" cy="${BY}" r="4.5"/></svg>`;
+}
+/** The water temperature at the buoy over its last 3 days (rows [[ms, °C]]), as a small line. */
+function waterSVG(rows, W) {
+  const P = rows.map(([t, c]) => [t, c * 9 / 5 + 32]);
+  if (P.length < 4) return '';
+  const H = 120, L = 30, Rp = 8, top = 16, bot = H - 18, a = P[0][0], b = P.at(-1)[0];
+  const vs = P.map(p => p[1]), lo = Math.floor(Math.min(...vs) - 0.5), hi = Math.ceil(Math.max(...vs) + 0.5);
+  const X = t => L + (t - a) / Math.max(1, b - a) * (W - L - Rp), Y = v => bot - (v - lo) / Math.max(1, hi - lo) * (bot - top);
+  const d = P.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('');
+  let h = `<svg viewBox="0 0 ${W} ${H}" class="omx-svg" preserveAspectRatio="none" role="img" aria-label="Water temperature at the buoy, last 3 days, ${Math.round(vs[0])} to ${Math.round(vs.at(-1))} degrees">`;
+  for (const v of [lo, Math.round((lo + hi) / 2), hi]) h += `<line class="grid" x1="${L}" x2="${W - Rp}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="ty" x="${L - 5}" y="${(Y(v) + 3.5).toFixed(1)}">${v}°</text>`;
+  for (let t = Math.ceil(a / HOUR) * HOUR; t <= b; t += HOUR) { const hn = hourNum(new Date(t)); if (hn === 0 && t > a) h += `<line class="dayl" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${top - 6}" y2="${bot}"/>`; if (hn === 12) h += `<text class="tx" x="${Math.max(L + 8, Math.min(W - Rp - 8, X(t))).toFixed(1)}" y="${H - 3}">${dayFmt.format(new Date(t))}</text>`; }
+  h += `<path class="wt-ar" d="${d}L${X(b).toFixed(1)} ${bot}L${X(a).toFixed(1)} ${bot}Z"/><path class="wt-ln" d="${d}"/><circle class="wt-now" cx="${X(b).toFixed(1)}" cy="${Y(P.at(-1)[1]).toFixed(1)}" r="3.4"/></svg>`;
+  return h;
+}
+
+// el: the dashboard (in its sheet); tilesEl: the three readings on the page; whenEl: the page's time label;
+// isOpen(): whether the dashboard is on screen (it is drawn only then); onOpen(part): a reading was tapped.
+export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, isOpen = () => true, onOpen = null } = {}) {
+  if (!el) return { render() {}, reset() {}, show() {} };
   const DEEP = `<details class="omx-more" data-k="specD"><summary><span>Directional spectrum</span><em data-k="specSum"></em></summary><div class="omx-spec" data-k="spec"></div></details>
 <details class="omx-more" data-k="advD"><summary><span>Advanced metrics</span><em>energy · sets · buoy vs model · sources</em></summary><div class="omx-adv" data-k="adv"></div></details>`;
   let span = '24h'; try { span = localStorage.getItem('pv:omxSpan') === 'multi' ? 'multi' : '24h'; } catch { /* private mode */ }
-  el.innerHTML = `<div class="omx-grid">
+  el.innerHTML = `<nav class="om-jump" aria-label="Parts of Ocean Metrics"><button type="button" data-jump="waves">Waves</button><button type="button" data-jump="wind">Wind</button><button type="button" data-jump="water">Water</button></nav>
+<section class="om-sec" data-sec="waves" aria-labelledby="omsWaves"><h3 class="om-sh" id="omsWaves">Waves</h3><p class="om-take" data-k="takeWaves"></p>
+<div class="omx-grid">
   <section class="omx-card omx-swc" aria-label="Swell">
     <header class="omx-ch"><h4>Swell</h4><button type="button" class="omx-i" data-info="sw" aria-expanded="false" aria-label="About the swell card">i</button></header>
     <div class="omx-swb"><div class="omx-inset" data-k="inset"><div class="omx-sat" data-k="tiles"></div><div data-k="arrows"></div></div><ul class="omx-swl" data-k="list"></ul></div>
@@ -151,36 +247,61 @@ export function createOceanPanel(el, { onPick, deepEl = null } = {}) {
   </section>
 </div>
 <section class="omx-card omx-stc" aria-label="Swells over time">
-  <header class="omx-ch"><h4>Swells</h4><div class="omx-seg" role="group" aria-label="Chart span"><button type="button" data-span="24h">Day</button><button type="button" data-span="multi">5 days</button></div></header>
+  <header class="omx-ch"><h4>Swells</h4>${SPAN_SEG}</header>
   <div class="omx-chart omx-st" data-k="stChart"></div><div class="omx-leg" data-k="stLeg"></div>
 </section>
-<div class="omx-cond" data-k="cond"></div>
-${deepEl ? '' : DEEP}`;
-  if (deepEl) deepEl.innerHTML = DEEP;
-  const $k = k => el.querySelector(`[data-k="${k}"]`) || deepEl?.querySelector(`[data-k="${k}"]`);
+</section>
+<section class="om-sec" data-sec="wind" aria-labelledby="omsWind"><h3 class="om-sh" id="omsWind">Wind</h3><p class="om-take" data-k="takeWind"></p>
+<section class="omx-card omx-wic" aria-label="The wind at the beach">
+  <header class="omx-ch"><h4>At the beach</h4></header>
+  <div class="omx-swb"><div class="omx-inset" data-k="wInset"><div class="omx-sat" data-k="wTiles"></div><div data-k="wArrow"></div></div><ul class="omx-wl" data-k="wList"></ul></div>
+  <p class="omx-cons omx-src" data-k="wSrc"></p>
+</section>
+<section class="omx-card omx-stc" aria-label="Wind over time">
+  <header class="omx-ch"><h4>Wind &amp; gusts</h4>${SPAN_SEG}</header>
+  <div class="omx-chart omx-wi" data-k="wiChart"></div><div class="omx-leg" data-k="wiLeg"></div>
+</section>
+<div class="omx-cond" data-k="condWind"></div>
+</section>
+<section class="om-sec" data-sec="water" aria-labelledby="omsWater"><h3 class="om-sh" id="omsWater">Water</h3><p class="om-take" data-k="takeWater"></p>
+<div class="omx-cond" data-k="condWater"></div>
+<section class="omx-card" data-k="wtCard" aria-label="Water temperature, the last 3 days" hidden>
+  <header class="omx-ch"><h4>Water temperature · last 3 days</h4></header>
+  <div class="omx-chart omx-wt" data-k="wtChart"></div><p class="omx-cons omx-src" data-k="wtSrc"></p>
+</section>
+</section>
+<section class="om-sec om-tech" aria-labelledby="omsTech"><h3 class="om-sh" id="omsTech">Technical readings &amp; sources</h3>${DEEP}</section>`;
+  const $k = k => el.querySelector(`[data-k="${k}"]`);
+  // the readings on the page: built once; their words change in place
+  if (tilesEl) tilesEl.innerHTML = ['waves', 'wind', 'water'].map(k => `<button type="button" class="om-tile ot-${k}" data-om="${k}" aria-haspopup="dialog" disabled><span class="ot-k">${cap(k)}${TILE_CHEV}</span><span class="ot-v"><span class="ps-load"></span></span><span class="ot-s"></span></button>`).join('');
+  tilesEl?.addEventListener('click', e => { const b = e.target.closest('[data-om]'); if (b && !b.disabled) onOpen?.(b.dataset.om, b); });
   let setsCache = { t: null, v: null }, tilesFor = '', chartKey = '', geo = null, last = null, detail = null, detailBuoy = null, detailAt = 0, detailState = 'idle', hl = null, raf = 0, specKey = '';
 
   // ---- theme: follows the ocean map's Dark / Light choice ----
   let themeObs = null;
-  const section = el.closest('section') || el;
+  const section = tilesEl?.closest('section') || el;
+  const themed = l => { section.classList.toggle('omx-light', l); el.classList.toggle('omx-light', l); };
   function syncTheme() {
     const w = document.querySelector('.om-wrap');
     let light = w ? w.classList.contains('om-light') : false;
     if (!w) try { light = JSON.parse(localStorage.getItem('pv:ocean') || '{}')?.theme === 'light'; } catch { /* private mode */ }
-    section.classList.toggle('omx-light', light); if (deepEl) deepEl.classList.toggle('omx-light', light);
-    if (w && !themeObs && typeof MutationObserver === 'function') { themeObs = new MutationObserver(() => { const l = w.classList.contains('om-light'); section.classList.toggle('omx-light', l); if (deepEl) deepEl.classList.toggle('omx-light', l); }); themeObs.observe(w, { attributes: true, attributeFilter: ['class'] }); }
+    themed(light);
+    if (w && !themeObs && typeof MutationObserver === 'function') { themeObs = new MutationObserver(() => themed(w.classList.contains('om-light'))); themeObs.observe(w, { attributes: true, attributeFilter: ['class'] }); }
   }
 
   // ---- shared-time picking on the charts (reports to the app; no own time state, no network) ----
-  for (const k of ['enChart', 'stChart']) {
+  const GEO = { enChart: 'en', stChart: 'st', wiChart: 'wi' };
+  for (const k of Object.keys(GEO)) {
     const box = $k(k); let drag = false;
-    const tAt = e => { const G = geo && geo[k === 'enChart' ? 'en' : 'st']; if (!G) return null; const b = box.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * G.W; const t = geo.a + (x - geo.L) / (G.W - geo.L - geo.Rp) * (geo.b - geo.a); return new Date(Math.round(Math.max(geo.a, Math.min(geo.b, t)) / (15 * MIN)) * 15 * MIN); };
+    const tAt = e => { const G = geo && geo[GEO[k]]; if (!G) return null; const b = box.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * G.W, A = G.a ?? geo.a, B = G.b ?? geo.b; const t = A + (x - geo.L) / (G.W - geo.L - geo.Rp) * (B - A); return new Date(Math.round(Math.max(A, Math.min(B, t)) / (15 * MIN)) * 15 * MIN); };
     box.addEventListener('pointerdown', e => { const t = tAt(e); if (!t || !onPick) return; drag = true; try { box.setPointerCapture?.(e.pointerId); } catch { /* no active pointer */ } onPick(t, { dragging: true }); });
     box.addEventListener('pointermove', e => { if (!drag) return; const t = tAt(e); if (t) onPick(t, { dragging: true }); });
     const end = e => { if (!drag) return; drag = false; const t = tAt(e); if (t) onPick(t, { dragging: false }); };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', () => { drag = false; });
   }
   el.addEventListener('click', e => {
+    const j = e.target.closest('[data-jump]');
+    if (j) { jump(j.dataset.jump, true); return; }
     const info = e.target.closest('[data-info]');
     if (info) { const p = $k(`${info.dataset.info}Info`), open = p.hidden; p.hidden = !open; info.setAttribute('aria-expanded', String(open)); return; }
     const sp = e.target.closest('[data-span]');
@@ -196,28 +317,85 @@ ${deepEl ? '' : DEEP}`;
     if (!id || !BUOYS[id]?.directional) return;
     if (detailBuoy === id && (detailState === 'loading' || Date.now() - detailAt < 30 * MIN)) return;
     detailBuoy = id; detailState = 'loading'; detailAt = Date.now();
-    Promise.resolve().then(() => buoyDetail(id)).then(d => { if (detailBuoy !== id) return; detail = d; detailState = d ? 'ok' : 'none'; specKey = ''; if (last) paint(last); },
-      e => { console.warn('ocean metrics: buoy detail unavailable', e?.message); if (detailBuoy !== id) return; detail = null; detailState = 'none'; specKey = ''; if (last) paint(last); });
+    Promise.resolve().then(() => buoyDetail(id)).then(d => { if (detailBuoy !== id) return; detail = d; detailState = d ? 'ok' : 'none'; specKey = ''; mFor = null; if (last) update(last); },
+      e => { console.warn('ocean metrics: buoy detail unavailable', e?.message); if (detailBuoy !== id) return; detail = null; detailState = 'none'; specKey = ''; mFor = null; if (last) update(last); });
   }
 
   function render(r, raw, t, { isNow = !t, label = '', range = null, dragging = false } = {}) {
     if (!r || !raw) { el.classList.add('omx-empty'); return; }
     el.classList.remove('omx-empty', 'omx-busy'); el.removeAttribute('aria-busy');
+    tilesEl?.classList.remove('omx-busy');
     last = { r, raw, t, isNow, label, range };
     wantDetail(r);
-    if (dragging) { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(last); }); return; }
+    if (dragging) { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(last); }); return; }
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    paint(last);
+    update(last);
   }
+  // the page's readings always; the dashboard only while its sheet is open
+  let mFor = null, mVal = null;
+  function metricsOf(x) {
+    if (mFor !== x) { const det = detail && detailBuoy === x.r.spot?.sources?.buoy ? detail : null; mFor = x; mVal = { m: oceanMetrics(x.r, x.raw, { isNow: x.isNow, detail: det }), det }; }
+    return mVal;
+  }
+  function update(x) {
+    syncTheme();
+    if (whenEl) { const h = x.isNow ? '<i class="omx-live" aria-hidden="true"></i>Now' : esc(x.label); if (whenEl.innerHTML !== h) whenEl.innerHTML = h; }
+    const { m } = metricsOf(x);
+    const G = glanceParts(x.r, x.raw, m, { isNow: x.isNow, label: x.label, future: x.r.timeline });
+    if (tilesEl) for (const k of ['waves', 'wind', 'water']) {
+      const b = tilesEl.querySelector(`[data-om="${k}"]`), g = G[k];
+      const v = g.v == null ? '–' : (k === 'wind' && finite(g.dir) ? `<svg class="ot-ar" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${Math.round(g.dir + 180)}deg)"><path d="M12 2.5l6 10h-4v9h-4v-9H6z"/></svg>` : k === 'waves' && finite(g.dir) ? ARROW(g.dir).replace('omx-ar', 'ot-ar') : '') + g.v;
+      const vv = b.querySelector('.ot-v'), ss = b.querySelector('.ot-s');
+      if (vv.innerHTML !== v) vv.innerHTML = v;
+      if (ss.textContent !== g.s) ss.textContent = g.s;
+      b.className = `om-tile ot-${k}${k === 'wind' ? ` rel-${g.rel || 'none'}` : ''}${g.v == null ? ' ot-na' : ''}`;
+      b.disabled = false;
+      b.setAttribute('aria-label', `${g.aria}${x.isNow ? '' : `, at ${x.label}`}. Opens Ocean Metrics at ${cap(k)}.`);
+    }
+    if (isOpen()) paint(x, G);
+  }
+  /** Draw the dashboard now (its sheet just opened) and bring `part` into view. */
+  let spyOn = null, pin = null;   // pin: the part just jumped to stays marked until the viewer scrolls
+  function show(part) {
+    const sc = el.closest('.sh-body');
+    if (sc && spyOn !== sc) {
+      spyOn = sc;
+      sc.addEventListener('scroll', () => { if (!spyT) spyT = requestAnimationFrame(spy); }, { passive: true });
+      for (const ev of ['touchstart', 'wheel', 'keydown']) sc.addEventListener(ev, () => { pin = null; }, { passive: true });
+    }
+    if (last) { chartKey = ''; specKey = ''; paint(last); }
+    jump(part, false);
+  }
+  function jump(part, smooth) {
+    const sec = el.querySelector(`[data-sec="${part}"]`), sc = el.closest('.sh-body');
+    if (!sec || !sc) return;
+    const nav = el.querySelector('.om-jump');
+    const y = part === 'waves' ? 0 : sc.scrollTop + sec.getBoundingClientRect().top - sc.getBoundingClientRect().top - (nav ? nav.offsetHeight : 0) - 6;
+    pin = part;
+    sc.scrollTo({ top: Math.max(0, y), behavior: smooth && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    mark(part);
+  }
+  function mark(part) { for (const b of el.querySelectorAll('[data-jump]')) b.setAttribute('aria-current', String(b.dataset.jump === part)); }
+  // the part in view is marked in the bar at the top
+  let spyT = 0;
+  function spy() {
+    spyT = 0;
+    if (pin) return;
+    const sc = el.closest('.sh-body'); if (!sc) return;
+    const nav = el.querySelector('.om-jump'), top = sc.getBoundingClientRect().top + (nav ? nav.offsetHeight : 0) + 40;
+    let cur = 'waves';
+    for (const sec of el.querySelectorAll('[data-sec]')) if (sec.getBoundingClientRect().top <= top) cur = sec.dataset.sec;
+    mark(cur);
+  }
+
 
   const near = (P, tt, f = p => p.powerKW) => { let best = null; for (const p of P) if (finite(f(p)) && Math.abs(+p.t - tt) <= 65 * MIN && (!best || Math.abs(+p.t - tt) < Math.abs(+best.t - tt))) best = p; return best; };
 
-  function paint({ r, raw, t, isNow, label }) {
-    syncTheme();
-    const head = section.querySelector('.omx-when');
-    if (head) head.innerHTML = isNow ? '<i class="omx-live" aria-hidden="true"></i>Now' : esc(label);
-    const det = detail && detailBuoy === r.spot?.sources?.buoy ? detail : null;
-    const m = oceanMetrics(r, raw, { isNow, detail: det });
+  function paint(x, G = null) {
+    const { r, raw, t, isNow, label } = x;
+    const { m, det } = metricsOf(x);
+    G ||= glanceParts(r, raw, m, { isNow, label, future: r.timeline });
+    $k('takeWaves').innerHTML = G.waves.take; $k('takeWind').innerHTML = G.wind.take; $k('takeWater').innerHTML = G.water.take;
     const series = oceanSeries(r, CFG);
     const facing = r.spot?.profile?.shoreFacingDeg ?? null;
     const W = m.waves, C = W?.components || [];
@@ -231,7 +409,7 @@ ${deepEl ? '' : DEEP}`;
     // ---- swell ----
     if (hl != null && hl >= C.length) hl = null;
     const tk = r.spot?.id || '';
-    if (tilesFor !== tk) { tilesFor = tk; $k('tiles').innerHTML = ''; const sp = r.spot; requestAnimationFrame(() => setTimeout(() => { if (tilesFor === sp.id) $k('tiles').innerHTML = insetTiles(sp); }, 0)); }
+    if (tilesFor !== tk) { tilesFor = tk; $k('tiles').innerHTML = ''; $k('wTiles').innerHTML = ''; const sp = r.spot; requestAnimationFrame(() => setTimeout(() => { if (tilesFor === sp.id) { const h = insetTiles(sp); $k('tiles').innerHTML = h; $k('wTiles').innerHTML = h; } }, 0)); }
     $k('arrows').innerHTML = C.length ? insetArrows(C) : '';
     $k('inset').hidden = !C.length || !finite(r.spot?.lat);
     $k('list').innerHTML = C.length ? C.slice(0, 5).map((k, i) => `<li class="omx-sr${hl != null && hl !== i ? ' dim' : ''}" data-i="${i}" style="--c:${colorOf(k.color)}" tabindex="0" aria-label="${esc(`${ftOf(k.hsM)} feet at ${fmt(k.tpS, 0)} seconds from ${compass(k.fromDeg)}${k.kind === 'wind sea' ? ', wind sea' : ''}`)}">`
@@ -260,7 +438,7 @@ ${deepEl ? '' : DEEP}`;
 
     // ---- charts (rebuilt only when what they span changes) ----
     el.querySelectorAll('[data-span]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.span === span)));
-    const wide = [Math.round($k('enChart').clientWidth || 600), Math.round($k('stChart').clientWidth || 600)];
+    const wide = [Math.round($k('enChart').clientWidth || 600), Math.round($k('stChart').clientWidth || 600), Math.round($k('wiChart').clientWidth || 600)];
     const lastT = Math.max(...series.points.map(p => +p.t), ...(series.offshore || []).map(p => +p.t), +r.now + HOUR);
     // Day: the selected calendar day, midnight to midnight. Earlier hours are drawn from the runs as issued
     // and the buoy's measurements; if today still has no data for its first hours, the chart starts at the
@@ -285,14 +463,36 @@ ${deepEl ? '' : DEEP}`;
       press: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 8.5l2.6-2.4"/></svg>',
       surf: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 10c2.2 0 2.2-2 4.3-2s2.2 2 4.4 2 2.2-2 4.3-2"/></svg>',
     };
-    $k('cond').innerHTML = [
+    $k('condWater').innerHTML = [
       sst && !sst.liveOnly ? tile('Water temp', ICON.water, String(sst.f), '°F', sst.trend && Math.abs(sst.trend.dF) >= 0.1 ? `${sst.trend.dF > 0 ? '+' : '−'}${Math.abs(sst.trend.dF).toFixed(1)}° in ${sst.trend.hours} h` : 'buoy', 'omx-big')
         : lastWater && finite(lastWater.f) ? tile('Water temp', ICON.water, String(Math.round(lastWater.f)), '°F', lastWater.t ? `latest · ${esc(shortTime(new Date(lastWater.t)))}` : 'latest reading', 'omx-big') : dash('Water temp', ICON.water, '', 'omx-big'),
-      S ? tile('Surface', ICON.surf, esc(S.label), '', '', `sf-${S.cls}`) : dash('Surface', ICON.surf),
-      L && finite(L.ft) ? tile('Water level', ICON.level, `${L.source === 'obs' ? '' : '<span class="omx-est" title="Estimated — no recent gauge reading">≈</span>'}${L.ft >= 0 ? '+' : '−'}${Math.abs(L.ft).toFixed(1)}`, 'ft', 'vs tide') : dash('Water level', ICON.level),
+      L && finite(L.ft) ? tile('Water level', ICON.level, `${L.source === 'obs' ? '' : '<span class="omx-est" title="Estimated — no recent gauge reading">≈</span>'}${L.ft >= 0 ? '+' : '−'}${Math.abs(L.ft).toFixed(1)}`, 'ft', 'vs tide tables') : dash('Water level', ICON.level),
+    ].join('');
+    $k('condWind').innerHTML = [
+      S ? tile('Surface', ICON.surf, esc(S.label), '', 'estimate · wind & waves', `sf-${S.cls}`) : dash('Surface', ICON.surf),
       P && finite(P.hPa) ? tile('Pressure', ICON.press, P.hPa.toFixed(0), 'hPa', String(P.trend || 'steady').replace('-', ' '))
         : lastP && lastP.status === 'ok' && finite(lastP.hPa) ? tile('Pressure', ICON.press, lastP.hPa.toFixed(0), 'hPa', `latest · ${esc(shortTime(new Date(lastP.t)))}`) : dash('Pressure', ICON.press),
     ].join('');
+    // ---- wind at the beach ----
+    const w = raw.wind, wrel = windRelation(facing, w), cw = r.current?.wind;
+    const wOk = w && finite(w.mph);
+    $k('wArrow').innerHTML = windArrow(wOk && w.mph >= 1 ? w.fromDeg : null, wrel);
+    $k('wInset').hidden = !finite(r.spot?.lat);
+    const wl = (k, v, cls = '') => `<li class="omx-wr${cls}"><span class="k">${k}</span><b>${v}</b></li>`;
+    $k('wList').innerHTML = wOk
+      ? wl('Speed', w.mph < 1 ? 'Calm' : `${Math.round(w.mph)}<i>mph</i>`) + wl('Gusts', finite(w.gustMph) ? `${Math.round(w.gustMph)}<i>mph</i>` : '–')
+        + wl('From', finite(w.fromDeg) && w.mph >= 1 ? `${compass(w.fromDeg)} ${Math.round(w.fromDeg)}°` : '–') + wl('At this beach', wrel ? esc(cap(REL_WORD[wrel])) : '–', ` rel-${wrel || 'none'}`)
+      : `<li class="omx-none">No wind for this time</li>`;
+    $k('wSrc').innerHTML = isNow && cw?.source === 'obs' ? `<i class="omx-live" aria-hidden="true"></i>Measured at ${esc(r.spot?.sources?.obsName || 'the NOAA station')}${cw.t ? `, ${esc(shortTime(new Date(cw.t)))}` : ''}`
+      : `${TAG.model} NWS forecast${isNow ? ' · no recent station reading' : ''}`;
+    // ---- water temperature, the last 3 days at the buoy ----
+    const wtRows = det?.wtmp, wtOk = Array.isArray(wtRows) && wtRows.length >= 4;
+    $k('wtCard').hidden = !wtOk;
+    if (wtOk) {
+      const W2 = Math.max(260, Math.round($k('wtChart').clientWidth || 600)), k2 = `${detailBuoy}|${wtRows.at(-1)[0]}|${W2}`;
+      if ($k('wtChart').dataset.key !== k2) { $k('wtChart').dataset.key = k2; $k('wtChart').innerHTML = waterSVG(wtRows, W2); }
+      $k('wtSrc').innerHTML = `${TAG.obs} Measured at buoy ${esc(detailBuoy || '')} (NOAA NDBC), latest ${esc(shortTime(new Date(wtRows.at(-1)[0])))}`;
+    }
     // ---- spectrum + advanced ----
     paintSpectrum({ r, isNow, C, facing, det, W }, false);
     let sets = null;
@@ -345,12 +545,12 @@ ${deepEl ? '' : DEEP}`;
       cur = Math.max(cur, ss);
     }
     if (cur < b) nights.push([cur, b]);
-    const frame = (W, X, H, top, bot, Y, ticksY, unit) => {
+    const frame = (W, X, H, top, bot, Y, ticksY, unit, A = a, B = b) => {
       let h = '';
-      for (const [x0, x1] of nights) { const p0 = Math.max(L, X(x0)), p1 = Math.min(W - Rp, X(x1)); if (p1 > p0) h += `<rect class="night" x="${p0.toFixed(1)}" y="${top - 6}" width="${(p1 - p0).toFixed(1)}" height="${bot - top + 6}" rx="4"/>`; }
+      for (const [x0, x1] of nights) { const p0 = Math.max(L, X(Math.max(A, x0))), p1 = Math.min(W - Rp, X(Math.min(B, x1))); if (p1 > p0) h += `<rect class="night" x="${p0.toFixed(1)}" y="${top - 6}" width="${(p1 - p0).toFixed(1)}" height="${bot - top + 6}" rx="4"/>`; }
       for (const v of ticksY) { const y = Y(v); h += `<line class="grid" x1="${L}" x2="${W - Rp}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><text class="ty" x="${L - 5}" y="${(y + 3.5).toFixed(1)}">${fmtAxis(v)}${v && unit ? unit : ''}</text>`; }
-      for (const tk of ticks(a, b, multi)) { const x = X(tk.t); if (x < L - 1 || x > W - Rp + 1) continue; if (tk.day) h += `<line class="dayl" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top - 6}" y2="${bot}"/>`; h += `<text class="tx${tk.day ? ' d' : ''}" x="${Math.max(L + 8, Math.min(W - Rp - 8, x)).toFixed(1)}" y="${H - 3}">${tk.label}</text>`; }
-      if (now >= a && now <= b) h += `<line class="nowl" x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="13" y2="${bot}"/><text class="nowt" x="${Math.max(L + 10, Math.min(W - Rp - 10, X(now))).toFixed(1)}" y="10">Now</text>`;
+      for (const tk of ticks(A, B, multi)) { const x = X(tk.t); if (x < L - 1 || x > W - Rp + 1) continue; if (tk.day) h += `<line class="dayl" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top - 6}" y2="${bot}"/>`; h += `<text class="tx${tk.day ? ' d' : ''}" x="${Math.max(L + 8, Math.min(W - Rp - 8, x)).toFixed(1)}" y="${H - 3}">${tk.label}</text>`; }
+      if (now >= A && now <= B) h += `<line class="nowl" x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="13" y2="${bot}"/><text class="nowt" x="${Math.max(L + 10, Math.min(W - Rp - 10, X(now))).toFixed(1)}" y="10">Now</text>`;
       return h;
     };
     const segs = (P, f) => { const out = []; let cur = []; for (const p of P) { if (!finite(f(p))) continue; if (cur.length && +p.t - +cur.at(-1).t > 1.5 * HOUR) { out.push(cur); cur = []; } cur.push(p); } if (cur.length) out.push(cur); return out; };
@@ -415,18 +615,54 @@ ${deepEl ? '' : DEEP}`;
       $k('stLeg').innerHTML = meas.length ? '<span class="lg obsr"><i></i>Buoy measured</span>' : '';
       geo.st = { Y, sys, W, X };
     }
+    // ---- wind: speed (filled) and gusts (dashed), the forecast hour by hour; arrows the way it blows,
+    //      coloured by how it meets this beach; the station's reading as a dot at Now ----
+    {
+      // today's day view starts at the current hour: the wind forecast has no earlier hours to draw
+      const A = !multi && now >= a && now < b ? Math.floor(now / HOUR) * HOUR - HOUR : a, B = A === a ? b : A + 24 * HOUR;
+      const W = Math.max(260, wide[2]), X = t => L + (t - A) / (B - A) * (W - L - Rp), H = 168, top = 34, bot = H - 18, facing = r.spot?.profile?.shoreFacingDeg ?? null;
+      const inW = p => +p.t >= A - HOUR && +p.t <= B + HOUR;
+      const P = r.timeline.filter(q => new Date(q.t).getUTCMinutes() === 0 && inW(q) && q.wind && finite(q.wind.mph)).map(q => ({ t: new Date(q.t), mph: q.wind.mph, gust: finite(q.wind.gustMph) ? q.wind.gustMph : null, from: q.wind.fromDeg }));
+      const ob = r.current?.wind?.source === 'obs' && finite(r.current.wind.mph) ? r.current.wind : null;
+      const maxW = niceMax(Math.max(10, ...P.map(p => Math.max(p.mph, p.gust || 0)), ob ? Math.max(ob.mph, ob.gustMph || 0) : 0) * 1.08);
+      const Y = v => bot - v / maxW * (bot - top);
+      const line = (S, f) => S.map((p, i) => `${i ? 'L' : 'M'}${X(+p.t).toFixed(1)} ${Y(f(p)).toFixed(1)}`).join('');
+      let h = `<svg viewBox="0 0 ${W} ${H}" class="omx-svg" preserveAspectRatio="none" role="img" aria-label="Wind speed and gusts over the shown time"><defs><clipPath id="omxClipW"><rect x="${L}" y="0" width="${W - L - Rp}" height="${bot + 1}"/></clipPath></defs>`;
+      h += frame(W, X, H, top, bot, Y, yTicks(maxW), '', A, B) + '<g clip-path="url(#omxClipW)">';
+      for (const sg of segs(P, p => p.mph)) h += `<path class="wi-ar" d="${line(sg, p => p.mph)}L${X(+sg.at(-1).t).toFixed(1)} ${bot}L${X(+sg[0].t).toFixed(1)} ${bot}Z"/><path class="wi-ln" d="${line(sg, p => p.mph)}"/>`;
+      for (const sg of segs(P, p => p.gust)) h += `<path class="wi-gu" d="${line(sg.filter(p => finite(p.gust)), p => p.gust)}"/>`;
+      if (ob && +ob.t >= A && +ob.t <= B) h += `<circle class="obs" cx="${X(+ob.t).toFixed(1)}" cy="${Y(ob.mph).toFixed(1)}" r="3"/>`;
+      h += '</g>';
+      const every = multi ? 12 : 3;
+      for (const p of P) {
+        if (hourNum(p.t) % every || !finite(p.from) || p.mph < 1) continue;
+        const x = X(+p.t); if (x < L + 6 || x > W - Rp - 6) continue;
+        const rel = windRelation(facing, { mph: p.mph, fromDeg: p.from });
+        h += `<g class="wi-dir rel-${rel || 'none'}" transform="translate(${x.toFixed(1)} 24) rotate(${Math.round(p.from + 180)})"><path d="M0 -6 4.5 5 0 2.6 -4.5 5Z"/></g>`;
+      }
+      if (!P.length) h += `<text class="nodata" x="${W / 2}" y="${H / 2}">No wind forecast for these hours</text>`;
+      h += `<line class="mk" x1="0" x2="0" y1="${top - 6}" y2="${bot}"/><circle class="mkd wi" r="4" style="visibility:hidden"/></svg>`;
+      $k('wiChart').innerHTML = h;
+      $k('wiLeg').innerHTML = '<span class="lg wi"><i></i>Wind</span><span class="lg gu"><i></i>Gusts</span>' + (ob ? '<span class="lg obs"><i></i>Station measured</span>' : '')
+        + '<span class="lg dir"><b class="rel-offshore">▲</b> offshore <b class="rel-cross-shore">▲</b> cross <b class="rel-onshore">▲</b> onshore</span>';
+      geo.wi = { Y, P, W, X, a: A, b: B };
+    }
   }
   function placeMarker(t, series) {
     if (!geo) return;
     const inView = +t >= geo.a && +t <= geo.b;
-    for (const [k, G] of [['enChart', geo.en], ['stChart', geo.st]]) {
+    for (const [k, G] of [['enChart', geo.en], ['stChart', geo.st], ['wiChart', geo.wi]]) {
       const mk = $k(k).querySelector('.mk');
-      if (mk && G) { const x = G.X(Math.max(geo.a, Math.min(geo.b, +t))); mk.setAttribute('x1', x.toFixed(1)); mk.setAttribute('x2', x.toFixed(1)); mk.style.opacity = inView ? 1 : 0; }
+      if (mk && G) { const A = G.a ?? geo.a, B = G.b ?? geo.b, x = G.X(Math.max(A, Math.min(B, +t))); mk.setAttribute('x1', x.toFixed(1)); mk.setAttribute('x2', x.toFixed(1)); mk.style.opacity = +t >= A && +t <= B ? 1 : 0; }
     }
     if (geo.en) for (const [cls, P] of [['nr', geo.en.N], ['of', geo.en.O]]) {
       const dot = $k('enChart').querySelector(`.mkd.${cls}`), p = near(P, +t);
       if (!dot) continue;
       if (p && inView) { dot.setAttribute('cx', geo.en.X(+p.t).toFixed(1)); dot.setAttribute('cy', geo.en.Y(p.powerKW).toFixed(1)); dot.style.visibility = ''; } else dot.style.visibility = 'hidden';
+    }
+    if (geo.wi) {
+      const dot = $k('wiChart').querySelector('.mkd.wi'), p = near(geo.wi.P, +t, q => q.mph);
+      if (dot) { if (p && +t >= geo.wi.a && +t <= geo.wi.b) { dot.setAttribute('cx', geo.wi.X(+p.t).toFixed(1)); dot.setAttribute('cy', geo.wi.Y(p.mph).toFixed(1)); dot.style.visibility = ''; } else dot.style.visibility = 'hidden'; }
     }
     const g = $k('stChart').querySelector('.mkdots');
     if (g && geo.st) g.innerHTML = inView ? systemsAt(geo.st.sys, new Date(Math.round(+t / HOUR) * HOUR)).map(f => `<circle r="3.6" cx="${geo.st.X(+f.t).toFixed(1)}" cy="${geo.st.Y(f.hsM * FT).toFixed(1)}" style="fill:${colorOf(f.color)}"/>`).join('') : '';
@@ -434,8 +670,8 @@ ${deepEl ? '' : DEEP}`;
 
   // while another beach loads: keep the layout (no jump), dim it and mark it busy — never show the
   // previous beach's numbers as if they were this one's
-  function reset() { chartKey = ''; geo = null; last = null; hl = null; specKey = ''; el.classList.add('omx-busy'); el.setAttribute('aria-busy', 'true'); }
-  return { render, reset };
+  function reset() { chartKey = ''; geo = null; last = null; mFor = null; hl = null; specKey = ''; el.classList.add('omx-busy'); el.setAttribute('aria-busy', 'true'); tilesEl?.classList.add('omx-busy'); }
+  return { render, reset, show };
 }
 
 // ---------------- advanced ----------------

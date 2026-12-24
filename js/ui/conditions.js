@@ -33,18 +33,17 @@ export function factSentence(s) {
 }
 
 // ---------- Score details ----------
-// The Score card's finer print, behind "Why this score" in its forecast section: the advice sentence,
-// each fact once (gusts, wave direction, the model run, surface, tide rate, weather), the score
-// factors and reasons, confidence, and the live observations with their stations and times.
+// The end of the Score sheet: why this score (its factors and reasons, confidence), then one level deeper
+// behind "Readings & sources": each fact once (gusts, wave direction, the model run, surface, tide rate),
+// the live observations with their stations and times. The advice sentence opens the sheet (#sdTake).
 export function mountScore(el, cond) {
   const notCfg = cond.score.reason === 'not-configured';
   el.className = 'score';
   el.innerHTML = `
-    <details class="why"><summary>Why this score · sources</summary>
-      <p class="rec"><b class="rec-h"></b> <span class="rec-s"></span></p>
+    ${notCfg ? '' : '<h3 class="sd-h">Why this score</h3><div class="factors"></div><ul></ul>'}
+    <p class="fine conf-x"></p>
+    <details class="why"><summary>Readings &amp; sources</summary>
       <dl class="more"></dl>
-      ${notCfg ? '' : '<div class="factors"></div><p class="why-h">Why this score</p><ul></ul>'}
-      <p class="fine conf-x"></p>
       <p class="why-h">Live observations</p><div class="obs"></div><p class="fine src"></p>
     </details>`;
 }
@@ -94,24 +93,94 @@ export function updateScore(el, cond, s, { isNow = s === cond.timeline[0], relat
     const w = s.weights || cond.spot.profile.weights || {};
     const wt = x => (Number.isFinite(x.w) ? x.w : w[x.key]);
     fx.innerHTML = s.score != null && s.factors?.length
-      ? `<p class="why-h">Score factors</p>${s.factors.map(x => `<div class="fx"><span>${FK[x.key] || x.key}<i>${Number.isFinite(wt(x)) ? Math.round(wt(x) * 100) + '%' : '×'}</i></span><span class="fx-bar"><b style="width:${Math.round(x.q * 100)}%"></b></span><span class="fx-v">${x.q.toFixed(2)}</span></div>`).join('')}`
+      ? `${s.factors.map(x => `<div class="fx"><span>${FK[x.key] || x.key}<i>${Number.isFinite(wt(x)) ? Math.round(wt(x) * 100) + '%' : '×'}</i></span><span class="fx-bar"><b style="width:${Math.round(x.q * 100)}%"></b></span><span class="fx-v">${x.q.toFixed(2)}</span></div>`).join('')}`
       : '';
   }
   el.querySelector('.conf-x').textContent = s.score != null ? confWhy(s, cond) + (s.night ? ' Night: best times keep to daylight.' : '') : '';
-  const r = el.querySelector('.rec');
-  r.className = `rec rec-${rec?.kind || ''}`;
-  r.querySelector('.rec-h').textContent = rec?.head || '';
-  r.querySelector('.rec-s').textContent = rec?.sub || '';
+}
+
+/** The Score sheet's opening sentence: the advice (Skim's Go/Wait), else the rating in words. */
+export function scoreTake(cond, s, { rec = null, label = 'Now' } = {}) {
+  if (!cond) return '';
+  if (cond.score.reason === 'not-configured') return 'This beach has no rating yet: its camera, tide and weather are here, its score is not.';
+  if (s?.score == null) return 'No score for this time: part of the forecast is missing.';
+  if (rec?.head) return `<b>${esc(rec.head)}</b>${rec.sub ? ` ${esc(rec.sub)}` : ''}`;
+  return `<b>${esc(label === 'Now' ? 'Now' : label)}: ${s.score.toFixed(1)}, ${esc(String(s.label || '').toLowerCase())}.</b>${s.night ? ' Night: the best times keep to daylight.' : ''}`;
 }
 
 // ---------- the Tide card (under Conditions Now) ----------
 const signed = v => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
+const GL_CHEV = '<svg class="gl-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+const HR = 3600e3;
+const hm = d => time(d).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p');
+
+/** The Tide card's still curve: 4 h back to 20 h ahead of now, the highs and lows with their times, a dot
+ *  at now. Drawn once per loaded tide (not on time changes); nothing on it is interactive. */
+export function renderTideMini(el, cond) {
+  const curve = cond?.tideCurve;
+  const key = curve ? `${cond.spot?.id}|${+cond.now}|${el.clientWidth}` : 'none';
+  if (el.dataset.k === key) return;
+  el.dataset.k = key;
+  if (!curve) { el.innerHTML = ''; return; }
+  const W = Math.max(260, Math.round(el.clientWidth || 340)), H = 58, top = 14, bot = 44;
+  const a = +cond.now - 4 * HR, b = +cond.now + 20 * HR;
+  const pts = []; for (let t = a; t <= b; t += 15 * 60e3) { const q = curve.at(t); if (q) pts.push([t, q.height]); }
+  if (pts.length < 2) { el.innerHTML = ''; return; }
+  const hs = pts.map(p => p[1]), lo = Math.min(...hs), hi = Math.max(...hs), span = Math.max(0.5, hi - lo);
+  const X = t => ((t - a) / (b - a)) * W, Y = h => top + (1 - (h - lo) / span) * (bot - top);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('');
+  let g = `<path class="tm-area" d="${line}L${W} ${bot + 4}L0 ${bot + 4}Z"/><path class="tm-line" d="${line}"/>`;
+  for (const e of curve.events) {
+    const t = +e.t; if (t < a + 0.4 * HR || t > b - 0.4 * HR) continue;
+    const x = X(t), y = Y(curve.at(t)?.height ?? e.v), up = e.type === 'H';
+    const tx = Math.max(16, Math.min(W - 16, x));
+    g += `<circle class="tm-ev" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6"/><text class="tm-t${up ? ' h' : ''}" x="${tx.toFixed(1)}" y="${(up ? y - 6 : y + 13).toFixed(1)}" text-anchor="middle">${hm(e.t)}</text>`;
+  }
+  const n = curve.at(cond.now), nx = X(+cond.now);
+  if (n) g += `<line class="tm-now" x1="${nx.toFixed(1)}" x2="${nx.toFixed(1)}" y1="2" y2="${bot + 4}"/><circle class="tm-dot" cx="${nx.toFixed(1)}" cy="${Y(n.height).toFixed(1)}" r="4"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none">${g}</svg>`;
+}
+
+/** The Tide sheet: its opening sentence (now, the next turn, the one after; the chosen time when there is
+ *  one), the highs and lows day by day, and the source. */
+export function renderTideDetail({ take, days, src }, cond, { selT = null, label = '' } = {}) {
+  const curve = cond?.tideCurve;
+  if (!curve) { take.innerHTML = cond?._pending?.length ? 'Loading the tide…' : 'NOAA\'s tide predictions are not responding right now. Pirate View tries again every 10 minutes.'; days.innerHTML = ''; src.textContent = ''; return; }
+  const now = curve.at(cond.now), ev = curve.events.filter(e => +e.t > +cond.now);
+  const word = e => (e.type === 'H' ? 'high' : 'low');
+  const inMin = e => mins(Math.max(1, Math.round((+e.t - +cond.now) / 60e3)));
+  let t = now ? `<b>${now.rising ? 'Rising' : 'Falling'} now, ${signed(now.height)} ft.</b>` : '';
+  if (ev[0]) t += ` ${word(ev[0])[0].toUpperCase() + word(ev[0]).slice(1)} tide ${signed(ev[0].v)} ft at ${time(ev[0].t)}, in ${inMin(ev[0])}`;
+  if (ev[1]) t += `; then ${ev[1].type === 'H' ? 'up' : 'down'} to a ${word(ev[1])} of ${signed(ev[1].v)} ft at ${time(ev[1].t)}`;
+  if (ev[0]) t += '.';
+  const sel = selT ? curve.at(selT) : null;
+  if (sel) t += ` <span class="sd-at">At ${esc(label)}: ${signed(sel.height)} ft, ${sel.rising ? 'rising' : 'falling'}.</span>`;
+  take.innerHTML = t;
+  // highs and lows, today and the next three days
+  const dayKey = d => d.toLocaleDateString('en-US', { timeZone: 'America/New_York' });
+  const order = [], by = new Map();
+  for (const e of curve.events) {
+    const k = dayKey(e.t); if (+e.t < +cond.now - 18 * HR) continue;
+    if (!by.has(k)) { if (order.length >= 4) break; by.set(k, []); order.push(k); }
+    by.get(k).push(e);
+  }
+  const today = dayKey(cond.now), tomorrow = dayKey(new Date(+cond.now + 864e5));
+  days.innerHTML = order.map(k => {
+    const list = by.get(k), d0 = list[0].t;
+    const name = k === today ? 'Today' : k === tomorrow ? 'Tomorrow' : wk(d0);
+    return `<div class="td-day"><span class="td-dn">${name}</span>${list.map(e => `<span class="td-e ${e.type === 'H' ? 'h' : 'l'}${+e.t < +cond.now ? ' past' : ''}"><i>${e.type === 'H' ? 'High' : 'Low'}</i><b>${signed(e.v)}<small>ft</small></b><span>${hm(e.t)}</span></span>`).join('')}</div>`;
+  }).join('');
+  const st = cond.spot?.sources?.tideName, wl = cond.waterLevel;
+  const ftv = m => `${Math.abs(m * 3.28084).toFixed(1)} ft ${m >= 0 ? 'above' : 'below'}`;
+  src.textContent = `NOAA CO-OPS tide predictions${st ? ` for ${st}` : ''}${curve.source === 'noaa6' ? ' (6-minute curve)' : ''}; heights in feet above mean lower low water (MLLW).`
+    + (wl?.status === 'live' ? ` Measured water level now: ${ftv(wl.nowM)} the tide tables (${wl.stations.filter(x => x.used).map(x => x.name).join(' & ')}, ${time(wl.t)}).` : '');
+}
 /** The level NOW (NOAA predictions, the drawn curve), clearly rising or falling; on the right the next
  *  high or low — or, while a later time is chosen in PirateCast, the level at that time (same slot, so
  *  nothing below moves). */
 export function renderTideCard(el, cond, { selT = null, label = '' } = {}) {
   const curve = cond?.tideCurve, st = cond?.spot?.sources?.tideName;
-  const head = `<div class="pe-k"><i class="pd-sw tide"></i>Tide<span class="tc-src">${st ? `${esc(st)} · ` : ''}NOAA prediction</span></div>`;
+  const head = `<div class="pe-k"><i class="pd-sw tide"></i>Tide<span class="tc-src">${st ? `${esc(st)} · ` : ''}NOAA prediction</span>${GL_CHEV}</div>`;
   const nowS = curve ? curve.at(cond.now) : null;
   if (!nowS) {
     const wait = !cond || cond._pending?.length;

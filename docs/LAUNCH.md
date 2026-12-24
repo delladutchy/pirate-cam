@@ -71,3 +71,20 @@ The simulator is iOS Safari in a tab on a Mac's CPU and network. Not covered: th
 screen, its separate storage, iOS restoring it after it has been in the background — then the camera reload and the
 refresh run together), an iPhone's slower CPU and cellular network, real touches on the beach row while it fills in,
 Low Power Mode, and how Angelcam's player behaves on a real device.
+
+## 23 Dec 2026: the camera starts first; the font comes with the app
+
+- **The camera starts before the app.** A small script at the top of `index.html`, before the stylesheet, picks the camera the
+  app would pick (the beach in the address, else the first favorite, else Dewey; the list is checked against `js/config` by
+  `tests/glance.test.mjs`) and creates its Angelcam / YouTube player the moment the camera box is parsed. `js/ui/camera.js`
+  adopts that player (same address, the cover, the "loaded" report) instead of making a second one: one provider page per
+  launch. For a DelDOT (HLS) camera it only fetches hls.js early (the app's player plays it at ~0.8 s in the simulator).
+  Measured: iOS Simulator Safari, the Dewey iframe was made at 66–272 ms (before: 246–375 ms, after the module graph) and
+  loaded at 0.61–0.76 s (before: 0.78–1.28 s); Chrome on a throttled connection (150 ms, 1.6 Mbit/s), made at 0.56–0.61 s
+  while the stylesheet finished at 2.95 s and `app.js` at 5.4 s (a script after the stylesheet waits for it). The picture
+  itself still follows Angelcam's own start (playlist, first segment): about 0.5–1.5 s after the iframe's load.
+- **The font is served with the app** (`fonts/pirata-one-latin.woff2`, the latin subset of Pirata One, SIL Open Font
+  License in `fonts/OFL.txt`), preloaded, `font-display: swap`: the `@import` of Google's stylesheet — a request to another
+  site before the first paint — is gone.
+- **The map waits for a scroll.** On the glance page the map can be within a screen of the top; unless it is on the screen
+  itself it starts on the first scroll (still a screen early), so a launch never fetches it.

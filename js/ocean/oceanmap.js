@@ -204,7 +204,14 @@ export function createOceanMap(section, { onSelectSpot, onTime = () => {}, sourc
     check();
   });
   const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 200)));
-  const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); cameraSettled().then(idle).then(start); } }, { rootMargin: '600px 0px' });
+  // On the glance page the map can sit within a screen of the top: unless it is on the screen itself, it waits
+  // for the first scroll, so a launch never fetches it (a scroll toward it still starts it a screen early).
+  const scrolled = () => new Promise(res => {
+    const r = mapEl.getBoundingClientRect();
+    if (scrollY > 0 || (r.top < innerHeight && r.bottom > 0)) return res();
+    addEventListener('scroll', () => res(), { once: true, passive: true });
+  });
+  const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { near.disconnect(); scrolled().then(cameraSettled).then(idle).then(start); } }, { rootMargin: '600px 0px' });
   let watching = false;
   const start = () => (starting ||= init());
 
