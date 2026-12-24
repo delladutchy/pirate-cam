@@ -15,13 +15,14 @@ function loadHls() {
   if (window.Hls) return Promise.resolve(window.Hls);
   if (!hlsLoader) {
     hlsLoader = new Promise(resolve => {
-      const s = document.createElement('script');
-      s.src = '/vendor/hls.light.min.js';
-      s.onload = () => { if (!window.Hls) { hlsLoader = null; s.remove(); } resolve(window.Hls || null); }; // e.g. a captive portal's page
+      // index.html is still loading it for an Inlet launch camera: wait for that copy, not a second one
+      const early = document.querySelector('script[data-early-hls]');
+      const s = early && !early.__pvDone ? early : document.createElement('script');
+      s.addEventListener('load', () => { if (!window.Hls) { hlsLoader = null; s.remove(); } resolve(window.Hls || null); }); // e.g. a captive portal's page
       // a failed download (e.g. offline for a moment) must not decide the rest of the visit: the next
       // attempt loads it again
-      s.onerror = () => { hlsLoader = null; s.remove(); resolve(null); };
-      document.head.appendChild(s);
+      s.addEventListener('error', () => { hlsLoader = null; s.remove(); resolve(null); });
+      if (s !== early) { s.src = '/vendor/hls.light.min.js'; document.head.appendChild(s); }
     });
   }
   return hlsLoader;
@@ -229,7 +230,12 @@ export function renderMedia(media, c) {
     start: () => player.start(), stop: () => player.stop(), recoverMedia: () => player.recoverMedia(),
     jumpToLive: () => player.jumpToLive(), resume: () => player.resume(), reload: () => player.reload(),
     sample: () => player.sample(),
-    status: s => showStatus(media, s, () => sup.event('retry')),
+    status: s => {
+      showStatus(media, s, () => sup.event('retry'));
+      // an Angelcam / YouTube camera's page has loaded: once its first picture is surely in (even on a slow connection,
+      // where a first 6 s segment takes ~6–10 s), hls.js into the cache for a later switch to the Inlet
+      if (s === 'loaded' && !video) setTimeout(warmHls, WARM_HLS_AFTER_LOAD_MS);
+    },
   };
   const sup = createCamSupervisor({
     kind: video ? 'hls' : 'iframe', name: c.name, clock: realClock, act, log: camLog,
@@ -239,6 +245,21 @@ export function renderMedia(media, c) {
   player = video ? hlsPlayer(media, c, sup) : framePlayer(media, c, sup, early);
   const me = current = { sup, destroy() { sup.destroy(); player.stop(false); if (current === me) current = null; } };
   sup.begin();
+}
+
+/** hls.js fetched into the browser's cache when the page is idle, so a later switch to an Inlet camera doesn't wait
+ *  for its download (~125 KB compressed; vercel.json caches /vendor/ for a day). Measured on a slow phone-like
+ *  connection, switching from Dewey to Southside: hls.js took ~0.45 s after the tap before the stream could even
+ *  be asked for. Fetched, not run: no script work on the page, and never a stream. */
+// Not sooner: 3 s after the page's load it landed in the middle of Bethany South's first segment on a 4 Mbps connection and
+// put its first picture 0.6 s later. Not at all when the browser asks to save data.
+export const WARM_HLS_AFTER_LOAD_MS = 12e3;
+let hlsWarmed = false;
+export function warmHls() {
+  if (hlsWarmed || window.Hls || hlsLoader || navigator.connection?.saveData) return;
+  hlsWarmed = true;
+  const go = () => { try { fetch('/vendor/hls.light.min.js', { priority: 'low' }).catch(() => { hlsWarmed = false; }); } catch { hlsWarmed = false; } };
+  if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 500);
 }
 
 // The page's own signals, passed to whichever camera is showing.

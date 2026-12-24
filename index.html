@@ -24,13 +24,23 @@
      The list is kept in step with js/config by tests/glance.test.mjs. -->
 <script>
 (function () {
-  var CAMS = {"dewey":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"bethany":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=boykze68y8"],"southside":["hls","https://video.deldot.gov/live/SCAM169.stream/playlist.m3u8"],"northside":["hls","https://video.deldot.gov/live/SCAM098.stream/playlist.m3u8"],"conquest":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"oc-downtown":["youtube","https://www.youtube.com/embed/zCEiot7sEWY?autoplay=1&mute=1&playsinline=1&rel=0"],"oc-midtown":["youtube","https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0"],"dewey-beach":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"inlet-north":["hls","https://video.deldot.gov/live/SCAM098.stream/playlist.m3u8"],"inlet-overview":["hls","https://video.deldot.gov/live/SCAM169.stream/playlist.m3u8"],"bethany-ocean":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=boykze68y8"],"bethany-north":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=v8yp6jmpr6"],"bethany-south":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=ger25k77rm"],"commander-hotel-14th-st":["youtube","https://www.youtube.com/embed/zCEiot7sEWY?autoplay=1&mute=1&playsinline=1&rel=0"],"econo-lodge-29th-st":["youtube","https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0"]};
+  var CAMS = {"dewey":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"bethany":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=boykze68y8"],"southside":["hls","https://video.deldot.gov/live/SCAM169.stream/playlist.m3u8"],"northside":["hls","https://video.deldot.gov/live/SCAM098.stream/playlist.m3u8"],"conquest":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"oc-downtown":["youtube","https://www.youtube.com/embed/live_stream?channel=UCtUDoNuFU5NPWJlMfPHKoZw&autoplay=1&mute=1&playsinline=1&rel=0"],"oc-midtown":["youtube","https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0"],"dewey-beach":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"inlet-north":["hls","https://video.deldot.gov/live/SCAM098.stream/playlist.m3u8"],"inlet-overview":["hls","https://video.deldot.gov/live/SCAM169.stream/playlist.m3u8"],"bethany-ocean":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=boykze68y8"],"bethany-north":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=v8yp6jmpr6"],"bethany-south":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=ger25k77rm"],"commander-hotel-14th-st":["youtube","https://www.youtube.com/embed/live_stream?channel=UCtUDoNuFU5NPWJlMfPHKoZw&autoplay=1&mute=1&playsinline=1&rel=0"],"econo-lodge-29th-st":["youtube","https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0"]};
   try {
     var h = location.hash.slice(1).toLowerCase(), f = null;
     try { f = JSON.parse(localStorage.getItem('pv:favorites') || 'null'); f = Array.isArray(f) ? f[0] : localStorage.getItem('pv:favorite'); } catch (x) { f = null; }
     var c = CAMS[h] || (f && CAMS[f]) || CAMS.dewey;
     if (!c) return;
-    if (c[0] === 'hls') { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = '/vendor/hls.light.min.js'; document.head.appendChild(l); return; }
+    // An Inlet (HLS) camera: hls.js is fetched (at high priority) and run as soon as it is here, not when the app's player
+    // asks for it (compiling it then took ~0.2 s on a slow phone CPU, after the app had started); camera.js's loadHls()
+    // waits for this copy instead of loading another. The stream's server is connected to meanwhile (hls.js asks it
+    // without credentials, so the connection is opened that way): no DNS, TCP and TLS handshake before the first playlist.
+    if (c[0] === 'hls') {
+      var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = '/vendor/hls.light.min.js'; document.head.appendChild(l);
+      var s = document.createElement('script'); s.src = '/vendor/hls.light.min.js'; s.async = true; s.setAttribute('data-early-hls', '');
+      s.onload = s.onerror = function (ev) { s.__pvDone = ev.type; }; document.head.appendChild(s);
+      var p = document.createElement('link'); p.rel = 'preconnect'; p.crossOrigin = 'anonymous'; p.href = c[1].split('/').slice(0, 3).join('/'); document.head.appendChild(p);
+      return;
+    }
     var go = function (m) {
       var e = document.createElement('iframe'), k = document.createElement('div');
       e.src = c[1]; e.setAttribute('data-early', ''); e.allowFullscreen = true;

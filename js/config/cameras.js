@@ -6,8 +6,12 @@ export const cams=[{"spot": "Dewey", "name": "Dewey Beach", "kind": "iframe", "s
 // Ocean City, MD — official YouTube Live players. Both streams' owners allow embedding
 // (YouTube oEmbed 200 / playableInEmbed true, verified 2026-11-22). Shown in YouTube's own
 // unmodified player: no PIRATE VIEW bug over it, YouTube branding left as is.
+// Commander Hotel: its owner's channel ("Gateway Subaru Camera at The Commander Hotel") starts a new
+// stream from time to time — the one this pointed at (zCEiot7sEWY) ended 2026-11-26 and showed "Video
+// unavailable". YouTube's channel embed plays whatever that channel has live now (verified 2026-12-24 in
+// Chrome and WebKit: the channel's only live stream, 1RgVOlsOE6E, live since 2026-12-22, embeddable).
 cams.push(
-  { spot: 'Ocean City', name: 'Commander Hotel 14th St', kind: 'youtube', src: 'https://www.youtube.com/embed/zCEiot7sEWY?autoplay=1&mute=1&playsinline=1&rel=0', href: 'https://www.youtube.com/watch?v=zCEiot7sEWY', note: 'Gateway Subaru Camera at The Commander Hotel · 14th St & Boardwalk · YouTube Live' },
+  { spot: 'Ocean City', name: 'Commander Hotel 14th St', kind: 'youtube', src: 'https://www.youtube.com/embed/live_stream?channel=UCtUDoNuFU5NPWJlMfPHKoZw&autoplay=1&mute=1&playsinline=1&rel=0', href: 'https://www.youtube.com/channel/UCtUDoNuFU5NPWJlMfPHKoZw/live', note: 'Gateway Subaru Camera at The Commander Hotel · 14th St & Boardwalk · YouTube Live' },
   { spot: 'Ocean City', name: 'Econo Lodge 29th St', kind: 'youtube', src: 'https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0', href: 'https://www.youtube.com/watch?v=zGima24vRHM', note: 'Econo Lodge Oceanfront · 2910 Baltimore Ave (29th St) · YouTube Live' },
 );
 
