@@ -18,7 +18,7 @@ import { createTideGraph } from './ui/tidegraph.js';
 import { mountScore, updateScore, renderTideCard, renderTideDetail, renderTideAt, scoreTake, renderDetails, timeLabel } from './ui/conditions.js';
 import { createSheet } from './ui/sheet.js';
 import { sampleAt } from './map/model.js';
-import { createDayGraph, band, spanStart } from './ui/daygraph.js';
+import { createDayGraph, band } from './ui/daygraph.js';
 import { forecastDays } from './engine/days.js';
 import { windRelation } from './engine/score.js';
 import { skimRangeFor, snapToSkim } from './engine/skim.js';
@@ -371,12 +371,7 @@ function openScore(from) {
   const r = current(); if (r) { lastDayKey = ''; setTime(state.selT, { from: 'view' }); markWeek(); }
 }
 scoreSheet.on('closed', () => { state.pcOpen = false; });
-$('#scoreOpen').addEventListener('click', e => {
-  // a tap on the card's graph opens the details at the time tapped (the whole card is one button over it)
-  const g = e.detail ? $('#cardGraph svg') : null, b = g?.getBoundingClientRect();
-  if (b && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) { const t = cardGraph.timeAt(e.clientX); if (t) setTime(t, { from: 'graph' }); }
-  openScore(e.currentTarget);
-});
+$('#scoreOpen').addEventListener('click', e => openScore(e.currentTarget));
 // the best time: on the card it opens the Score sheet at that time; in the sheet it goes there
 $('#pcSel').addEventListener('click', e => {
   const b = e.target.closest('.sx-best'); if (!b || b.disabled || !b.dataset.t) return;
@@ -416,34 +411,6 @@ function bestFor(r, t, day) {
 syncPcControls();
 
 let lastDayKey = '';
-// The Score card's graph: the next three days, always on the page. Its box is already its final height (.sx-graph).
-// The first drawing waits for the camera's start (its page loaded, or its stream playing; 4 s at most) and then an idle
-// moment: in Safari the provider's player shares this page's main thread, and ~10–25 ms of drawing (4× slower CPU)
-// in the middle of its start would be time added to the first picture.
-let cardKey = '', cardReady = false, cardIdle = 0;
-function scheduleCard() {
-  if (cardReady || cardIdle) return;
-  const go = () => { cardIdle = window.requestIdleCallback ? requestIdleCallback(drawCard, { timeout: 1500 }) : setTimeout(drawCard, 300); };
-  const started = () => /^(loaded|playing)$/.test($('#media').dataset.camState || '');
-  if (started()) return go();
-  cardIdle = -1;
-  const mo = new MutationObserver(() => { if (started()) { mo.disconnect(); clearTimeout(fb); go(); } });
-  mo.observe($('#media'), { attributes: true, attributeFilter: ['data-cam-state'] });
-  const fb = setTimeout(() => { mo.disconnect(); go(); }, 4000);
-}
-function cardSpan(r, day) {
-  const days = dayInfo(r), n = Math.min(3, days.length);
-  const k = spanStart(viewDay(r, autoTime(r)).index, day.index, days.length, n);   // from the day the card opens on
-  return { k, range: { start: days[k].view.start, end: days[k + n - 1].end } };
-}
-function drawCard({ dragging = false } = {}) {
-  cardReady = true;
-  const r = current(); if (!r) return;
-  const t = state.selT, day = viewDay(r, t), { k, range } = cardSpan(r, day);
-  const key = [r.spot.id, state.sport, k, +range.start, +range.end, +r.now, $('#cardGraph').clientWidth].join('|');
-  if (key !== cardKey) { cardKey = key; cardGraph.render(r, day, t, range, { days: dayInfo(r), weather: false }); }
-  else cardGraph.place(t, dragging, day);
-}
 function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   const r = current(); if (!r) return;
   if (from === 'now' || from === 'back') state.explicitNow = true;
@@ -469,7 +436,6 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   const bw = bestFor(r, t, dayNow);
   const best = bw ? { w: bw, text: bestText(bw, t || r.now, r.now), better: !!bw.better } : null;
   renderSel($('#pcSel'), r, shown, { rec, isNow: !t, best });
-  if (cardReady) drawCard({ dragging }); else scheduleCard();
   if (state.pcOpen) {   // the Score sheet
     renderSel($('#sdSel'), r, shown, { rec, isNow: !t, best });
     $('#sdTake').innerHTML = scoreTake(r, shown, { rec, label });
@@ -509,21 +475,24 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
   else scheduleMap();
 }
 
-// ---------- day chips (the weekly outlook, inside the Score card's forecast) ----------
-// One chip per forecast day for the beach being viewed: its best score. A chip selects that day's best
-// time; Today returns to live Now.
+// ---------- the days (the weekly outlook: on the Score card, and again in the Score sheet) ----------
+// One tile per forecast day for the beach being viewed, six days: its best score and its date. A tile
+// selects that day's best time; Today returns to live Now.
 const dayCards = createDayCards($('#pcDays'), { onPick: pickWeekDay });
+const cardDays = createDayCards($('#cardDays'), { onPick: pickWeekDay });
 let outlook = null;
 function renderWeek() {
-  const r = current();
+  const r = current(), raw = state.results[state.spotId];
   outlook = r ? spotOutlook(r) : null;
-  dayCards.render(outlook, { pending: (!r && state.results[state.spotId] === undefined) || !!r?._pending?.length, sel: weekSel()?.dayIndex ?? null, live: !state.selT });
+  const o = { pending: (!r && raw === undefined) || !!r?._pending?.length, sel: weekSel()?.dayIndex ?? null, live: !state.selT,
+    unrated: !!raw && raw !== 'error' && raw.score?.reason === 'not-configured' };
+  dayCards.render(outlook, o); cardDays.render(outlook, o);
 }
 function weekSel() {
   const r = current();
   return r ? { dayIndex: viewDay(r, state.selT).index, spotId: state.spotId } : null;
 }
-function markWeek() { dayCards.mark(weekSel()?.dayIndex ?? null, !state.selT); } // highlight the day being looked at, no rebuild
+function markWeek() { const i = weekSel()?.dayIndex ?? null; dayCards.mark(i, !state.selT); cardDays.mark(i, !state.selT); } // highlight the day being looked at, no rebuild
 function pickWeekDay(i) {
   if (i === 0) return setTime(null, { from: 'now' });          // Today: back to live conditions
   const b = outlook?.days[i]?.best; if (!b) return;
@@ -540,7 +509,6 @@ const tideGraph = createTideGraph($('#tideGraph'), { onPick: (t, o = {}) => setT
   onPreview: t => { const r = current(); if (r) renderTideAt($('#tdAt'), r, Math.abs(t - (state.selT || r.now)) < 60e3 ? state.selT : t); } });   // while a finger drags the chart: the level line follows
 const oceanMap = createOceanMap($('#oceanPanel'), { onSelectSpot: id => select(id) });
 const dayGraph = createDayGraph($('#dayGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging, step: o.step || 0 }) });
-const cardGraph = createDayGraph($('#cardGraph'), { compact: true });
 function updateMap() {
   const r = current();
   const data = { spots, results: viewResults(), spotId: state.spotId, t: state.selT, label: r ? timeLabel(state.selT, r) : 'Now' };
@@ -563,7 +531,7 @@ function renderConditions(spotSwitch = false) {
   if (r === undefined || r === 'error') {
     $('#score').className = 'score';
     $('#score').innerHTML = '';
-    for (const id of ['#tideGraph', '#dayGraph', '#cardGraph']) $(id).innerHTML = ''; cardKey = ''; renderSportBar(); oceanPanel.reset();
+    for (const id of ['#tideGraph', '#dayGraph']) $(id).innerHTML = ''; renderSportBar(); oceanPanel.reset();
     renderTideCard($('#tideHead'), r === 'error' ? { spot } : null); syncSteps(null);
     $('#tideOpen').setAttribute('aria-label', `${$('#tideHead').getAttribute('aria-label') || 'Tide'}. Opens the tide chart and times.`);
     // loading: the Score card keeps its size with quiet placeholders (no "No data", no jump when data lands)
@@ -578,7 +546,7 @@ function renderConditions(spotSwitch = false) {
   const prevScore = spotSwitch ? parseFloat($('#pcSel .sx-num')?.dataset.v) : NaN; // for the spot-switch count-up
   mountScore($('#score'), r);
   tideGraph.reset();
-  lastDayKey = ''; cardKey = '';
+  lastDayKey = '';
   setTime(state.selT, { from: 'spot' });     // sync everything to the shared time
   if (spotSwitch) { // count the score card up from the previous spot's score
     const card = $('#pcSel .sx-num'), to = parseFloat(card?.dataset.v);

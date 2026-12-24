@@ -94,14 +94,14 @@
   <!-- The page is a glance: each card shows its reading and opens its explanation over the page (js/ui/sheet.js):
        the whole card is one tap target (its .gl-hit button), with a chevron; closing returns to the same place. -->
 
-  <!-- Skim Score: the score, the verdict, the best time and the next three days' graph; the details, the week and why open over the page -->
+  <!-- Skim Score: the score, the verdict, the best time and the next six days; the details, the graph and why open over the page -->
   <section class="panel scorebox gl" id="scorePanel" aria-labelledby="scoreTitle">
     <div class="pc-card pc-main sx-card gl-card">
       <button type="button" class="gl-hit" id="scoreOpen" aria-haspopup="dialog" aria-label="Skim Score: the details, the week and why"></button>
       <div class="sx-head"><h3 id="scoreTitle">Skim Score</h3><span class="gl-when"><span id="dayLabel" class="daylabel" aria-live="polite"></span><button type="button" id="pcNow" class="pc-now gl-over" hidden>Now</button><svg class="gl-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></span></div>
       <div class="pc-sel sx-sel" id="pcSel" aria-live="polite"></div>
-      <!-- the next three days (js/ui/daygraph.js, compact): its height is reserved here, so drawing it moves nothing -->
-      <div class="sx-graph" id="cardGraph" aria-hidden="true"></div>
+      <!-- the next six days, each day's best score and its date (js/ui/week.js); its height is reserved, so filling it moves nothing -->
+      <div class="pd-row sx-days" id="cardDays" role="group" aria-label="The next six days: each day's best score; tap a day for its best time"></div>
     </div>
   </section>
 
@@ -143,7 +143,7 @@
       <div class="sd-time" role="group" aria-label="Forecast time"><button type="button" class="pc-step" id="sdPrev" aria-label="One hour earlier" disabled><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 3 4.5 6l3 3"/></svg></button><span class="daylabel sd-label" id="sdLabel" aria-live="polite"></span><button type="button" class="pc-step" id="sdNext" aria-label="One hour later"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3"/></svg></button><button type="button" class="pc-now sd-now" id="sdNow" hidden>Now</button></div>
       <div class="sx-facts" id="pcFacts" role="group" aria-label="Conditions at the selected time"></div>
       <h3 class="sd-h">The week</h3>
-      <div class="pd-row" id="pcDays" aria-label="Forecast days — each day's best score; tap to view that day"></div>
+      <div class="pd-row sx-days" id="pcDays" role="group" aria-label="The next six days: each day's best score; tap a day for its best time"></div>
       <div class="pc-ctl">
         <div class="seg" role="group" aria-label="Graph"><button type="button" data-pc="mode:score" aria-pressed="true">Score</button><button type="button" data-pc="mode:waves" aria-pressed="false">Waves</button></div>
         <div class="seg" role="group" aria-label="Range"><button type="button" data-pc="range:day" aria-pressed="true" id="pcDayBtn">Today</button><button type="button" data-pc="range:5d" aria-pressed="false">Week</button></div>

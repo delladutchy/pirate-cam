@@ -33,10 +33,11 @@ Northside are starting estimates. **Conquest Road Beach** is intentionally uncon
 
 ## Interaction
 One selected forecast time drives everything. Under the camera, the **Skim Score** card shows the score, the
-verdict, the best time and a compact graph of the next three days, each day named with its date (night shaded).
-Tapping the graph opens the Score details at the time tapped; tapping the rest of the card opens them as they are,
-and the best time opens them at that time. There the hour steps, the week and the draggable forecast graph
-(Today / Week, Score / Waves) choose any time; the Tide details' chart can be dragged too. The Score card, Ocean
+verdict, the best time and the next six days: one tile a day with its best score and its date. Tapping a day shows
+that day's best time on the card (Today returns to now); tapping the rest of the card opens the Score details, and
+the best time opens them at that time. There the hour steps, the same six days and the draggable forecast graph
+(Today / Week, Score / Waves, each day labelled with its date) choose any time; the Tide details' chart can be
+dragged too. The Score card, Ocean
 Metrics and the map follow the chosen time (the Tide card always shows the tide now). The live camera never reloads
 when it changes.
 Motion is limited to value changes and respects `prefers-reduced-motion`.
