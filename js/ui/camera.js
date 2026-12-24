@@ -15,13 +15,14 @@ function loadHls() {
   if (window.Hls) return Promise.resolve(window.Hls);
   if (!hlsLoader) {
     hlsLoader = new Promise(resolve => {
-      const s = document.createElement('script');
-      s.src = '/vendor/hls.light.min.js';
-      s.onload = () => { if (!window.Hls) { hlsLoader = null; s.remove(); } resolve(window.Hls || null); }; // e.g. a captive portal's page
+      // index.html is still loading it for an Inlet launch camera: wait for that copy, not a second one
+      const early = document.querySelector('script[data-early-hls]');
+      const s = early && !early.__pvDone ? early : document.createElement('script');
+      s.addEventListener('load', () => { if (!window.Hls) { hlsLoader = null; s.remove(); } resolve(window.Hls || null); }); // e.g. a captive portal's page
       // a failed download (e.g. offline for a moment) must not decide the rest of the visit: the next
       // attempt loads it again
-      s.onerror = () => { hlsLoader = null; s.remove(); resolve(null); };
-      document.head.appendChild(s);
+      s.addEventListener('error', () => { hlsLoader = null; s.remove(); resolve(null); });
+      if (s !== early) { s.src = '/vendor/hls.light.min.js'; document.head.appendChild(s); }
     });
   }
   return hlsLoader;

@@ -125,9 +125,20 @@ What the app was adding, and what was done:
   channel embed (`embed/live_stream?channel=…`), which plays whatever that channel has live (verified live and moving in
   Chrome and WebKit).
 
+* **Inlet launch (Southside / Northside opened first):** hls.js was only run when the app's player asked for it, and the
+  connection to DelDOT's server only opened at the stream's first request. On production the stream went out 0.1–0.3 s after
+  hls.js had arrived on a fast first visit, and 0.6 s after it (0.82 s instead of 0.2 s) on a repeat visit over a slow
+  connection: the app's ~80 modules (each revalidated) and then compiling hls.js (~0.2 s on a slow phone CPU) came first.
+  `index.html` now runs hls.js as soon as it is here (camera.js's `loadHls()` waits for that copy, or loads a new one if it
+  failed) and opens the connection to the stream's server meanwhile. First picture, before → after (lab, each file answered
+  after a server round trip like Vercel's): cold 100 ms / CPU ×4 1.44 → 1.01 s, WebKit cold 0.83 → 0.63 s, slow 4 Mbps
+  3.97 → 3.75 s, warm 1.04 → 1.00 s (medians of 6). Starting the player itself before the app (a separate small module)
+  was tried again and saved nothing: the app's modules arrive with it and the app starts the camera first.
+
 Checked and **not** an app delay: the launch camera's iframe is made ~0.2 s after navigation by `index.html`, before the
-app's code; Angelcam cold starts match Angelcam's own player; over HTTP/2 the Inlet player asks for the stream ~10 ms after
-hls.js arrives (starting it before the app's code saved nothing, so it wasn't kept). On a slow connection the app's own
+app's code; Angelcam cold starts match Angelcam's own player. About 1 Inlet launch in 15, in every version and in a plain
+hls.js page alike, DelDOT answers the playlist at once and then holds the first segment 5–12 s (the playlist window itself
+is irregular: segments of 4–29 s, sometimes one segment after the camera reconnects). On a slow connection the app's own
 scripts and data share the bandwidth with the camera (~0.3 s for the scripts the page needs to run at all, 0.15–0.4 s for the
 other beaches' forecasts, which the beach chips show). For the Inlet cameras it is ~1–1.4 s at 4 Mbps, because hls.js itself
 arrives with the app's ~800 KB of start-up files (~1.35–1.5 s instead of ~0.6 s alone); Vercel shares the connection evenly

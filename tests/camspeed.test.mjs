@@ -69,3 +69,31 @@ test('phones: YouTube\'s player is shown at its real size (no side crop), other 
   assert.ok(crop > 0 && yt > crop, 'the YouTube rule follows (and overrides) the crop, inside the phone layout');
   assert.ok(yt < block.indexOf('\n}'), 'inside the same @media block');
 });
+
+// The launch script in index.html, run on its own with a stand-in page: what it adds to <head> for one address.
+async function earlyHead(hash) {
+  const vm = await import('node:vm');
+  const code = src('index.html').match(/<script>\n(\(function \(\) \{[\s\S]*?\}\)\(\);)\n<\/script>/)[1];
+  const head = [], window = {};
+  const document = { head: { appendChild: e => head.push(e) }, createElement: tag => ({ tag, dataset: {}, setAttribute() {}, appendChild() {} }),
+    getElementById: () => null, documentElement: {}, addEventListener() {} };
+  vm.runInNewContext(code, { window, document, location: { hash }, localStorage: { getItem: () => null }, MutationObserver: class { observe() {} disconnect() {} } });
+  return { head: head.map(e => e.tag === 'script' ? ['script', e.type, e.src] : [e.rel, e.href, e.crossOrigin ?? null]), early: window.__pvEarlyHls };
+}
+
+test('an Inlet camera launch: hls.js is fetched and run at once, and its stream server connected to, before the app', async () => {
+  for (const hash of ['#southside', '#northside', '#inlet-north', '#inlet-overview']) {
+    const { head } = await earlyHead(hash);
+    assert.deepEqual(head, [['preload', '/vendor/hls.light.min.js', null], ['script', undefined, '/vendor/hls.light.min.js'], ['preconnect', 'https://video.deldot.gov', 'anonymous']], hash);
+  }
+  // an Angelcam / YouTube camera's player is an iframe (made when the camera box is parsed), whose connections the page
+  // can't share: nothing extra
+  for (const hash of ['#dewey', '#bethany', '#oc-downtown']) assert.deepEqual((await earlyHead(hash)).head, [], hash);
+});
+
+test('the app’s player uses index.html’s copy of hls.js (waits for it, never a second one) unless that copy failed', () => {
+  const cam = src('js/ui/camera.js');
+  assert.match(cam, /const early = document\.querySelector\('script\[data-early-hls\]'\);\n      const s = early && !early\.__pvDone \? early : document\.createElement\('script'\);/);
+  assert.match(cam, /if \(s !== early\) \{ s\.src = '\/vendor\/hls\.light\.min\.js'; document\.head\.appendChild\(s\); \}/);
+  assert.match(src('index.html'), /s\.onload = s\.onerror = function \(ev\) \{ s\.__pvDone = ev\.type; \}/);
+});
