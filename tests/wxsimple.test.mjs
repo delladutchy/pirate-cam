@@ -52,7 +52,7 @@ test('map: one map (the separate Wind view is gone); Leaflet is not in the launc
   assert.doesNotMatch(html, /mapsel|wm-box/);
   assert.match(html, /class="om-open" aria-haspopup="dialog"/);
   const m = src('js/ocean/oceanmap.js');
-  assert.match(m, /cameraSettled\(\)\.then\(idle\)\.then\(start\)/);       // waits for the camera, then for idle
+  assert.match(m, /scrolled\(\)\.then\(cameraSettled\)\.then\(idle\)\.then\(start\)/);       // waits for the camera, then for idle
   assert.match(m, /wrap\.inert = true/);                                   // the preview is a picture; the button opens it
   assert.match(m, /const MAIN = \['waves', 'wind', 'radar'\]/);
 });

@@ -161,9 +161,10 @@ function hlsPlayer(media, c, sup) {
 }
 
 /** Angelcam (with our badge) and YouTube iframes. The page can't see their picture; it can only reload them. */
-function framePlayer(media, c, sup) {
+function framePlayer(media, c, sup, early = null) {
   let frame = null;
   function start() {
+    if (early) { adopt(early); early = null; return; }
     frame?.remove();
     const e = frame = document.createElement('iframe'); e.src = c.src;
     if (c.kind === 'youtube') {
@@ -186,6 +187,9 @@ function framePlayer(media, c, sup) {
     setTimeout(uncover, 3000);
     e.addEventListener('load', () => { uncover(); if (frame === e) sup.event('loaded'); }, { once: true });
     media.prepend(e);
+    addBug();
+  }
+  function addBug() {
     if (c.kind !== 'youtube' && !media.querySelector('.pv-bug')) {
       const bug = document.createElement('div');
       bug.className = 'pv-bug';
@@ -193,12 +197,31 @@ function framePlayer(media, c, sup) {
       media.appendChild(bug);
     }
   }
+  // The player index.html started before this code loaded (same camera): kept as it is, loading or loaded —
+  // moving or rebuilding an iframe would load the provider's page again.
+  function adopt(e) {
+    frame = e;
+    e.removeAttribute('data-early');
+    e.title = c.kind === 'youtube' ? `${c.name} live camera (YouTube)` : `${c.name} live camera`;
+    media.__pvAdopted = true;
+    const cover = media.querySelector('.cam-cover');
+    const uncover = () => { if (frame === e) cover?.remove(); };
+    if (e.__pvLoaded) { uncover(); setTimeout(() => { if (frame === e) sup.event('loaded'); }, 0); }
+    else {
+      setTimeout(uncover, 3000);
+      e.addEventListener('load', () => { uncover(); if (frame === e) sup.event('loaded'); }, { once: true });
+    }
+    addBug();
+  }
   return { start, reload: start, stop: () => { frame?.remove(); frame = null; }, recoverMedia() {}, jumpToLive() {}, resume() {}, sample: () => null };
 }
 
 export function renderMedia(media, c) {
+  // the first camera may already be playing: started by index.html for this same camera
+  const early = !current && c.kind !== 'hls' ? [...media.querySelectorAll('iframe[data-early]')].find(f => f.getAttribute('src') === c.src) || null : null;
   current?.destroy(); current = null;
-  media.innerHTML = '';
+  if (early) { for (const n of [...media.children]) if (n !== early && !n.classList.contains('cam-cover')) n.remove(); }
+  else media.innerHTML = '';
   media.dataset.kind = c.kind; // which player is showing (decides whether our full-screen button is needed)
   const video = c.kind === 'hls';
   let player = null;
@@ -213,7 +236,7 @@ export function renderMedia(media, c) {
     visible: () => !document.hidden, online: () => navigator.onLine !== false,
     maxAgeMs: isAngelcam(c) ? POLICY.angelcamMaxAgeMs : null,
   });
-  player = video ? hlsPlayer(media, c, sup) : framePlayer(media, c, sup);
+  player = video ? hlsPlayer(media, c, sup) : framePlayer(media, c, sup, early);
   const me = current = { sup, destroy() { sup.destroy(); player.stop(false); if (current === me) current = null; } };
   sup.begin();
 }

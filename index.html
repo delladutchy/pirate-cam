@@ -18,6 +18,35 @@
 <link rel="preconnect" href="https://api.weather.gov" crossorigin>
 <link rel="preconnect" href="https://v.angelcam.com">
 <link rel="dns-prefetch" href="https://tiles.maps.eox.at">
+<!-- The camera starts first, before the stylesheet and the app's scripts (a script after the stylesheet would
+     wait for it to download): the beach in the address, else the first favorite, else Dewey (as app.js decides).
+     Its player is made the moment the camera box is parsed; js/ui/camera.js adopts it instead of making another.
+     The list is kept in step with js/config by tests/glance.test.mjs. -->
+<script>
+(function () {
+  var CAMS = {"dewey":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"bethany":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=boykze68y8"],"southside":["hls","https://video.deldot.gov/live/SCAM169.stream/playlist.m3u8"],"northside":["hls","https://video.deldot.gov/live/SCAM098.stream/playlist.m3u8"],"conquest":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"oc-downtown":["youtube","https://www.youtube.com/embed/zCEiot7sEWY?autoplay=1&mute=1&playsinline=1&rel=0"],"oc-midtown":["youtube","https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0"],"dewey-beach":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=27r3vv4pyx"],"inlet-north":["hls","https://video.deldot.gov/live/SCAM098.stream/playlist.m3u8"],"inlet-overview":["hls","https://video.deldot.gov/live/SCAM169.stream/playlist.m3u8"],"bethany-ocean":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=boykze68y8"],"bethany-north":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=v8yp6jmpr6"],"bethany-south":["iframe","https://v.angelcam.com/iframe?autoplay=1&v=ger25k77rm"],"commander-hotel-14th-st":["youtube","https://www.youtube.com/embed/zCEiot7sEWY?autoplay=1&mute=1&playsinline=1&rel=0"],"econo-lodge-29th-st":["youtube","https://www.youtube.com/embed/zGima24vRHM?autoplay=1&mute=1&playsinline=1&rel=0"]};
+  try {
+    var h = location.hash.slice(1).toLowerCase(), f = null;
+    try { f = JSON.parse(localStorage.getItem('pv:favorites') || 'null'); f = Array.isArray(f) ? f[0] : localStorage.getItem('pv:favorite'); } catch (x) { f = null; }
+    var c = CAMS[h] || (f && CAMS[f]) || CAMS.dewey;
+    if (!c) return;
+    if (c[0] === 'hls') { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = '/vendor/hls.light.min.js'; document.head.appendChild(l); return; }
+    var go = function (m) {
+      var e = document.createElement('iframe'), k = document.createElement('div');
+      e.src = c[1]; e.setAttribute('data-early', ''); e.allowFullscreen = true;
+      e.allow = c[0] === 'youtube' ? 'autoplay; encrypted-media; fullscreen; picture-in-picture' : 'autoplay; fullscreen; picture-in-picture';
+      if (c[0] === 'youtube') e.referrerPolicy = 'strict-origin-when-cross-origin';
+      e.onload = function () { e.__pvLoaded = true; if (k.parentNode && !m.__pvAdopted) k.remove(); };
+      k.className = 'cam-cover';
+      m.dataset.kind = c[0]; m.appendChild(e); m.appendChild(k);
+    };
+    var mo = new MutationObserver(function () { var m = document.getElementById('media'); if (m) { mo.disconnect(); go(m); } });
+    mo.observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function () { mo.disconnect(); });
+  } catch (x) { /* the app starts the camera itself */ }
+})();
+</script>
+<link rel="preload" href="/fonts/pirata-one-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/app.css">
 <!-- every module the app imports, fetched in parallel instead of one import level at a time (kept in sync by tests/modulepreload.test.mjs) -->
 <link rel="modulepreload" href="/js/config/buoys.js"><link rel="modulepreload" href="/js/config/calibration.js"><link rel="modulepreload" href="/js/config/cameras.js"><link rel="modulepreload" href="/js/config/datums.js"><link rel="modulepreload" href="/js/config/features.js"><link rel="modulepreload" href="/js/config/morphology.js"><link rel="modulepreload" href="/js/config/oceanmetrics.js"><link rel="modulepreload" href="/js/config/riders.js"><link rel="modulepreload" href="/js/config/shops.js"><link rel="modulepreload" href="/js/config/spots.js"><link rel="modulepreload" href="/js/config/wxstations.js"><link rel="modulepreload" href="/js/data/http.js"><link rel="modulepreload" href="/js/data/load.js"><link rel="modulepreload" href="/js/data/noaa.js"><link rel="modulepreload" href="/js/data/nwps.js"><link rel="modulepreload" href="/js/data/swell.js"><link rel="modulepreload" href="/js/engine/access.js"><link rel="modulepreload" href="/js/engine/conditions.js"><link rel="modulepreload" href="/js/engine/confidence.js"><link rel="modulepreload" href="/js/engine/contract.js"><link rel="modulepreload" href="/js/engine/correction.js"><link rel="modulepreload" href="/js/engine/days.js"><link rel="modulepreload" href="/js/engine/dirspec.js"><link rel="modulepreload" href="/js/engine/observations.js"><link rel="modulepreload" href="/js/engine/oceanmetrics.js"><link rel="modulepreload" href="/js/engine/physics.js"><link rel="modulepreload" href="/js/engine/pressure.js"><link rel="modulepreload" href="/js/engine/recommend.js"><link rel="modulepreload" href="/js/engine/score.js"><link rel="modulepreload" href="/js/engine/shorebreak.js"><link rel="modulepreload" href="/js/engine/skim.js"><link rel="modulepreload" href="/js/engine/skim/components.js"><link rel="modulepreload" href="/js/engine/skim/engine.js"><link rel="modulepreload" href="/js/engine/spectrum.js"><link rel="modulepreload" href="/js/engine/sports.js"><link rel="modulepreload" href="/js/engine/stability.js"><link rel="modulepreload" href="/js/engine/storm.js"><link rel="modulepreload" href="/js/engine/sun.js"><link rel="modulepreload" href="/js/engine/surf.js"><link rel="modulepreload" href="/js/engine/surface.js"><link rel="modulepreload" href="/js/engine/swelltrack.js"><link rel="modulepreload" href="/js/engine/tide.js"><link rel="modulepreload" href="/js/engine/timeline.js"><link rel="modulepreload" href="/js/engine/waterlevel.js"><link rel="modulepreload" href="/js/engine/weather.js"><link rel="modulepreload" href="/js/engine/week.js"><link rel="modulepreload" href="/js/engine/wxdetail.js"><link rel="modulepreload" href="/js/engine/nexthour.js"><link rel="modulepreload" href="/js/engine/wxnow.js"><link rel="modulepreload" href="/js/map/gestures.js"><link rel="modulepreload" href="/js/map/model.js"><link rel="modulepreload" href="/js/map/provider.js"><link rel="modulepreload" href="/js/map/radar.js"><link rel="modulepreload" href="/js/ocean/base.js"><link rel="modulepreload" href="/js/ocean/field.js"><link rel="modulepreload" href="/js/ocean/flow.js"><link rel="modulepreload" href="/js/ocean/freshness.js"><link rel="modulepreload" href="/js/ocean/grib2.js"><link rel="modulepreload" href="/js/ocean/oceanmap.js"><link rel="modulepreload" href="/js/ocean/scales.js"><link rel="modulepreload" href="/js/ocean/sources.js"><link rel="modulepreload" href="/js/ocean/timeline.js"><link rel="modulepreload" href="/js/ocean/zoomanim.js"><link rel="modulepreload" href="/js/prefs.js"><link rel="modulepreload" href="/js/ui/camera.js"><link rel="modulepreload" href="/js/ui/camsupervisor.js"><link rel="modulepreload" href="/js/ui/conditions.js"><link rel="modulepreload" href="/js/ui/daygraph.js"><link rel="modulepreload" href="/js/ui/forecastbar.js"><link rel="modulepreload" href="/js/ui/format.js"><link rel="modulepreload" href="/js/ui/motion.js"><link rel="modulepreload" href="/js/ui/oceanmetrics.js"><link rel="modulepreload" href="/js/ui/sheet.js"><link rel="modulepreload" href="/js/ui/stability.js"><link rel="modulepreload" href="/js/ui/tidegraph.js"><link rel="modulepreload" href="/js/ui/week.js"><link rel="modulepreload" href="/js/ui/wxdash.js"><link rel="modulepreload" href="/js/ui/wxicons.js">
@@ -52,39 +81,33 @@
     </section>
   </div>
 
-  <!-- Skim Score: the answer first (score, verdict, best time, the conditions behind it); the forecast
-       graph, day chips, hour steps and the finer print open under it -->
-  <section class="panel scorebox pc-closed" id="scorePanel" aria-labelledby="scoreTitle">
-    <div class="pc-card pc-main sx-card">
-      <div class="sx-head"><h3 id="scoreTitle">Skim Score</h3><span class="pc-when" role="group" aria-label="Forecast time"><button type="button" class="pc-step" id="pcPrev" aria-label="One hour earlier" disabled><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 3 4.5 6l3 3"/></svg></button><span id="dayLabel" class="daylabel" aria-live="polite"></span><button type="button" class="pc-step" id="pcNext" aria-label="One hour later"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3"/></svg></button><button type="button" id="pcNow" class="pc-now" hidden>Now</button></span></div>
+  <!-- The page is a glance: each card shows its reading and opens its explanation over the page (js/ui/sheet.js):
+       the whole card is one tap target (its .gl-hit button), with a chevron; closing returns to the same place. -->
+
+  <!-- Skim Score: the score, the verdict and the best time; the forecast graph, days and why open over the page -->
+  <section class="panel scorebox gl" id="scorePanel" aria-labelledby="scoreTitle">
+    <div class="pc-card pc-main sx-card gl-card">
+      <button type="button" class="gl-hit" id="scoreOpen" aria-haspopup="dialog" aria-label="Skim Score: the forecast graph, the week and why"></button>
+      <div class="sx-head"><h3 id="scoreTitle">Skim Score</h3><span class="gl-when"><span id="dayLabel" class="daylabel" aria-live="polite"></span><button type="button" id="pcNow" class="pc-now gl-over" hidden>Now</button><svg class="gl-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></span></div>
       <div class="pc-sel sx-sel" id="pcSel" aria-live="polite"></div>
-      <div class="sx-facts" id="pcFacts" role="group" aria-label="Conditions at the selected time"></div>
-      <button type="button" id="graphBtn" class="sx-more" aria-expanded="false" aria-controls="pcGraphs"><span class="pt-l">Forecast graph &amp; details</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button>
-      <div class="sx-x" id="pcGraphs">
-        <div class="pd-row" id="pcDays" aria-label="Forecast days — each day's best score; tap to view that day"></div>
-        <div class="pc-ctl">
-          <div class="seg" role="group" aria-label="Graph"><button type="button" data-pc="mode:score" aria-pressed="true">Score</button><button type="button" data-pc="mode:waves" aria-pressed="false">Waves</button></div>
-          <div class="seg" role="group" aria-label="Range"><button type="button" data-pc="range:day" aria-pressed="true" id="pcDayBtn">Today</button><button type="button" data-pc="range:5d" aria-pressed="false">Week</button></div>
-        </div>
-        <div id="dayGraph" class="daygraph-wrap"></div>
-        <div class="pc-more" id="pcMore">
-          <p class="legend wv-legend" hidden><span class="sw sf-c"></span>Clean <span class="sw sf-f"></span>Fair <span class="sw sf-x"></span>Choppy <span class="lg-note">Surface is estimated from wind and wave period and isn't part of the score · heights: NOAA NWPS</span></p>
-          <p class="legend dg-legend"><span class="sw g"></span>7+ <span class="sw a"></span>5–6.9 <span class="sw r"></span>&lt;5 <span class="sw best"></span>Best <span class="lg-moon"></span>Night <span class="lg-note"><u class="lg-low">5.0</u> less certain</span></p>
-        </div>
-        <div id="score" class="score pc-details" aria-live="polite"></div>
-      </div>
     </div>
   </section>
 
-  <section class="panel tidebox" id="tidePanel" aria-label="Tide">
-    <div class="pc-card tc-card"><div class="tc-head" id="tideHead"></div><div id="tideGraph" class="tidegraph-wrap"></div></div>
+  <!-- Tide: the level now and the next high or low, a still curve of the day; the chart and time open over the page -->
+  <section class="panel tidebox gl" id="tidePanel" aria-label="Tide">
+    <div class="pc-card tc-card gl-card">
+      <button type="button" class="gl-hit" id="tideOpen" aria-haspopup="dialog" aria-label="Tide: the tide chart and times"></button>
+      <div class="tc-head" id="tideHead"></div>
+      <div class="tc-mini" id="tideMini" aria-hidden="true"></div>
+    </div>
   </section>
 
   <section class="panel wxdash" id="weatherPanel" aria-label="Weather"></section>
 
-  <section class="panel omx" id="metricsPanel" aria-label="Ocean metrics for the selected beach and time">
+  <!-- Ocean Metrics: three readings (Waves · Wind · Water); each opens the one Ocean Metrics view at its part -->
+  <section class="panel omx gl" id="metricsPanel" aria-label="Ocean metrics for the selected beach and time">
     <div class="omx-head"><h3>Ocean Metrics</h3><span class="omx-when" aria-live="polite"></span></div>
-    <div id="oceanMetrics" class="omx-body"></div>
+    <div class="om-tiles" id="omTiles"></div>
   </section>
 
   <!-- Map: a compact preview around the selected beach; tapping it opens the full map over the page -->
@@ -99,8 +122,36 @@
     <p class="om-credits"></p>
   </section>
 
-  <section class="panel omx omx-deep" id="deepPanel" aria-label="Wave spectrum and advanced ocean metrics"></section>
-
+  <!-- What the cards open (moved into their sheets by app.js; hidden until then) -->
+  <div class="sh-src" hidden>
+    <div class="scorebox sx-detail" id="scoreDetail">
+      <div class="pc-sel sx-sel sd-ans" id="sdSel"></div>
+      <p class="sd-take" id="sdTake"></p>
+      <div class="sd-time" role="group" aria-label="Forecast time"><button type="button" class="pc-step" id="sdPrev" aria-label="One hour earlier" disabled><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 3 4.5 6l3 3"/></svg></button><span class="daylabel sd-label" id="sdLabel" aria-live="polite"></span><button type="button" class="pc-step" id="sdNext" aria-label="One hour later"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3"/></svg></button><button type="button" class="pc-now sd-now" id="sdNow" hidden>Now</button></div>
+      <div class="sx-facts" id="pcFacts" role="group" aria-label="Conditions at the selected time"></div>
+      <h3 class="sd-h">The week</h3>
+      <div class="pd-row" id="pcDays" aria-label="Forecast days — each day's best score; tap to view that day"></div>
+      <div class="pc-ctl">
+        <div class="seg" role="group" aria-label="Graph"><button type="button" data-pc="mode:score" aria-pressed="true">Score</button><button type="button" data-pc="mode:waves" aria-pressed="false">Waves</button></div>
+        <div class="seg" role="group" aria-label="Range"><button type="button" data-pc="range:day" aria-pressed="true" id="pcDayBtn">Today</button><button type="button" data-pc="range:5d" aria-pressed="false">Week</button></div>
+      </div>
+      <div id="dayGraph" class="daygraph-wrap"></div>
+      <div class="pc-more" id="pcMore">
+        <p class="legend wv-legend" hidden><span class="sw sf-c"></span>Clean <span class="sw sf-f"></span>Fair <span class="sw sf-x"></span>Choppy <span class="lg-note">Surface is estimated from wind and wave period and isn't part of the score · heights: NOAA NWPS</span></p>
+        <p class="legend dg-legend"><span class="sw g"></span>7+ <span class="sw a"></span>5–6.9 <span class="sw r"></span>&lt;5 <span class="sw best"></span>Best <span class="lg-moon"></span>Night <span class="lg-note"><u class="lg-low">5.0</u> less certain</span></p>
+      </div>
+      <div id="score" class="score pc-details" aria-live="polite"></div>
+    </div>
+    <div class="tc-card td-detail" id="tideDetail">
+      <p class="sd-take" id="tdTake"></p>
+      <div class="sd-time" role="group" aria-label="Forecast time"><button type="button" class="pc-step" id="tdPrev" aria-label="One hour earlier" disabled><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 3 4.5 6l3 3"/></svg></button><span class="daylabel sd-label" id="tdLabel" aria-live="polite"></span><button type="button" class="pc-step" id="tdNext" aria-label="One hour later"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3"/></svg></button><button type="button" class="pc-now sd-now" id="tdNow" hidden>Now</button></div>
+      <div id="tideGraph" class="tidegraph-wrap"></div>
+      <h3 class="sd-h">Highs and lows</h3>
+      <div class="td-days" id="tdDays"></div>
+      <p class="sd-src" id="tdSrc"></p>
+    </div>
+    <div class="omx om-detail" id="oceanMetrics"></div>
+  </div>
 
   <section class="view" id="favView" aria-labelledby="favTitle" hidden>
     <div class="viewhead"><a href="#" class="back" data-back>‹ Forecast</a><h2 id="favTitle">Favorites</h2></div>

@@ -94,3 +94,10 @@ MediaSource nor native HLS, so it can't stand in for Safari.
   "page hidden" scenario and the 20-cycle Firefox soak running across it both recovered after the wake.
 * Not covered: real phones (see above), Safari on a Mac, and whether Angelcam's own player survives its token expiry (the 100 min reload is
   unit-tested; the 401 after expiry was checked directly against Angelcam's stream URL).
+
+## Early start (23 Dec 2026)
+
+The launch camera is created by a small script at the top of `index.html` before the app's code has loaded (see
+docs/LAUNCH.md); `renderMedia` in `js/ui/camera.js` adopts that iframe only when it is the same camera address and no camera
+is on screen yet, so the supervisor watches it from the start exactly as one it made itself (its load, or an already
+loaded page reported at once). Any other camera — a different beach in the address, a switch — is built as before.

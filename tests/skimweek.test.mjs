@@ -203,25 +203,26 @@ test('hourly score carousel and the floating time bar are gone; the weekly outlo
   assert.ok(!existsSync(new URL('../js/ui/piratecast.js', import.meta.url)));
   assert.doesNotMatch(html, /id="piratecast"|id="window"/);
   assert.doesNotMatch(html, /id="weekPanel"/, 'no separate weekly section');
-  assert.match(html.slice(html.indexOf('id="scorePanel"')), /^[\s\S]*?id="pcDays"[\s\S]*?id="dayGraph"/, 'day chips inside the Score card, above the graph');
+  assert.match(html.slice(html.indexOf('id="scoreDetail"')), /^[\s\S]*?id="pcDays"[\s\S]*?id="dayGraph"/, 'day chips in the Score sheet, above the graph');
   // the floating forecast-time bar is gone: the Score card's header picks the hour (steps) and returns to Now
   assert.ok(!existsSync(new URL('../js/ui/timedock.js', import.meta.url)));
   assert.doesNotMatch(html, /id="timedock"/);
-  assert.match(html.slice(html.indexOf('id="scorePanel"')), /^[\s\S]*?id="pcPrev"[\s\S]*?id="dayLabel"[\s\S]*?id="pcNext"[\s\S]*?id="pcNow"/, 'hour steps around the selected time, then Now');
+  assert.match(html.slice(html.indexOf('id="scoreDetail"')), /^[\s\S]*?id="sdPrev"[\s\S]*?id="sdLabel"[\s\S]*?id="sdNext"[\s\S]*?id="sdNow"/, 'hour steps around the selected time, then Now (Score sheet)');
+  assert.match(html.slice(html.indexOf('id="tideDetail"')), /^[\s\S]*?id="tdPrev"[\s\S]*?id="tdLabel"[\s\S]*?id="tdNext"[\s\S]*?id="tdNow"/, 'and in the Tide sheet');
   assert.doesNotMatch(app, /renderWindow|createPirateCast/);
 });
 
-test('mobile page order: beaches → camera → Score → Tide → Weather → Ocean Metrics → map → advanced; weather shown once', () => {
+test('page order: beaches → camera → Score → Tide → Weather → Ocean Metrics → Map; weather shown once; the rest in sheets', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const at = id => { const i = html.indexOf(`id="${id}"`); assert.ok(i > 0, id); return i; };
-  const order = ['spots', 'media', 'scorePanel', 'tidePanel', 'weatherPanel', 'metricsPanel', 'oceanPanel', 'deepPanel'].map(at);
+  const order = ['spots', 'media', 'scorePanel', 'tidePanel', 'weatherPanel', 'metricsPanel', 'oceanPanel', 'scoreDetail', 'tideDetail', 'oceanMetrics'].map(at);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'sections in the designed order');
   // the conditions bar, the hourly weather table and its toggle under the forecast are gone: Weather is the one weather section
   assert.doesNotMatch(html, /id="nowBar"|id="wxHourly"|id="wxBtn"|id="pcDir"/);
   assert.ok(!existsSync(new URL('../js/ui/wxdetail.js', import.meta.url)));
-  // the forecast graph, day chips and controls live behind ONE expand on the Score card
-  assert.match(html, /id="graphBtn"[^>]*aria-controls="pcGraphs"/);
-  assert.match(html.slice(at('pcGraphs')), /^[\s\S]*?id="pcDays"[\s\S]*?class="pc-ctl"[\s\S]*?id="dayGraph"[\s\S]*?id="score"/);
+  // nothing expands in place: the forecast graph, day chips and controls are in the Score sheet; no deep section on the page
+  assert.doesNotMatch(html, /id="graphBtn"|id="pcGraphs"|id="deepPanel"/);
+  assert.match(html.slice(at('scoreDetail')), /^[\s\S]*?id="pcDays"[\s\S]*?class="pc-ctl"[\s\S]*?id="dayGraph"[\s\S]*?id="score"/);
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /weather: false/, 'the forecast graph leaves out its weather row');
 });
