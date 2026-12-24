@@ -15,7 +15,7 @@ import { enableResilience, refreshes, degraded } from './data/http.js';
 import { buildConditions } from './engine/conditions.js';
 import { renderMedia, createFullscreen } from './ui/camera.js';
 import { createTideGraph } from './ui/tidegraph.js';
-import { mountScore, updateScore, renderTideCard, renderTideMini, renderTideDetail, scoreTake, renderDetails, timeLabel } from './ui/conditions.js';
+import { mountScore, updateScore, renderTideCard, renderTideDetail, renderTideAt, scoreTake, renderDetails, timeLabel } from './ui/conditions.js';
 import { createSheet } from './ui/sheet.js';
 import { sampleAt } from './map/model.js';
 import { createDayGraph, band } from './ui/daygraph.js';
@@ -341,21 +341,33 @@ function syncSteps(r) {
 const scoreSheet = createSheet({ cls: 'sheet-wx sheet-glance', label: 'Skim Score' });
 const tideSheet = createSheet({ cls: 'sheet-wx sheet-glance', label: 'Tide' });
 const omSheet = createSheet({ cls: 'sheet-wx sheet-glance sheet-om', label: 'Ocean Metrics' });
+const srcSheet = createSheet({ cls: 'sheet-wx sheet-glance', label: 'Sources' });
+srcSheet.body.appendChild($('#srcDetail'));
+$('#srcOpen').addEventListener('click', e => srcSheet.open(e.currentTarget, { title: 'Sources', sub: '', anchor: $('footer.help') }));
 scoreSheet.body.appendChild($('#scoreDetail'));
 tideSheet.body.appendChild($('#tideDetail'));
 omSheet.body.appendChild($('#oceanMetrics'));
 $('.sh-src').remove();
 const spotName = () => spotById(state.spotId)?.fullName || '';
 const whenText = () => { const r = current(); return r ? timeLabel(state.selT, r) : 'Now'; };
+// Under each sheet's title, always in view while its content scrolls: the beach, and the day and time
+// everything in it is for ("Now · 3:12 PM", "Today 6 PM", "Tomorrow 9 AM", "Fri 9 AM").
+const NYK = d => d.toLocaleDateString('en-US', { timeZone: 'America/New_York' });
+function whenWords(t) {
+  if (!t) return `Now · ${time(new Date())}`;
+  const k = NYK(t), now = new Date(), day = k === NYK(now) ? 'Today' : k === NYK(new Date(+now + 864e5)) ? 'Tomorrow' : t.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' });
+  return `${day} ${t.getMinutes() ? time(t) : time(t).replace(':00', '')}`;
+}
+const sheetSub = () => ({ html: `<b class="sh-beach">${esc(spotName())}</b><span class="sh-when${state.selT ? ' is-sel' : ''}">${state.selT ? '' : '<i class="pc-live" aria-hidden="true"></i>'}${esc(whenWords(state.selT))}</span>` });
 function sheetSubs() {
-  const w = whenText(), n = spotName(), st = spotById(state.spotId)?.sources?.tideName;
-  if (scoreSheet.isOpen) scoreSheet.setTitle($('#scoreTitle').textContent, `${n} · ${w}`);
-  if (tideSheet.isOpen) tideSheet.setTitle('Tide', `${n}${st ? ` · ${st}` : ''}`);
-  if (omSheet.isOpen) omSheet.setTitle('Ocean Metrics', `${n} · ${w}`);
+  const s = sheetSub();
+  if (scoreSheet.isOpen) scoreSheet.setTitle($('#scoreTitle').textContent, s);
+  if (tideSheet.isOpen) tideSheet.setTitle('Tide', s);
+  if (omSheet.isOpen) omSheet.setTitle(oceanPanel.title || 'Ocean Metrics', s);
 }
 function openScore(from) {
   state.pcOpen = true;
-  scoreSheet.open(from, { title: $('#scoreTitle').textContent, sub: `${spotName()} · ${whenText()}`, anchor: $('#scorePanel'), focus: () => $('#scoreOpen') });
+  scoreSheet.open(from, { title: $('#scoreTitle').textContent, sub: sheetSub(), anchor: $('#scorePanel'), focus: () => $('#scoreOpen') });
   const r = current(); if (r) { lastDayKey = ''; setTime(state.selT, { from: 'view' }); markWeek(); }
 }
 scoreSheet.on('closed', () => { state.pcOpen = false; });
@@ -371,13 +383,13 @@ $('#sdSel').addEventListener('click', e => {
   setTime(new Date(+b.dataset.t), { from: 'week' });
 });
 function openTide(from) {
-  tideSheet.open(from, { title: 'Tide', sub: '', anchor: $('#tidePanel'), focus: () => $('#tideOpen') });
+  tideSheet.open(from, { title: 'Tide', sub: sheetSub(), anchor: $('#tidePanel'), focus: () => $('#tideOpen') });
   sheetSubs();
   const r = current(); if (r) { tideGraph.render(r, state.selT || r.now, { force: true }); setTime(state.selT, { from: 'view' }); }
 }
 $('#tideOpen').addEventListener('click', e => openTide(e.currentTarget));
 function openOcean(part, from) {
-  omSheet.open(from, { title: 'Ocean Metrics', sub: `${spotName()} · ${whenText()}`, anchor: $('#metricsPanel'), focus: () => $(`#omTiles [data-om="${part}"]`) });
+  omSheet.open(from, { title: 'Ocean Metrics', sub: sheetSub(), anchor: $('#metricsPanel'), focus: () => $(`#omTiles [data-om="${part}"]`) });
   oceanPanel.show(part);
 }
 /** The best time the Score card offers. Now on Skim: the window the Go/Wait verdict is about (the
@@ -431,15 +443,14 @@ function setTime(t, { from = '', dragging = false, step = 0 } = {}) {
     updateScore($('#score'), r, shown, { isNow: !t, relation, rec });
   }
   if (calib) calib.then(c => c.update(r, r.timeline[0])); // an observation is of NOW: it stores the forecast for now
-  renderTideCard($('#tideHead'), r, { selT: t, label });
-  renderTideMini($('#tideMini'), r);
+  renderTideCard($('#tideHead'), r);
   $('#tideOpen').setAttribute('aria-label', `${$('#tideHead').getAttribute('aria-label') || 'Tide'}. Opens the tide chart and times.`);
   renderSportBar();
   // the tide chart (in the Tide sheet) is one continuous multi-day curve under a fixed centre marker: drags
   // follow instantly, other time changes glide there (no rebuilds, also across midnight)
   if (tideSheet.isOpen) {
     tideGraph.render(r, t || r.now, { instant: dragging });
-    renderTideDetail({ take: $('#tdTake'), days: $('#tdDays'), src: $('#tdSrc') }, r, { selT: t, label });
+    renderTideDetail({ take: $('#tdTake'), at: $('#tdAt'), days: $('#tdDays'), src: $('#tdSrc') }, r, { selT: t });
   }
   // the forecast graph: rebuilt only when what it spans changes (day, 5-day window, mode, data) —
   // never while a 5-day drag crosses midnight; otherwise only the marker moves
@@ -488,10 +499,11 @@ function pickWeekDay(i) {
 // Ocean Metrics: no time control of its own — chart taps report to the shared time like the other graphs.
 // Its three readings are on the page; each opens the dashboard (one sheet) at its part.
 const oceanPanel = createOceanPanel($('#oceanMetrics'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }),
-  tilesEl: $('#omTiles'), whenEl: $('#metricsPanel .omx-when'), isOpen: () => omSheet.isOpen, onOpen: (part, b) => openOcean(part, b) });
+  tilesEl: $('#omTiles'), whenEl: $('#metricsPanel .omx-when'), isOpen: () => omSheet.isOpen, onOpen: (part, b) => openOcean(part, b), sheet: omSheet, onView: () => sheetSubs() });
 // the Weather section after the Tide card: always Now; drawn (and its extra NWS reports fetched) only on screen
 const wxDash = createWeatherDashboard($('#weatherPanel'));
-const tideGraph = createTideGraph($('#tideGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }) });
+const tideGraph = createTideGraph($('#tideGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging }),
+  onPreview: t => { const r = current(); if (r) renderTideAt($('#tdAt'), r, Math.abs(t - (state.selT || r.now)) < 60e3 ? state.selT : t); } });   // while a finger drags the chart: the level line follows
 const oceanMap = createOceanMap($('#oceanPanel'), { onSelectSpot: id => select(id) });
 const dayGraph = createDayGraph($('#dayGraph'), { onPick: (t, o = {}) => setTime(t, { from: 'graph', dragging: !!o.dragging, step: o.step || 0 }) });
 function updateMap() {
@@ -517,7 +529,7 @@ function renderConditions(spotSwitch = false) {
     $('#score').className = 'score';
     $('#score').innerHTML = '';
     for (const id of ['#tideGraph', '#dayGraph']) $(id).innerHTML = ''; renderSportBar(); oceanPanel.reset();
-    renderTideCard($('#tideHead'), r === 'error' ? { spot } : null); renderTideMini($('#tideMini'), null); syncSteps(null);
+    renderTideCard($('#tideHead'), r === 'error' ? { spot } : null); syncSteps(null);
     $('#tideOpen').setAttribute('aria-label', `${$('#tideHead').getAttribute('aria-label') || 'Tide'}. Opens the tide chart and times.`);
     // loading: the Score card keeps its size with quiet placeholders (no "No data", no jump when data lands)
     renderSel($('#pcSel'), null, null, { error: r === 'error' });
@@ -557,7 +569,7 @@ window.addEventListener('resize', () => {
   resizeT = setTimeout(() => {
     if (window.innerWidth === lastW) return;
     lastW = window.innerWidth;
-    const r = current(); if (r) { if (tideSheet.isOpen) tideGraph.render(r, state.selT || r.now, { force: true }); $('#tideMini').dataset.k = ''; lastDayKey = ''; setTime(state.selT, { from: 'resize' }); }
+    const r = current(); if (r) { if (tideSheet.isOpen) tideGraph.render(r, state.selT || r.now, { force: true }); lastDayKey = ''; setTime(state.selT, { from: 'resize' }); }
   }, 150);
 });
 
@@ -656,6 +668,9 @@ function renderShop() {
     <span class="shop-cap"><span class="shop-t">${esc(sh.town)}</span><span class="shop-go">Visit site ↗</span></span></a>`).join('');
   for (const img of $('#shopGrid').querySelectorAll('img')) img.addEventListener('error', () => img.closest('.shoptile').classList.remove('has-logo'), { once: true });
 }
+
+// the clock in an open sheet's "Now · 3:12 PM" line keeps up (nothing else is redrawn)
+setInterval(() => { if (!state.selT && !document.hidden && (scoreSheet.isOpen || tideSheet.isOpen || omSheet.isOpen)) sheetSubs(); }, 30e3);
 
 // Test hook, only with ?debug in the URL.
 if (new URLSearchParams(location.search).has('debug')) window.__pv = { state, oceanMap, wxDash, tideGraph, setTime, prefs, get outlook() { return outlook; } };

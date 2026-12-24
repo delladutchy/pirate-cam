@@ -10,6 +10,8 @@
 //           this beach), its forecast over the same span, surface and pressure
 //   Water   water temperature (with its last 3 days at the buoy), water level vs the tide tables
 //   then Directional spectrum and Advanced metrics (collapsed: the technical readings and sources).
+// One level deeper (in the same sheet, with Back to where it was): the swell and wind insets open a large
+// compass (js/ui/omzoom.js), the water temperature opens its last 3 days.
 // The dashboard is drawn only while its sheet is open (`isOpen`); the readings on the page always.
 // One color per tracked swell system everywhere; local wind sea is neutral grey. Nothing here enters a rating.
 import { oceanMetrics, oceanSeries } from '../engine/oceanmetrics.js';
@@ -23,6 +25,7 @@ import { OCEAN_METRICS_CONFIG as CFG } from '../config/oceanmetrics.js';
 import { compass, esc, time } from './format.js';
 import { windRelation } from '../engine/score.js';
 import { sizeWords } from '../engine/surf.js';
+import { swellZoomHTML, windZoomHTML, waterZoomHTML, zoomFrame, dayMarks, waterAt } from './omzoom.js';
 
 const FT = 3.28084, HOUR = 3600e3, MIN = 60e3;
 export const SWELL_COLORS = ['#6cb8ff', '#ff9f6e', '#b79cff', '#5fd3bc', '#f2d16b', '#ff7fb0'];
@@ -185,6 +188,7 @@ export function glanceParts(r, s, m, { isNow = true, label = 'Now', future = [] 
     v: `${f}<u>°F</u>`, s: finite(tdF) && Math.abs(tdF) >= 0.1 ? `${tdF > 0 ? '+' : '−'}${Math.abs(tdF).toFixed(1)}° in 24 h` : waterWord(f),
     aria: `Water ${f} degrees, ${waterWord(f)}`,
     take: `<b>${f} °F — ${waterWord(f)}.</b>`
+      + (wt.t && finite(+new Date(wt.t)) ? ` Measured ${wt.where ? `at ${esc(wt.where)} ` : ''}at ${time(new Date(wt.t))}.` : '')
       + (finite(tdF) && Math.abs(tdF) >= 0.1 ? ` ${tdF > 0 ? 'Up' : 'Down'} ${Math.abs(tdF).toFixed(1)}° in the last ${m.sst.trend.hours} h.` : '')
       + (isNow && L && finite(L.ft) && Math.abs(L.ft) >= 0.1 ? ` The sea is ${Math.abs(L.ft).toFixed(1)} ft ${L.ft > 0 ? 'above' : 'below'} the tide tables right now.` : '')
       + (isNow ? '' : ' Water is measured, not forecast: this is the latest reading.'),
@@ -218,15 +222,15 @@ function waterSVG(rows, W) {
   const d = P.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('');
   let h = `<svg viewBox="0 0 ${W} ${H}" class="omx-svg" preserveAspectRatio="none" role="img" aria-label="Water temperature at the buoy, last 3 days, ${Math.round(vs[0])} to ${Math.round(vs.at(-1))} degrees">`;
   for (const v of [lo, Math.round((lo + hi) / 2), hi]) h += `<line class="grid" x1="${L}" x2="${W - Rp}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="ty" x="${L - 5}" y="${(Y(v) + 3.5).toFixed(1)}">${v}°</text>`;
-  for (let t = Math.ceil(a / HOUR) * HOUR; t <= b; t += HOUR) { const hn = hourNum(new Date(t)); if (hn === 0 && t > a) h += `<line class="dayl" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${top - 6}" y2="${bot}"/>`; if (hn === 12) h += `<text class="tx" x="${Math.max(L + 8, Math.min(W - Rp - 8, X(t))).toFixed(1)}" y="${H - 3}">${dayFmt.format(new Date(t))}</text>`; }
+  h += dayMarks(a, b, X, top, bot, H, L, W - Rp);
   h += `<path class="wt-ar" d="${d}L${X(b).toFixed(1)} ${bot}L${X(a).toFixed(1)} ${bot}Z"/><path class="wt-ln" d="${d}"/><circle class="wt-now" cx="${X(b).toFixed(1)}" cy="${Y(P.at(-1)[1]).toFixed(1)}" r="3.4"/></svg>`;
   return h;
 }
 
 // el: the dashboard (in its sheet); tilesEl: the three readings on the page; whenEl: the page's time label;
 // isOpen(): whether the dashboard is on screen (it is drawn only then); onOpen(part): a reading was tapped.
-export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, isOpen = () => true, onOpen = null } = {}) {
-  if (!el) return { render() {}, reset() {}, show() {} };
+export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, isOpen = () => true, onOpen = null, sheet = null, onView = null } = {}) {
+  if (!el) return { render() {}, reset() {}, show() {}, title: null };
   const DEEP = `<details class="omx-more" data-k="specD"><summary><span>Directional spectrum</span><em data-k="specSum"></em></summary><div class="omx-spec" data-k="spec"></div></details>
 <details class="omx-more" data-k="advD"><summary><span>Advanced metrics</span><em>energy · sets · buoy vs model · sources</em></summary><div class="omx-adv" data-k="adv"></div></details>`;
   let span = '24h'; try { span = localStorage.getItem('pv:omxSpan') === 'multi' ? 'multi' : '24h'; } catch { /* private mode */ }
@@ -235,7 +239,7 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
 <div class="omx-grid">
   <section class="omx-card omx-swc" aria-label="Swell">
     <header class="omx-ch"><h4>Swell</h4><button type="button" class="omx-i" data-info="sw" aria-expanded="false" aria-label="About the swell card">i</button></header>
-    <div class="omx-swb"><div class="omx-inset" data-k="inset"><div class="omx-sat" data-k="tiles"></div><div data-k="arrows"></div></div><ul class="omx-swl" data-k="list"></ul></div>
+    <div class="omx-swb"><button type="button" class="omx-inset omx-zbtn" data-k="inset" data-zoom="swell" aria-label="Swell directions: open a larger view"><span class="omx-sat" data-k="tiles"></span><span data-k="arrows"></span><span class="omx-zic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M7 1.8h3.2V5M5 10.2H1.8V7M10.2 1.8 6.9 5.1M1.8 10.2l3.3-3.3"/></svg></span></button><ul class="omx-swl" data-k="list"></ul></div>
     <p class="omx-cons" data-k="mix"></p>
     <div class="omx-info" data-k="swInfo" hidden></div>
   </section>
@@ -254,7 +258,7 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
 <section class="om-sec" data-sec="wind" aria-labelledby="omsWind"><h3 class="om-sh" id="omsWind">Wind</h3><p class="om-take" data-k="takeWind"></p>
 <section class="omx-card omx-wic" aria-label="The wind at the beach">
   <header class="omx-ch"><h4>At the beach</h4></header>
-  <div class="omx-swb"><div class="omx-inset" data-k="wInset"><div class="omx-sat" data-k="wTiles"></div><div data-k="wArrow"></div></div><ul class="omx-wl" data-k="wList"></ul></div>
+  <div class="omx-swb"><button type="button" class="omx-inset omx-zbtn" data-k="wInset" data-zoom="wind" aria-label="Wind direction: open a larger view"><span class="omx-sat" data-k="wTiles"></span><span data-k="wArrow"></span><span class="omx-zic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M7 1.8h3.2V5M5 10.2H1.8V7M10.2 1.8 6.9 5.1M1.8 10.2l3.3-3.3"/></svg></span></button><ul class="omx-wl" data-k="wList"></ul></div>
   <p class="omx-cons omx-src" data-k="wSrc"></p>
 </section>
 <section class="omx-card omx-stc" aria-label="Wind over time">
@@ -265,8 +269,8 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
 </section>
 <section class="om-sec" data-sec="water" aria-labelledby="omsWater"><h3 class="om-sh" id="omsWater">Water</h3><p class="om-take" data-k="takeWater"></p>
 <div class="omx-cond" data-k="condWater"></div>
-<section class="omx-card" data-k="wtCard" aria-label="Water temperature, the last 3 days" hidden>
-  <header class="omx-ch"><h4>Water temperature · last 3 days</h4></header>
+<section class="omx-card omx-wtc" data-k="wtCard" aria-label="Water temperature, the last 3 days" hidden>
+  <header class="omx-ch"><h4>Water temperature · last 3 days</h4><button type="button" class="omx-hist" data-zoom="water">History<svg class="gl-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></header>
   <div class="omx-chart omx-wt" data-k="wtChart"></div><p class="omx-cons omx-src" data-k="wtSrc"></p>
 </section>
 </section>
@@ -300,6 +304,8 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', () => { drag = false; });
   }
   el.addEventListener('click', e => {
+    const z = e.target.closest('[data-zoom]') || (e.target.closest('.omx-wtc .omx-chart') && el.querySelector('.omx-hist'));
+    if (z) { openZoom(z.dataset.zoom, z); return; }
     const j = e.target.closest('[data-jump]');
     if (j) { jump(j.dataset.jump, true); return; }
     const info = e.target.closest('[data-info]');
@@ -357,6 +363,7 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
   /** Draw the dashboard now (its sheet just opened) and bring `part` into view. */
   let spyOn = null, pin = null;   // pin: the part just jumped to stays marked until the viewer scrolls
   function show(part) {
+    if (zoom) closeZoom({ restore: false });
     const sc = el.closest('.sh-body');
     if (sc && spyOn !== sc) {
       spyOn = sc;
@@ -389,9 +396,88 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
   }
 
 
+  // ---- one level deeper: a larger view in place of the dashboard, in the same sheet (Back returns to the same
+  //      place in it; the line under the title keeps the beach and the time) ----
+  const ZT = { swell: 'Swell direction', wind: 'Wind direction', water: 'Water temperature' };
+  let zoom = null, zSel = null, zScroll = 0, zFrom = null, zv = null, zP = null;
+  function openZoom(kind, from) {
+    const sc = el.closest('.sh-body');
+    if (!sheet || !sc || !last || !ZT[kind]) return;
+    if (!zv) {
+      zv = document.createElement('div'); zv.className = 'om-zoomv'; zv.hidden = true; el.after(zv);
+      zv.addEventListener('click', e => {
+        const r2 = e.target.closest('[data-zsel]'); if (r2) { zSel = zSel === +r2.dataset.zsel ? null : +r2.dataset.zsel; paintZoom(last); return; }
+        const h = e.target.closest('[data-zt]'); if (h && onPick) onPick(new Date(+h.dataset.zt), { dragging: false });
+      });
+      // the water chart: a finger (or the pointer) along it reads any hour; nothing else moves
+      let down = false;
+      const read = e => {
+        const svg = zv.querySelector('.zw-svg'); if (!svg || !zP) return;
+        const q = waterAt(svg, zP, e.clientX); if (!q) return;
+        const mk = svg.querySelector('.zw-mk'), dot = svg.querySelector('.zw-dot'), lo = +svg.dataset.lo, hi = +svg.dataset.hi;
+        mk.setAttribute('x1', q.x.toFixed(1)); mk.setAttribute('x2', q.x.toFixed(1)); mk.style.opacity = 1;
+        if (dot && finite(lo)) { dot.setAttribute('cx', q.x.toFixed(1)); dot.setAttribute('cy', (+svg.dataset.bot - (q.f - lo) / Math.max(1, hi - lo) * (+svg.dataset.bot - +svg.dataset.top)).toFixed(1)); dot.style.visibility = ''; }
+        zv.querySelector('.zw-read').innerHTML = `<b>${q.f.toFixed(1)} °F</b> ${esc(dayFmt.format(new Date(q.t)))} ${esc(time(new Date(q.t)))}`;
+      };
+      zv.addEventListener('pointerdown', e => { if (!e.target.closest('[data-zw]')) return; down = true; read(e); });
+      zv.addEventListener('pointermove', e => { if (down || e.pointerType === 'mouse' && e.target.closest('[data-zw]')) read(e); });
+      for (const ev of ['pointerup', 'pointercancel']) zv.addEventListener(ev, () => { down = false; });
+      sheet.on('closed', () => closeZoom({ restore: false }));
+    }
+    zScroll = sc.scrollTop; zFrom = from || null; zoom = kind; zSel = null;
+    zv.dataset.key = ''; zv.hidden = false; el.hidden = true;
+    paintZoom(last);
+    sheet.show({ title: ZT[kind] });            // the sheet's body from its top, focus on the title
+    sheet.setBack(() => closeZoom(), 'Back to Ocean Metrics');
+    onView?.();
+  }
+  function closeZoom({ restore = true } = {}) {
+    if (!zoom) return;
+    zoom = null; zP = null;
+    if (zv) { zv.hidden = true; zv.innerHTML = ''; zv.dataset.key = ''; }
+    el.hidden = false;
+    if (!restore) return;
+    sheet?.setBack(null);
+    onView?.();
+    chartKey = ''; specKey = ''; if (last) paint(last);
+    const sc = el.closest('.sh-body'); if (sc) sc.scrollTop = zScroll;
+    (zFrom?.isConnected ? zFrom : el.querySelector(`[data-zoom]`))?.focus?.({ preventScroll: true });
+  }
+  function paintZoom(x) {
+    if (!zv || !zoom) return;
+    const { r, raw, isNow } = x, { m, det } = metricsOf(x), spot = r.spot, facing = spot?.profile?.shoreFacingDeg ?? null;
+    const sc = el.closest('.sh-body'), S = Math.max(256, Math.min(380, Math.floor((sc?.clientWidth || 360) - 32)));
+    const key = `${zoom}|${spot?.id}|${S}`;
+    if (zv.dataset.key !== key) {
+      zv.dataset.key = key;
+      zv.innerHTML = `<div class="zd-head"></div>${zoom === 'water' ? '' : `<div class="zd-fig">${zoomFrame(S, spot)}</div>`}<div class="zd-after"></div>`;
+    }
+    let z;
+    if (zoom === 'swell') {
+      const W = m.waves, C = W?.components || [];
+      if (zSel != null && zSel >= C.length) zSel = null;
+      const src = !W ? '' : W.componentsSource === 'obs' ? `Measured at buoy ${m.buoy?.id || ''}, ${shortTime(new Date(W.t))}` : `Model: ${W.componentsWhere || W.where || 'NOAA'}`;
+      z = swellZoomHTML({ spot, comps: C, facing, colorOf, sel: zSel, size: S, src });
+    } else if (zoom === 'wind') {
+      const w = raw.wind, cw = r.current?.wind, from = Math.floor(+r.now / HOUR) * HOUR;
+      const hours = r.timeline.filter(q => new Date(q.t).getUTCMinutes() === 0 && +q.t >= from && +q.t <= from + 24 * HOUR && q.wind && finite(q.wind.mph)).map(q => ({ t: new Date(q.t), mph: q.wind.mph, gust: q.wind.gustMph, from: q.wind.fromDeg }));
+      const src = isNow && cw?.source === 'obs' ? `Measured at ${r.spot?.sources?.obsName || 'the NOAA station'}${cw.t ? `, ${shortTime(new Date(cw.t))}` : ''}` : 'NWS forecast for this time';
+      z = windZoomHTML({ spot, wind: w, facing, hours, selT: +(x.t || r.now), size: S, src });
+    } else {
+      const rows = det?.wtmp, wt = r.current?.water;
+      zP = Array.isArray(rows) ? rows.filter(q => finite(q?.[0]) && finite(q?.[1])).map(([t, c]) => [t, c * 9 / 5 + 32]) : null;
+      const word = wt && finite(wt.f) ? (wt.f < 50 ? 'Very cold' : wt.f < 58 ? 'Cold' : wt.f < 65 ? 'Cool' : wt.f < 72 ? 'Mild' : 'Warm') : '';
+      const src = `${zP && zP.length >= 4 ? `History: buoy ${detailBuoy || ''} (NOAA NDBC), the last 3 days, to ${time(new Date(zP.at(-1)[0]))} (it is updated less often than the latest reading). ` : ''}Latest reading: ${wt?.where || 'NOAA'}${wt?.source === 'obs' ? ' (measured)' : ''}.`;
+      z = { head: waterZoomHTML({ rows, now: wt, W: Math.max(260, Math.floor((sc?.clientWidth || 360) - 44)), src, word }), svg: '', after: '' };   // the chart as wide as its card
+    }
+    const put = (sel, html) => { const n = zv.querySelector(sel); if (!n || n.innerHTML === html) return; const strip = n.querySelector('.zd-hrs'), sx = strip?.scrollLeft; n.innerHTML = html; const s2 = n.querySelector('.zd-hrs'); if (s2 && sx != null) s2.scrollLeft = sx; else if (s2) { const on = s2.querySelector('.on'); if (on) s2.scrollLeft = Math.max(0, on.offsetLeft - 16); } };
+    put('.zd-head', z.head); put('.zd-ov', z.svg); put('.zd-after', z.after);
+  }
+
   const near = (P, tt, f = p => p.powerKW) => { let best = null; for (const p of P) if (finite(f(p)) && Math.abs(+p.t - tt) <= 65 * MIN && (!best || Math.abs(+p.t - tt) < Math.abs(+best.t - tt))) best = p; return best; };
 
   function paint(x, G = null) {
+    if (zoom) { paintZoom(x); return; }
     const { r, raw, t, isNow, label } = x;
     const { m, det } = metricsOf(x);
     G ||= glanceParts(r, raw, m, { isNow, label, future: r.timeline });
@@ -463,9 +549,11 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
       press: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 8.5l2.6-2.4"/></svg>',
       surf: '<svg class="omx-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 10c2.2 0 2.2-2 4.3-2s2.2 2 4.4 2 2.2-2 4.3-2"/></svg>',
     };
+    const wtF = sst && !sst.liveOnly && finite(sst.f) ? sst.f : lastWater && finite(lastWater.f) ? Math.round(lastWater.f) : null;
+    const wtWhen = lastWater?.t ? `measured ${esc(shortTime(new Date(lastWater.t)))}` : 'latest reading';
     $k('condWater').innerHTML = [
-      sst && !sst.liveOnly ? tile('Water temp', ICON.water, String(sst.f), '°F', sst.trend && Math.abs(sst.trend.dF) >= 0.1 ? `${sst.trend.dF > 0 ? '+' : '−'}${Math.abs(sst.trend.dF).toFixed(1)}° in ${sst.trend.hours} h` : 'buoy', 'omx-big')
-        : lastWater && finite(lastWater.f) ? tile('Water temp', ICON.water, String(Math.round(lastWater.f)), '°F', lastWater.t ? `latest · ${esc(shortTime(new Date(lastWater.t)))}` : 'latest reading', 'omx-big') : dash('Water temp', ICON.water, '', 'omx-big'),
+      wtF != null ? `<button type="button" class="omx-t omx-big omx-tbtn" data-zoom="water" aria-label="${esc(`Water temperature ${wtF} degrees, ${wtWhen}. Opens its history.`)}"><span class="omx-k">${ICON.water}Water temp<svg class="gl-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></span><span class="omx-tv">${wtF}<span class="omx-u">°F</span></span><span class="omx-s">${wtWhen}</span></button>`
+        : dash('Water temp', ICON.water, '', 'omx-big'),
       L && finite(L.ft) ? tile('Water level', ICON.level, `${L.source === 'obs' ? '' : '<span class="omx-est" title="Estimated — no recent gauge reading">≈</span>'}${L.ft >= 0 ? '+' : '−'}${Math.abs(L.ft).toFixed(1)}`, 'ft', 'vs tide tables') : dash('Water level', ICON.level),
     ].join('');
     $k('condWind').innerHTML = [
@@ -549,7 +637,10 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
       let h = '';
       for (const [x0, x1] of nights) { const p0 = Math.max(L, X(Math.max(A, x0))), p1 = Math.min(W - Rp, X(Math.min(B, x1))); if (p1 > p0) h += `<rect class="night" x="${p0.toFixed(1)}" y="${top - 6}" width="${(p1 - p0).toFixed(1)}" height="${bot - top + 6}" rx="4"/>`; }
       for (const v of ticksY) { const y = Y(v); h += `<line class="grid" x1="${L}" x2="${W - Rp}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><text class="ty" x="${L - 5}" y="${(y + 3.5).toFixed(1)}">${fmtAxis(v)}${v && unit ? unit : ''}</text>`; }
-      for (const tk of ticks(A, B, multi)) { const x = X(tk.t); if (x < L - 1 || x > W - Rp + 1) continue; if (tk.day) h += `<line class="dayl" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top - 6}" y2="${bot}"/>`; h += `<text class="tx${tk.day ? ' d' : ''}" x="${Math.max(L + 8, Math.min(W - Rp - 8, x)).toFixed(1)}" y="${H - 3}">${tk.label}</text>`; }
+      // several days: a line at each midnight with the new day's name and date after it; one day: the hours,
+      // and where it runs past midnight a line there with the next day's name
+      if (multi) h += dayMarks(A, B, X, top, bot, H, L, W - Rp);
+      else for (const tk of ticks(A, B, false)) { const x = X(tk.t); if (x < L - 1 || x > W - Rp + 1) continue; if (tk.day) h += `<line class="dayl d" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top - 6}" y2="${H - 14}"/>`; h += `<text class="tx${tk.day ? ' d' : ''}" x="${Math.max(L + 8, Math.min(W - Rp - 8, x)).toFixed(1)}" y="${H - 3}">${tk.label}</text>`; }
       if (now >= A && now <= B) h += `<line class="nowl" x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="13" y2="${bot}"/><text class="nowt" x="${Math.max(L + 10, Math.min(W - Rp - 10, X(now))).toFixed(1)}" y="10">Now</text>`;
       return h;
     };
@@ -671,7 +762,7 @@ export function createOceanPanel(el, { onPick, tilesEl = null, whenEl = null, is
   // while another beach loads: keep the layout (no jump), dim it and mark it busy — never show the
   // previous beach's numbers as if they were this one's
   function reset() { chartKey = ''; geo = null; last = null; mFor = null; hl = null; specKey = ''; el.classList.add('omx-busy'); el.setAttribute('aria-busy', 'true'); tilesEl?.classList.add('omx-busy'); }
-  return { render, reset, show };
+  return { render, reset, show, get title() { return zoom ? ZT[zoom] : null; } };
 }
 
 // ---------------- advanced ----------------
@@ -738,12 +829,13 @@ function advancedHTML(m, { isNow, det, sets, open }) {
 function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)), n = v / p; return ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(k => n <= k) || 10) * p; }
 function niceStep(v) { const p = 10 ** Math.floor(Math.log10(v)), n = v / p; return ([1, 2, 2.5, 5, 10].find(k => n <= k) || 10) * p; }
 function fmtAxis(v) { return v >= 10 ? String(Math.round(v)) : v >= 1 ? (Math.round(v * 10) / 10).toString() : v.toFixed(2).replace(/0$/, ''); }
-/** 24 h: 3a · 6a · 9a · 12p · 3p · 6p · 9p. Several days: a thin line at each midnight, the day name at noon. */
+/** 24 h: 3a · 6a · 9a · 12p · 3p · 6p · 9p (and the next day's name at a midnight inside the view). */
 function ticks(a, b, multi) {
   const out = [];
   for (let t = Math.ceil(a / HOUR) * HOUR; t <= b; t += HOUR) {
     const hn = hourNum(new Date(t));
     if (multi) { if (hn === 0 && t > a) out.push({ t, day: true, label: '' }); if (hn === 12) out.push({ t, label: dayFmt.format(new Date(t)) }); }
+    else if (hn === 0 && t > a) out.push({ t, day: true, label: dayFmt.format(new Date(t)) });   // a day view that runs past midnight
     else if (hn % 3 === 0 && hn !== 0) out.push({ t, label: shortHour(new Date(t)) });
   }
   return out;

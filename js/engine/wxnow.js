@@ -61,6 +61,31 @@ export function parseAlerts(json) {
     .sort((a, b) => SEV.indexOf(a.severity) - SEV.indexOf(b.severity) || (+a.onset || 0) - (+b.onset || 0));
 }
 
+/** The short version of an NWS alert for the first thing anyone reads: the hazard (its "* WHAT..." part,
+ *  else its first sentence) and its timing (its "* WHEN..." part), in the NWS's own words, as plain text.
+ *  Where one message covers two alerts ("For the Gale Warning, …"), only this alert's sentence is kept.
+ *  The full official text is still shown, one tap further. → { hazard, when } ('' when the text has none). */
+export function alertBrief(a) {
+  const d = String(a?.description || '').replace(/\r/g, '');
+  const part = k => { const m = new RegExp(`(?:^|\\n)\\s*\\*\\s*${k}\\.\\.\\.([\\s\\S]*?)(?=\\n\\s*\\n|\\n\\s*\\*|$)`).exec(d); return m ? m[1].replace(/\s+/g, ' ').trim() : ''; };
+  const ev = String(a?.event || '').toLowerCase();
+  const own = txt => {   // "For the Small Craft Advisory, … For the Gale Warning, …" → this alert's sentence
+    const parts = txt.split(/(?<=\.)\s+(?=For the )/);
+    if (parts.length < 2 || !ev) return txt;
+    const mine = parts.find(x => x.toLowerCase().startsWith(`for the ${ev},`));
+    if (!mine) return txt;
+    const r = mine.slice(`for the ${ev},`.length).trim();
+    return r.charAt(0).toUpperCase() + r.slice(1);
+  };
+  const short = (txt, n = 200) => (txt.length <= n ? txt : `${txt.slice(0, txt.lastIndexOf(' ', n - 1)).replace(/[,;:]$/, '')}…`);
+  let hazard = own(part('WHAT'));
+  if (!hazard) {   // no WHAT part (statements, some warnings): the first sentence after any "...HEADLINE..." line
+    const body = d.replace(/^\s*\.\.\.[^\n]*\.\.\.\s*/m, '').replace(/^\s*\*\s*[A-Z ]+\.\.\./gm, '').replace(/\s+/g, ' ').trim();
+    hazard = (/^(.+?[.!])(\s|$)/.exec(body)?.[1] || body || String(a?.headline || '')).trim();
+  }
+  return { hazard: short(hazard), when: short(own(part('WHEN')), 160) };
+}
+
 // ---------- stations ----------
 const R = 6371, D2R = Math.PI / 180;
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

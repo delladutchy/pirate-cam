@@ -5,7 +5,10 @@ One map (Leaflet 1.9.4, vendored, lazy-loaded; `js/ocean/oceanmap.js`), in two f
 
 - **Preview** — the Map section below Ocean Metrics. A still picture of the water around the selected
   beach: the layer and time it shows (e.g. "Waves · Today 3 PM") and the value off the beach. No
-  animation and no gestures, so a swipe over it scrolls the page. The whole preview is one button.
+  animation and no gestures, so a swipe over it scrolls the page. The whole preview is one button,
+  except the small (i) in its corner: it shows the imagery and data credits (the full EOX attribution
+  required by CC BY 4.0) in a popover over the preview, without opening the map. The full map shows the
+  same credits under it, and the page's Sources sheet lists them too.
 - **Full map** — opens over the page (`js/ui/sheet.js`), centred on the beach:
   **Waves · Wind · Radar** as three labelled choices (Wave period and Sea temp under **More**), the time
   it shows, a legend with units, the value at the beach ("Off Dewey Beach 2.0 ft · 10 sec · from ESE"),
