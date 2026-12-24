@@ -88,3 +88,18 @@ Low Power Mode, and how Angelcam's player behaves on a real device.
   site before the first paint — is gone.
 - **The map waits for a scroll.** On the glance page the map can be within a screen of the top; unless it is on the screen
   itself it starts on the first scroll (still a screen early), so a launch never fetches it.
+
+## 24 Dec 2026: the Score card's graph waits for the camera
+
+The Score card now shows the next three days' graph under the score and the best time (`#cardGraph`, `createDayGraph(…,
+{ compact: true })` in `js/ui/daygraph.js`). Its box is 92 px from the first paint (`.sx-graph`, `COMPACT_H`), empty until it
+is drawn, so drawing it moves nothing.
+- **The first drawing waits for the camera's start**: its page loaded (Angelcam, YouTube) or its stream playing (Inlet), read
+  from `#media[data-cam-state]`, then an idle moment; 4 s after the forecast at most, for a camera that doesn't start. In
+  Safari the provider's player shares the page's main thread, and a drawing costs ~10–25 ms on a 4× slower CPU.
+- Measured in the lab: the graph appears ~25 ms after the camera page's load (Dewey, Bethany, OC Downtown) and 0.05–0.7 s after
+  Southside's first frame. First picture, production code → this change (medians, alternating runs): Dewey cold, CPU ×4
+  1.77 → 1.80 s; WebKit 1.61 → 1.60 s; 4 Mbps 5.35 → 5.28 s; Southside, CPU ×4 1.03 → 1.06 s (12 runs each, spread ~0.1 s; its stream is asked for before the
+  forecast arrives); iOS Simulator Safari, Dewey cold
+  1.4–1.6 s → 1.3–1.6 s. Nothing below the camera moved after the first paint (Chrome and WebKit; data held back 5 s; a beach
+  switch).

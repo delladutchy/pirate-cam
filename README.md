@@ -32,12 +32,13 @@ Northside are starting estimates. **Conquest Road Beach** is intentionally uncon
 (all `null`) — it shows live conditions but no score until its profile is filled in.
 
 ## Interaction
-One selected forecast time drives everything: tap a day in the **Weekly Skim Outlook** (it switches to
-that day's best rated spot and time), drag or tap **PirateCast** or the floating time controller
-(← → keys too), or tap / **drag the tide graph**. The map, score card, wind arrow, tide playhead,
-weather row and readout all follow it. Forecast times live inside **skim hours** — 1 h after sunrise to
-1 h before sunset, per spot and day; night is outside the skim forecast, never "POOR". The live camera
-never reloads when the forecast time changes.
+One selected forecast time drives everything. Under the camera, the **Skim Score** card shows the score, the
+verdict, the best time and a compact graph of the next three days, each day named with its date (night shaded).
+Tapping the graph opens the Score details at the time tapped; tapping the rest of the card opens them as they are,
+and the best time opens them at that time. There the hour steps, the week and the draggable forecast graph
+(Today / Week, Score / Waves) choose any time; the Tide details' chart can be dragged too. The Score card, Ocean
+Metrics and the map follow the chosen time (the Tide card always shows the tide now). The live camera never reloads
+when it changes.
 Motion is limited to value changes and respects `prefers-reduced-motion`.
 
 ## Links

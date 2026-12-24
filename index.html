@@ -94,12 +94,14 @@
   <!-- The page is a glance: each card shows its reading and opens its explanation over the page (js/ui/sheet.js):
        the whole card is one tap target (its .gl-hit button), with a chevron; closing returns to the same place. -->
 
-  <!-- Skim Score: the score, the verdict and the best time; the forecast graph, days and why open over the page -->
+  <!-- Skim Score: the score, the verdict, the best time and the next three days' graph; the details, the week and why open over the page -->
   <section class="panel scorebox gl" id="scorePanel" aria-labelledby="scoreTitle">
     <div class="pc-card pc-main sx-card gl-card">
-      <button type="button" class="gl-hit" id="scoreOpen" aria-haspopup="dialog" aria-label="Skim Score: the forecast graph, the week and why"></button>
+      <button type="button" class="gl-hit" id="scoreOpen" aria-haspopup="dialog" aria-label="Skim Score: the details, the week and why"></button>
       <div class="sx-head"><h3 id="scoreTitle">Skim Score</h3><span class="gl-when"><span id="dayLabel" class="daylabel" aria-live="polite"></span><button type="button" id="pcNow" class="pc-now gl-over" hidden>Now</button><svg class="gl-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></span></div>
       <div class="pc-sel sx-sel" id="pcSel" aria-live="polite"></div>
+      <!-- the next three days (js/ui/daygraph.js, compact): its height is reserved here, so drawing it moves nothing -->
+      <div class="sx-graph" id="cardGraph" aria-hidden="true"></div>
     </div>
   </section>
 
